@@ -306,12 +306,14 @@ const specialPriceConfig: Record<SpecialPriceField, { title: string; label: stri
   ojolPrice: {
     title: 'Harga OJOL',
     label: 'Harga OJOL (Rp)',
-    banner: 'Harga khusus ojol dipakai jika tersedia, jika kosong pakai harga normal. Add-on tetap bayar penuh.',
+    banner: 'Harga khusus ojol dipakai jika tersedia, jika kosong pakai harga normal. Hanya untuk motor. Add-on tetap bayar penuh.',
   },
 };
 
 function SpecialPriceSection({ field }: { field: SpecialPriceField }) {
   const config = specialPriceConfig[field];
+  // OJOL hanya berlaku untuk motor, jadi halaman ini tidak menampilkan paket mobil.
+  const motorOnly = field === 'ojolPrice';
   const { colors } = useTheme();
   const styles = useStyles(buildStyles);
   const [items, setItems] = useState<ServicePackage[]>([]);
@@ -325,8 +327,9 @@ function SpecialPriceSection({ field }: { field: SpecialPriceField }) {
     setLoading(true);
     try {
       const rows = await api.packages.list();
-      setItems(rows);
-      setDraft(Object.fromEntries(rows.map((item) => [item.id, item[field] == null ? '' : String(item[field])])));
+      const visible = motorOnly ? rows.filter((item) => item.vehicleType === 'motor') : rows;
+      setItems(visible);
+      setDraft(Object.fromEntries(visible.map((item) => [item.id, item[field] == null ? '' : String(item[field])])));
       setRowError({});
     } catch {
       setItems([]);
@@ -334,7 +337,7 @@ function SpecialPriceSection({ field }: { field: SpecialPriceField }) {
     } finally {
       setLoading(false);
     }
-  }, [field]);
+  }, [field, motorOnly]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -370,17 +373,19 @@ function SpecialPriceSection({ field }: { field: SpecialPriceField }) {
         <Text style={styles.bannerText}>{config.banner}</Text>
       </View>
       {loading ? <ActivityIndicator color={colors.brand} style={{ marginTop: 8 }} /> : items.length === 0 ? (
-        <Text style={styles.muted}>Belum ada paket layanan.</Text>
+        <Text style={styles.muted}>{motorOnly ? 'Belum ada paket motor.' : 'Belum ada paket layanan.'}</Text>
       ) : (
         <>
-          <VehicleTabs
-            value={vehicleTab}
-            onChange={setVehicleTab}
-            motorCount={items.filter((item) => item.vehicleType === 'motor').length}
-            mobilCount={items.filter((item) => item.vehicleType === 'mobil').length}
-          />
+          {!motorOnly && (
+            <VehicleTabs
+              value={vehicleTab}
+              onChange={setVehicleTab}
+              motorCount={items.filter((item) => item.vehicleType === 'motor').length}
+              mobilCount={items.filter((item) => item.vehicleType === 'mobil').length}
+            />
+          )}
           <View style={styles.tabRows}>
-            {items.filter((item) => item.vehicleType === vehicleTab).map((item) => (
+            {items.filter((item) => motorOnly || item.vehicleType === vehicleTab).map((item) => (
               <View key={item.id} style={styles.listRow}>
                 <View style={styles.rowDetails}>
                   <Text style={styles.rowTitle}>{item.name}</Text>
