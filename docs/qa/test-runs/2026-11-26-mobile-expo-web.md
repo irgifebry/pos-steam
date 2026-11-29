@@ -9,6 +9,8 @@
 | **Hasil** | Run pertama 18/18 PASS; run berikutnya mengonfirmasi F2-087 dan pembaruan ringkasan pembatalan, serta menemukan discrepancy filter Dibatalkan. Cakupan F2 tetap parsial |
 | **Test case terkait** | [`F2 Kasir Inti`](../test-cases/f2-kasir-inti.md), F2-080–F2-092 |
 
+Defect filter Dibatalkan dicatat sebagai [`QA-MOB-001`](../bugs/2026-11-29-mobile-cancelled-filter.md) (terbuka; menunggu triase/keputusan produk).
+
 > Ini pengujian **Expo Web** di browser dengan ukuran viewport mobile, bukan pengujian Android/iOS native. Angka hasil hanya menghitung assertion yang dijalankan; bukan seluruh acceptance criteria F2.
 
 ## Hasil run 26/11/2026

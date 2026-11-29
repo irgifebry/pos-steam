@@ -13,6 +13,7 @@ Dokumen pengujian untuk proyek POS Cuci Steam. QA bertanggung jawab memastikan a
 | [`test-run-template.md`](./test-run-template.md) | Template laporan eksekusi per run (scope, hasil, defect, sign-off) |
 | [`test-runs/2026-11-26-p0-api.md`](./test-runs/2026-11-26-p0-api.md) | Hasil run P0 API 26/11/2026: 25/25 PASS |
 | [`test-runs/2026-11-26-mobile-expo-web.md`](./test-runs/2026-11-26-mobile-expo-web.md) | Hasil run Expo Web 26 & 29/11/2026: order gratis dan pembaruan ringkasan lulus; tab Dibatalkan kosong meski API mencatat order batal |
+| [`bugs/2026-11-29-mobile-cancelled-filter.md`](./bugs/2026-11-29-mobile-cancelled-filter.md) | QA-MOB-001: tab Dibatalkan kosong meski API menghitung/mengembalikan order batal |
 
 Versi Microsoft Word (`.docx`) untuk dokumen yang bisa diisi/dibagikan:
 
