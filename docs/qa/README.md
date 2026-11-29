@@ -11,6 +11,7 @@ Dokumen pengujian untuk proyek POS Cuci Steam. QA bertanggung jawab memastikan a
 | [`test-cases/f2-kasir-inti.md`](./test-cases/f2-kasir-inti.md) | Test case F2 — Kasir Inti: order, antrean, ROYALTY/OJOL, pembayaran, struk, laporan, mobile E2E |
 | [`regression-checklist.md`](./regression-checklist.md) | Smoke test PR, regresi backend API, invariant lintas fase, regresi mobile (Expo), release checklist |
 | [`test-run-template.md`](./test-run-template.md) | Template laporan eksekusi per run (scope, hasil, defect, sign-off) |
+| [`test-runs/template-retest-native-qa-mob-001.md`](./test-runs/template-retest-native-qa-mob-001.md) | Formulir retest di perangkat native untuk QA-MOB-001 (tab Dibatalkan) |
 | [`test-runs/2026-11-26-p0-api.md`](./test-runs/2026-11-26-p0-api.md) | Hasil run P0 API 26/11/2026: 25/25 PASS |
 | [`test-runs/2026-11-26-mobile-expo-web.md`](./test-runs/2026-11-26-mobile-expo-web.md) | Hasil run Expo Web 26 & 29/11/2026: order gratis, harga/add-on, dan struktur XLSX diuji; fix tab Dibatalkan menunggu retest |
 | [`bugs/2026-11-29-mobile-cancelled-filter.md`](./bugs/2026-11-29-mobile-cancelled-filter.md) | QA-MOB-001: defect ditemukan 29/11; perbaikan masuk, retest belum diverifikasi |
@@ -23,6 +24,7 @@ Versi Microsoft Word (`.docx`) untuk dokumen yang bisa diisi/dibagikan:
 | [`Laporan-Mobile-Expo-Web-2026-11-29.docx`](./word/Laporan-Mobile-Expo-Web-2026-11-29.docx) | [`test-runs/2026-11-26-mobile-expo-web.md`](./test-runs/2026-11-26-mobile-expo-web.md) |
 | [`Laporan-P0-API-2026-11-26.docx`](./word/Laporan-P0-API-2026-11-26.docx) | [`test-runs/2026-11-26-p0-api.md`](./test-runs/2026-11-26-p0-api.md) |
 | [`Template-Test-Run-QA.docx`](./word/Template-Test-Run-QA.docx) | [`test-run-template.md`](./test-run-template.md) |
+| [`Form-Retest-Native-QA-MOB-001.docx`](./word/Form-Retest-Native-QA-MOB-001.docx) | [`test-runs/template-retest-native-qa-mob-001.md`](./test-runs/template-retest-native-qa-mob-001.md) |
 
 > Markdown adalah sumber utama; DOCX disediakan untuk dibuka/dibagikan. Regenerasi F2 dan laporan mobile ini menyelaraskan isi teks serta tabel.
 
