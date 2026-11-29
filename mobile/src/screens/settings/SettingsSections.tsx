@@ -395,7 +395,7 @@ function SpecialPriceSection({ field }: { field: SpecialPriceField }) {
                 <View key={item.id} style={styles.summaryRow}>
                   <View style={styles.summaryCopy}>
                     <Text numberOfLines={1} style={styles.summaryTitle}>{item.name}</Text>
-                    <Text style={styles.summaryMeta}>Normal {rupiah(item.price)}</Text>
+                    <Text style={styles.summaryMeta}>Harga Normal {rupiah(item.price)}</Text>
                   </View>
                   <View style={styles.summaryAction}>
                     <Text numberOfLines={1} style={special == null ? styles.summaryValueEmpty : styles.summaryValue}>
