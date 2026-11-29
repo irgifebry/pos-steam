@@ -6,10 +6,12 @@
 | **Environment** | Expo Web `http://localhost:8081`; backend `http://localhost:3001`; Microsoft Edge headless, viewport 390×844, emulasi mobile/touch |
 | **Akun** | `admin@pos.test` (akun QA lokal) |
 | **Jenis pengujian** | Beberapa run UI smoke/E2E parsial: login/session, Kasir, Antrean, pembayaran, Laporan, export, Pengaturan |
-| **Hasil** | Run pertama 18/18 PASS; run berikutnya mengonfirmasi F2-087 dan pembaruan ringkasan pembatalan, serta menemukan discrepancy filter Dibatalkan. Cakupan F2 tetap parsial |
+| **Hasil** | Login/order/pay dan kasus gratis diuji; export XLSX + struktur 6 sheet valid; defect filter Dibatalkan ditemukan. Cakupan F2 tetap parsial |
 | **Test case terkait** | [`F2 Kasir Inti`](../test-cases/f2-kasir-inti.md), F2-080–F2-092 |
 
 Defect filter Dibatalkan dicatat sebagai [`QA-MOB-001`](../bugs/2026-11-29-mobile-cancelled-filter.md) (terbuka; menunggu triase/keputusan produk).
+
+Update pengujian lanjutan untuk harga/add-on dan workbook dicatat pada **29/11/2026** di bagian akhir laporan.
 
 > Ini pengujian **Expo Web** di browser dengan ukuran viewport mobile, bukan pengujian Android/iOS native. Angka hasil hanya menghitung assertion yang dijalankan; bukan seluruh acceptance criteria F2.
 
@@ -81,16 +83,30 @@ Satu order berbayar dibuat dan dibatalkan dari UI. Setelahnya, order hilang dari
 
 Invoice uji `S-20261129-007`, antrean `M-007`, status akhir `dibatalkan`. Ini memverifikasi pembaruan daftar dan ringkasan **aktif** setelah batal. Tab Dibatalkan tetap gagal karena endpoint board tidak menyertakan record batal pada `orders`.
 
+## Uji harga Kasir dan struktur export 29/11/2026
+
+| Check | Hasil | Bukti |
+|---|---|---|
+| ROYALTY pada paket Komplit motor | PASS | Harga paket/total Rp15.000 dari harga normal Rp35.000 |
+| Add-on saat ROYALTY aktif | PASS | Add-on QA Wax Rp10.000 menaikkan total menjadi Rp25.000; add-on tidak ikut gratis |
+| OJOL pada paket Komplit + add-on | PASS | Harga OJOL Rp30.000 + add-on Rp10.000 = total Rp40.000; label Diskon OJOL tampil |
+| Filter add-on berdasarkan kendaraan | PASS | Semprot Interior tampil untuk Mobil dan Ojek Ban tidak; untuk Motor add-on yang didukung tampil |
+| Unduh XLSX dari UI | PASS | File `laporan-transactions-2026-11-29.xlsx`, 21,355 byte; ZIP signature `PK` |
+| Struktur workbook | PASS | XLSX ZIP berisi `[Content_Types].xml`, workbook dan worksheet XML; sheet Ringkasan, Transaksi, Paket, Add-on, Metode Pembayaran, Kas teridentifikasi |
+| Tombol Buka pada web | PASS sebagian | Handler meminta `window.open` untuk URL `blob:`; rendering/isi dokumen Excel oleh browser belum diverifikasi |
+
+Pemeriksaan ini memakai emulasi browser dan inspeksi struktur XLSX, bukan aplikasi Excel/LibreOffice. Nilai tiap sel/formula belum dibandingkan dengan API.
+
 ## Belum diverifikasi
 
-- F2-082: filter add-on dan perubahan total oleh add-on/kuantitas.
-- F2-083: validasi aturan harga OJOL dan add-on tetap penuh pada variasi harga khusus.
+- F2-082: pengaruh kuantitas add-on (komponen saat ini mengirim qty 1) dan variasi data lainnya.
+- F2-083: pajak serta variasi paket/customer lainnya; aturan paket Komplit dan add-on sudah diuji.
 - F2-063/F2-084: isi hasil share dan pembukaan share sheet di perangkat native.
 - F2-085: filter Dibatalkan ditemukan tidak menampilkan data yang API hitung; filter Selesai belum punya order yang cocok untuk validasi hasil.
 - F2-087: order total Rp 0 tanpa modal pembayaran.
 - F2-088: pembaruan ringkasan/list aktif setelah pembatalan cocok dengan API; masih perlu verifikasi native.
 - F2-089: kebenaran angka agregat pada setiap periode.
-- F2-090: validasi isi workbook serta aksi Buka/Bagikan lintas platform.
+- F2-090: nilai sel/formula dibandingkan dengan data API, rendering file di aplikasi spreadsheet, dan aksi Bagikan lintas platform/native.
 - F2-091: CRUD paket, add-on, bank, dan pengguna.
 - F2-092: restart aplikasi native; hanya reload browser tercakup pada F2-080.
 - Layout, keyboard, aksesibilitas, dan perilaku perangkat fisik Android/iOS.
