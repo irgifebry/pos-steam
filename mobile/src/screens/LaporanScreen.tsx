@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Banknote, CarFront, Clock3, CreditCard, FileSpreadsheet, FolderOpen, Motorbike, ReceiptText, Share2 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -332,10 +332,10 @@ export function LaporanScreen() {
             <View style={styles.section}>
               <View style={styles.sectionHeading}>
                 <Text style={styles.sectionTitle}>Transaksi {periodTitle}</Text>
-                <Text style={styles.muted}>{transactions.length} transaksi</Text>
+                <Text style={styles.muted}>{paidTransactions.length} transaksi</Text>
               </View>
-              {transactions.length ? (
-                transactions.map((order) => {
+              {paidTransactions.length ? (
+                paidTransactions.map((order) => {
                   const status = statusStyle[order.status] ?? statusStyle.menunggu;
                   return (
                     <View key={order.id} style={styles.transactionRow}>
@@ -441,10 +441,12 @@ export function LaporanScreen() {
               <Text selectable style={styles.pathValue}>{exportResult?.location}</Text>
             </View>
             <View style={styles.resultActions}>
-              <Pressable accessibilityRole="button" onPress={() => void handleOpenFile()} style={[styles.resultButton, styles.resultButtonPrimary]}>
-                <FolderOpen size={16} color={colors.night} />
-                <Text style={styles.resultButtonPrimaryText}>Buka file</Text>
-              </Pressable>
+              {Platform.OS !== 'web' && (
+                <Pressable accessibilityRole="button" onPress={() => void handleOpenFile()} style={[styles.resultButton, styles.resultButtonPrimary]}>
+                  <FolderOpen size={16} color={colors.night} />
+                  <Text style={styles.resultButtonPrimaryText}>Buka file</Text>
+                </Pressable>
+              )}
               <Pressable accessibilityRole="button" onPress={() => void handleShareFile()} style={[styles.resultButton, styles.resultButtonSecondary]}>
                 <Share2 size={16} color={colors.brandDark} />
                 <Text style={styles.resultButtonSecondaryText}>Bagikan file</Text>

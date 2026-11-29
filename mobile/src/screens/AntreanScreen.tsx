@@ -45,9 +45,10 @@ export function AntreanScreen() {
   const { notify, dialog } = useNoticeDialog();
   const [doneNotice, setDoneNotice] = useState('');
   const [orders, setOrders] = useState<Order[]>([]);
-  // Board API sengaja hanya mengembalikan antrean aktif. Order batal diambil
-  // terpisah agar tab "Dibatalkan" tidak selalu kosong.
+  // Board API sengaja hanya mengembalikan antrean aktif. Order batal dan lunas
+  // diambil terpisah agar tab "Dibatalkan" / "Selesai" tidak selalu kosong.
   const [cancelledOrders, setCancelledOrders] = useState<Order[]>([]);
+  const [finishedOrders, setFinishedOrders] = useState<Order[]>([]);
   const [counts, setCounts] = useState({ menunggu: 0, proses: 0, selesai: 0, total: 0 });
   const [activeStatus, setActiveStatus] = useState<OrderStatus | undefined>(undefined);
   const [vehicleType, setVehicleType] = useState<VehicleType | undefined>(undefined);
@@ -72,12 +73,13 @@ export function AntreanScreen() {
     else setLoading(true);
     setError('');
     try {
-      const [board, cancelled] = await Promise.all([
+      const [board, allOrders] = await Promise.all([
         api.board(),
         api.orders.list({ includePaid: true }).catch(() => [] as Order[]),
       ]);
       setOrders(board.orders);
-      setCancelledOrders(cancelled.filter((order) => order.status === 'dibatalkan'));
+      setCancelledOrders(allOrders.filter((order) => order.status === 'dibatalkan'));
+      setFinishedOrders(allOrders.filter((order) => order.status === 'selesai' || order.status === 'paid'));
       setCounts({
         menunggu: board.summary.menunggu,
         proses: board.summary.proses,
@@ -87,8 +89,9 @@ export function AntreanScreen() {
     } catch (cause) {
       try {
         const list = await api.orders.list({ includePaid: true });
-        setOrders(list.filter((order) => order.status !== 'dibatalkan' && order.status !== 'paid'));
+        setOrders(list.filter((order) => order.status !== 'dibatalkan' && order.status !== 'paid' && order.status !== 'selesai'));
         setCancelledOrders(list.filter((order) => order.status === 'dibatalkan'));
+        setFinishedOrders(list.filter((order) => order.status === 'selesai' || order.status === 'paid'));
         setCounts({
           menunggu: list.filter((order) => order.status === 'menunggu').length,
           proses: list.filter((order) => order.status === 'proses').length,
@@ -115,13 +118,12 @@ export function AntreanScreen() {
   }, []);
 
   const filtered = useMemo(() => {
-    const source = activeStatus === 'dibatalkan' ? cancelledOrders : orders;
-    return source.filter(
-      (order) =>
-        (!activeStatus || order.status === activeStatus || (activeStatus === 'selesai' && order.status === 'paid')) &&
-        (!vehicleType || order.vehicleType === vehicleType)
-    );
-  }, [orders, cancelledOrders, activeStatus, vehicleType]);
+    const source =
+      activeStatus === 'dibatalkan' ? cancelledOrders
+        : activeStatus === 'selesai' ? finishedOrders
+          : orders;
+    return source.filter((order) => !vehicleType || order.vehicleType === vehicleType);
+  }, [orders, cancelledOrders, finishedOrders, activeStatus, vehicleType]);
 
   const runStatus = async (order: Order, status: Extract<OrderStatus, 'proses' | 'selesai'>) => {
     try {
@@ -278,26 +280,36 @@ export function AntreanScreen() {
           ) : (
             <View style={styles.empty}>
               <Text style={styles.emptyTitle}>
-                {error ? 'Antrean belum dapat dimuat' : activeStatus === 'dibatalkan' ? 'Tidak ada antrean dibatalkan' : 'Tidak ada antrean'}
+                {error
+                  ? 'Antrean belum dapat dimuat'
+                  : activeStatus === 'dibatalkan' ? 'Tidak ada antrean dibatalkan'
+                    : activeStatus === 'selesai' ? 'Tidak ada antrean selesai'
+                      : 'Tidak ada antrean'}
               </Text>
               <Text style={styles.emptyText}>
                 {error
                   ? 'Periksa koneksi lalu coba lagi.'
                   : activeStatus === 'dibatalkan'
                     ? 'Belum ada pesanan yang dibatalkan hari ini.'
-                    : 'Belum ada pesanan yang sesuai filter.'}
+                    : activeStatus === 'selesai'
+                      ? 'Belum ada pesanan yang selesai hari ini.'
+                      : 'Belum ada pesanan yang sesuai filter.'}
               </Text>
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
                   if (error) void loadOrders(true);
-                  else if (activeStatus === 'dibatalkan') setActiveStatus(undefined);
+                  else if (activeStatus === 'dibatalkan' || activeStatus === 'selesai') setActiveStatus(undefined);
                   else navigation.navigate('Kasir');
                 }}
                 style={styles.emptyCta}
               >
                 <Text style={styles.emptyCtaText}>
-                  {error ? 'Coba lagi' : activeStatus === 'dibatalkan' ? 'Lihat semua antrean' : 'Buat antrean'}
+                  {error
+                    ? 'Coba lagi'
+                    : activeStatus === 'dibatalkan' || activeStatus === 'selesai'
+                      ? 'Lihat semua antrean'
+                      : 'Buat antrean'}
                 </Text>
               </Pressable>
             </View>

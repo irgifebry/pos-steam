@@ -78,9 +78,11 @@ export function KasirScreen() {
   const royaltyDiscount = royalty ? basePackagePrice - royaltyPrice : 0;
   const ojolDiscount = ojol && vehicleType === 'motor' && !royalty ? basePackagePrice - ojolPrice : 0;
   const discount = basePackagePrice - packagePrice;
-  const subtotal = packagePrice + addonTotal;
-  const tax = Math.round((subtotal * (activeOutlet?.taxPercent ?? 0)) / 100);
-  const total = subtotal + tax;
+  // Tampilan: Subtotal sebelum diskon, lalu baris diskon, lalu pajak dari subtotal setelah diskon.
+  const displaySubtotal = basePackagePrice + addonTotal;
+  const taxableSubtotal = packagePrice + addonTotal;
+  const tax = Math.round((taxableSubtotal * (activeOutlet?.taxPercent ?? 0)) / 100);
+  const total = taxableSubtotal + tax;
   const canSubmit = !loading && !submitting;
 
   // Keduanya boleh aktif bersamaan. Aturan harga ada di server: ROYALTY menang.
@@ -185,14 +187,8 @@ export function KasirScreen() {
           <>
             <View style={styles.summaryLine}>
               <Text style={styles.summaryLabel}>Subtotal</Text>
-              <Text style={styles.summaryValue}>{formatIDR(subtotal)}</Text>
+              <Text style={styles.summaryValue}>{formatIDR(displaySubtotal)}</Text>
             </View>
-            {tax > 0 && (
-              <View style={styles.summaryLine}>
-                <Text style={styles.summaryLabel}>Pajak ({activeOutlet?.taxPercent ?? 0}%)</Text>
-                <Text style={styles.summaryValue}>{formatIDR(tax)}</Text>
-              </View>
-            )}
             {royalty && (
               <View style={styles.summaryLine}>
                 <Text style={[styles.summaryLabel, styles.discountLabel]}>Diskon ROYALTY</Text>
@@ -203,6 +199,12 @@ export function KasirScreen() {
               <View style={styles.summaryLine}>
                 <Text style={[styles.summaryLabel, styles.discountLabel]}>Diskon OJOL</Text>
                 <Text style={[styles.summaryValue, styles.discountLabel]}>−{formatIDR(ojolDiscount)}</Text>
+              </View>
+            )}
+            {tax > 0 && (
+              <View style={styles.summaryLine}>
+                <Text style={styles.summaryLabel}>Pajak ({activeOutlet?.taxPercent ?? 0}%)</Text>
+                <Text style={styles.summaryValue}>{formatIDR(tax)}</Text>
               </View>
             )}
           </>
