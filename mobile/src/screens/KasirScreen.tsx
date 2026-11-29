@@ -68,11 +68,11 @@ export function KasirScreen() {
     ? isReguler
       ? 0
       : (selectedPackage?.royaltyPrice ?? basePackagePrice)
-    : ojol
+    : ojol && vehicleType === 'motor'
       ? (selectedPackage?.ojolPrice ?? basePackagePrice)
       : basePackagePrice;
-  const discount = royalty || ojol ? basePackagePrice - packagePrice : 0;
-  const discountLabel = royalty ? 'Diskon ROYALTY' : ojol ? 'Diskon OJOL' : '';
+  const discount = royalty || (ojol && vehicleType === 'motor') ? basePackagePrice - packagePrice : 0;
+  const discountLabel = royalty ? 'Diskon ROYALTY' : ojol && vehicleType === 'motor' ? 'Diskon OJOL' : '';
   const subtotal = packagePrice + addonTotal;
   const tax = Math.round((subtotal * (activeOutlet?.taxPercent ?? 0)) / 100);
   const total = subtotal + tax;
@@ -89,6 +89,12 @@ export function KasirScreen() {
     if (value) setRoyalty(false);
   }
 
+  function handleVehicleTypeChange(value: VehicleType) {
+    setVehicleType(value);
+    // OJOL hanya berlaku untuk motor — jangan biarkan diskon ojol terbawa saat pindah ke mobil.
+    if (value !== 'motor') setOjol(false);
+  }
+
   async function completeOrder() {
     if (!selectedPackage) { setError('Pilih paket cuci terlebih dahulu.'); return; }
     if (!plate.trim()) { setError('Plat nomor wajib diisi.'); return; }
@@ -101,7 +107,7 @@ export function KasirScreen() {
         vehicleName: vehicleName.trim(),
         plate: plate.trim().toUpperCase(),
         royalty: royalty || undefined,
-        ojol: ojol || undefined,
+        ojol: ojol && vehicleType === 'motor' ? true : undefined,
       });
       setReceipt({ order });
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Antrean gagal dibuat. Silakan coba lagi.'); }
@@ -128,7 +134,7 @@ export function KasirScreen() {
     <View style={styles.screen}>
     <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingTop: 14, paddingBottom: 24 }]}>
       <View style={styles.header}><View><Text style={styles.eyebrow}>KASIR</Text><Text style={styles.title}>Transaksi baru</Text></View><View style={styles.operator}><Text style={styles.operatorName}>{user?.name ?? 'Operator'}</Text><Text style={styles.outlet}>{activeOutlet?.name ?? 'Outlet'}</Text></View></View>
-      <View style={styles.section}><Text style={styles.sectionTitle}>Jenis kendaraan</Text><VehicleSelector value={vehicleType} onChange={setVehicleType} /></View>
+      <View style={styles.section}><Text style={styles.sectionTitle}>Jenis kendaraan</Text><VehicleSelector value={vehicleType} onChange={handleVehicleTypeChange} /></View>
       <View style={styles.section}><Text style={styles.sectionTitle}>Data kendaraan</Text>
         <Text style={styles.label}>Plat Nomor <Text style={styles.requiredMark}>*</Text></Text><TextInput accessibilityLabel="Plat Nomor" autoCapitalize="characters" autoCorrect={false} placeholder="B 1234 ABC" value={plate} onChangeText={(value) => setPlate(value.toUpperCase())} style={styles.input} />
         <Text style={styles.label}>Nama Kendaraan <Text style={styles.requiredMark}>*</Text></Text><TextInput accessibilityLabel="Nama Kendaraan" placeholder="Contoh: Avanza, Fortuner" value={vehicleName} onChangeText={setVehicleName} style={styles.input} />
@@ -140,14 +146,18 @@ export function KasirScreen() {
           </View>
           <Switch value={royalty} onValueChange={handleRoyaltyChange} trackColor={{ false: colors.lineMuted, true: colors.brand }} thumbColor={colors.surface} />
         </View>
-        <View style={styles.royaltyRow}>
-          <View style={styles.royaltyCopy}>
-            <Text style={styles.royaltyLabel}>Pelanggan OJOL</Text>
-            <Text style={styles.royaltyHint}>Harga khusus ojol per paket · add-on tetap bayar</Text>
-          </View>
-          <Switch value={ojol} onValueChange={handleOjolChange} trackColor={{ false: colors.lineMuted, true: colors.brand }} thumbColor={colors.surface} />
-        </View>
-        <Text style={styles.exclusiveHint}>ROYALTY dan OJOL tidak bisa aktif bersamaan. Memilih salah satu akan menonaktifkan yang lain.</Text>
+        {vehicleType === 'motor' && (
+          <>
+            <View style={styles.royaltyRow}>
+              <View style={styles.royaltyCopy}>
+                <Text style={styles.royaltyLabel}>Pelanggan OJOL</Text>
+                <Text style={styles.royaltyHint}>Harga khusus ojol per paket · add-on tetap bayar</Text>
+              </View>
+              <Switch value={ojol} onValueChange={handleOjolChange} trackColor={{ false: colors.lineMuted, true: colors.brand }} thumbColor={colors.surface} />
+            </View>
+            <Text style={styles.exclusiveHint}>ROYALTY dan OJOL tidak bisa aktif bersamaan. Memilih salah satu akan menonaktifkan yang lain.</Text>
+          </>
+        )}
       </View>
       <View style={styles.section}><Text style={styles.sectionTitle}>Paket & add-on</Text>
         {loading ? <ActivityIndicator color={colors.brand} /> : error && !packages.length ? <View style={styles.notice}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={() => void loadMasterData()} style={styles.retry}><Text style={styles.retryText}>Coba lagi</Text></Pressable></View> : <PackageList vehicleType={vehicleType} packages={packages} addons={addons} packageId={packageId} addonIds={addonIds} onPackageChange={setPackageId} onAddonToggle={(id) => setAddonIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])} />}
@@ -157,7 +167,7 @@ export function KasirScreen() {
 
     <View style={[styles.floatBar, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
       <View style={styles.floatTotals}>
-        {(tax > 0 || royalty || ojol) && (
+        {(tax > 0 || royalty || (ojol && vehicleType === 'motor')) && (
           <>
             <View style={styles.summaryLine}>
               <Text style={styles.summaryLabel}>Subtotal</Text>
@@ -169,7 +179,7 @@ export function KasirScreen() {
                 <Text style={styles.summaryValue}>{formatIDR(tax)}</Text>
               </View>
             )}
-            {(royalty || ojol) && (
+            {(royalty || (ojol && vehicleType === 'motor')) && (
               <View style={styles.summaryLine}>
                 <Text style={[styles.summaryLabel, styles.discountLabel]}>{discountLabel}</Text>
                 <Text style={[styles.summaryValue, styles.discountLabel]}>−{formatIDR(discount)}</Text>
@@ -177,7 +187,7 @@ export function KasirScreen() {
             )}
           </>
         )}
-        <View style={[styles.summaryLine, (tax > 0 || royalty || ojol) && styles.totalLine]}>
+        <View style={[styles.summaryLine, (tax > 0 || royalty || (ojol && vehicleType === 'motor')) && styles.totalLine]}>
           <Text style={styles.totalLabel}>Total</Text>
           <Text style={styles.totalValue}>{formatIDR(total)}</Text>
         </View>

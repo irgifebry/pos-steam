@@ -34,7 +34,7 @@ Dokumen ini menjelaskan perilaku yang dapat dilihat pengguna dan keputusan imple
 - Konfirmasi dan pesan/error memakai `Modal` (`ConfirmDialog.tsx`, `NoticeDialog.tsx`), bukan `Alert.alert`, karena `Alert.alert` tidak merender di Expo Web.
 - Angka memakai `fontVariant: ['tabular-nums']` pada nilai yang berubah (total, kembalian, ringkasan, statistik).
 - Semua field harga menampilkan pemisah ribuan titik; state menyimpan digit tanpa titik agar perhitungan dan payload API tetap angka.
-- Toggle ROYALTY dan OJOL saling meniadakan di UI, dengan teks penjelas di form Kasir.
+- Toggle **Pelanggan OJOL hanya ditampilkan untuk motor**; saat jenis kendaraan diubah ke mobil, flag ojol di-reset agar diskon tidak terbawa. Toggle ROYALTY dan OJOL saling meniadakan di UI, dengan teks penjelas di form Kasir (hanya saat motor).
 
 ## Verifikasi
 
