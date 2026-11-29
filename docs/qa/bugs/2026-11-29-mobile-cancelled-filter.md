@@ -3,7 +3,7 @@
 | Field | Detail |
 |---|---|
 | **ID** | QA-MOB-001 |
-| **Status** | Terbuka — belum ditriase/fixed oleh developer |
+| **Status** | Perbaikan masuk ke `main` (`c4cd2dd`); retest Expo Web/native belum diverifikasi |
 | **Severity** | S2 / major (fungsi filter status tidak menampilkan data batal; dampak perlu konfirmasi product) |
 | **Priority** | P1 |
 | **Area** | Mobile Expo Web — Antrean; kemungkinan kontrak board API/UI |
@@ -43,15 +43,22 @@ Order berstatus `dibatalkan` ditampilkan saat filter Dibatalkan dipilih, atau pr
 - Run prioritas 29/11/2026 dicatat di [`test-runs/2026-11-26-mobile-expo-web.md`](../test-runs/2026-11-26-mobile-expo-web.md).
 - Pada cek tambahan, `summary.cancelled=2`, empty state tampil dan tidak ada order batal pada daftar UI.
 - Retest F2-088 terpisah: order `S-20261129-007` / antrean `M-007` berhasil dibatalkan; hilang dari daftar aktif. Ringkasan aktif UI cocok dengan API: menunggu 1, proses 3, selesai 0, total aktif 4. `cancelled=3` dihitung API secara terpisah.
-- Root cause yang paling mungkin adalah mismatch kontrak: `GET /api/board` memang membuang status `dibatalkan` dari `orders`, sementara UI Antrean tetap menyediakan tab Dibatalkan dan hanya memfilter array tersebut. Perlu konfirmasi pemilik produk apakah tab ini harus menampilkan histori batal atau dihapus dari UI.
+- Root cause terkonfirmasi pada implementasi sebelum fix: `GET /api/board` tidak menyertakan order batal pada `orders`, sementara UI Antrean menyediakan tab Dibatalkan dan hanya memfilter array tersebut. Perbaikan klien berikutnya mengambil order batal melalui endpoint orders.
+
+## Perbaikan dan status retest
+
+Perubahan klien pada `c4cd2dd` mengambil order berstatus `dibatalkan` secara terpisah melalui endpoint orders, tanpa memasukkannya ke ringkasan antrean aktif. Perilaku yang diharapkan dan langkah verifikasi dicatat di [`docs/frontend/perbaikan-bug.md`](../../frontend/perbaikan-bug.md).
+
+- Status implementasi: diperbaiki di `main`.
+- Status QA: **belum retest** setelah perubahan; jangan anggap defect terverifikasi selesai.
+- Retest yang diperlukan: kartu batal tampil, filter kendaraan tetap berlaku, ringkasan aktif tidak memasukkan order batal, serta fallback/error tetap berfungsi. Ulangi di Expo Web dan Expo Go/perangkat native.
 
 ## Saran tindak lanjut
 
-1. Sepakati cakupan produk: apakah Papan Antrean perlu menampilkan order batal.
-2. Jika ya, sediakan data batal pada kontrak board dengan rentang/tanggal dan batas jumlah yang jelas, atau ambil daftar batal melalui endpoint yang sesuai; jangan menampilkan empty state seolah tidak ada data bila request belum mencakupnya.
-3. Tambahkan test API dan UI untuk memastikan record batal tampil pada filter, sementara ringkasan antrean aktif tetap tidak memasukkan record batal.
-4. Retest di Expo Web dan perangkat native setelah perbaikan.
+1. Retest perubahan klien di Expo Web: record batal tampil, filter kendaraan bekerja, dan ringkasan aktif tidak memasukkan order batal.
+2. Verifikasi fallback saat board gagal serta keadaan endpoint order batal gagal.
+3. Ulangi smoke test pada Expo Go/perangkat Android dan iOS sebelum menyatakan cakupan native lulus.
 
 ## Batasan
 
-Defect terkonfirmasi pada environment lokal/Expo Web. Belum diverifikasi pada build Android/iOS atau production. Belum dipastikan apakah perilaku ini merupakan bug produk atau tab historis yang tidak seharusnya ditampilkan; perlu keputusan product, tetapi kondisi UI/API saat ini tidak konsisten.
+Defect awal terkonfirmasi pada environment lokal/Expo Web sebelum perubahan `c4cd2dd`. Perbaikan implementasi sudah masuk ke `main`; efektivitasnya belum diverifikasi pada Expo Web pascaperbaikan, Android/iOS, atau production.

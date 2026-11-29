@@ -12,16 +12,19 @@ Dokumen pengujian untuk proyek POS Cuci Steam. QA bertanggung jawab memastikan a
 | [`regression-checklist.md`](./regression-checklist.md) | Smoke test PR, regresi backend API, invariant lintas fase, regresi mobile (Expo), release checklist |
 | [`test-run-template.md`](./test-run-template.md) | Template laporan eksekusi per run (scope, hasil, defect, sign-off) |
 | [`test-runs/2026-11-26-p0-api.md`](./test-runs/2026-11-26-p0-api.md) | Hasil run P0 API 26/11/2026: 25/25 PASS |
-| [`test-runs/2026-11-26-mobile-expo-web.md`](./test-runs/2026-11-26-mobile-expo-web.md) | Hasil run Expo Web 26 & 29/11/2026: order gratis, harga/add-on, dan struktur XLSX diuji; defect tab Dibatalkan masih terbuka |
-| [`bugs/2026-11-29-mobile-cancelled-filter.md`](./bugs/2026-11-29-mobile-cancelled-filter.md) | QA-MOB-001: tab Dibatalkan kosong meski API menghitung/mengembalikan order batal |
+| [`test-runs/2026-11-26-mobile-expo-web.md`](./test-runs/2026-11-26-mobile-expo-web.md) | Hasil run Expo Web 26 & 29/11/2026: order gratis, harga/add-on, dan struktur XLSX diuji; fix tab Dibatalkan menunggu retest |
+| [`bugs/2026-11-29-mobile-cancelled-filter.md`](./bugs/2026-11-29-mobile-cancelled-filter.md) | QA-MOB-001: defect ditemukan 29/11; perbaikan masuk, retest belum diverifikasi |
 
 Versi Microsoft Word (`.docx`) untuk dokumen yang bisa diisi/dibagikan:
 
 | Dokumen Word | Sumber Markdown |
 |---|---|
 | [`F2-Kasir-Inti.docx`](./word/F2-Kasir-Inti.docx) | [`test-cases/f2-kasir-inti.md`](./test-cases/f2-kasir-inti.md) |
+| [`Laporan-Mobile-Expo-Web-2026-11-29.docx`](./word/Laporan-Mobile-Expo-Web-2026-11-29.docx) | [`test-runs/2026-11-26-mobile-expo-web.md`](./test-runs/2026-11-26-mobile-expo-web.md) |
 | [`Laporan-P0-API-2026-11-26.docx`](./word/Laporan-P0-API-2026-11-26.docx) | [`test-runs/2026-11-26-p0-api.md`](./test-runs/2026-11-26-p0-api.md) |
 | [`Template-Test-Run-QA.docx`](./word/Template-Test-Run-QA.docx) | [`test-run-template.md`](./test-run-template.md) |
+
+> Markdown adalah sumber utama; DOCX disediakan untuk dibuka/dibagikan. Regenerasi F2 dan laporan mobile ini menyelaraskan isi teks serta tabel.
 
 Template:
 
@@ -47,7 +50,7 @@ Perbedaan yang perlu diingat saat menguji:
 ## Status
 
 - **F1 — Fondasi:** test case historis tersedia; sebagian butir UI web/role lama perlu dibaca sebagai kontrak API atau diperbarui.
-- **F2 — Kasir Inti:** test case tersedia; **P0 API 25/25 PASS**. Expo Web parsial memverifikasi login, order/pay/gratis, sebagian harga/add-on, ringkasan aktif setelah batal, filter, periode laporan, dan struktur export XLSX; defect tab Dibatalkan (API menghitung order cancelled tetapi UI kosong) masih terbuka. Modul mobile belum seluruhnya tercakup; belum sign-off.
+- **F2 — Kasir Inti:** test case tersedia; **P0 API 25/25 PASS**. Expo Web parsial memverifikasi login, order/pay/gratis, sebagian harga/add-on, ringkasan aktif setelah batal, periode laporan, dan struktur export XLSX. Perbaikan QA-MOB-001 untuk tab Dibatalkan sudah masuk ke `main`, tetapi hasil pascaperbaikan belum diverifikasi; modul mobile belum seluruhnya tercakup dan belum sign-off.
 - **F3–F7:** belum ada file test case; tulis setelah F2 stabil (sesuai aturan di [`docs/superpowers/plans/README.md`](../superpowers/plans/README.md)).
 - **Verifikasi terdokumentasi:** `npm test` root (**27 file / 120 test**), typecheck root/mobile, `npx expo-doctor` (**20/20**), P0 API E2E (**25/25 PASS**), dan mobile Expo Web parsial dengan rincian/defect pada [laporan mobile](./test-runs/2026-11-26-mobile-expo-web.md). Backend `http://localhost:3001`; Expo Web `http://localhost:8081` memerlukan CORS `src/proxy.ts`, yang kini juga mengizinkan origin dari `WEB_ORIGIN`/`BETTER_AUTH_URL` untuk produksi.
 

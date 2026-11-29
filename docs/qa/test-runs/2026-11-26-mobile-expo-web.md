@@ -6,10 +6,10 @@
 | **Environment** | Expo Web `http://localhost:8081`; backend `http://localhost:3001`; Microsoft Edge headless, viewport 390×844, emulasi mobile/touch |
 | **Akun** | `admin@pos.test` (akun QA lokal) |
 | **Jenis pengujian** | Beberapa run UI smoke/E2E parsial: login/session, Kasir, Antrean, pembayaran, Laporan, export, Pengaturan |
-| **Hasil** | Login/order/pay dan kasus gratis diuji; export XLSX + struktur 6 sheet valid; defect filter Dibatalkan ditemukan. Cakupan F2 tetap parsial |
+| **Hasil** | Login/order/pay dan kasus gratis diuji; export XLSX + struktur 6 sheet valid; defect filter Dibatalkan ditemukan sebelum fix dan menunggu retest. Cakupan F2 tetap parsial |
 | **Test case terkait** | [`F2 Kasir Inti`](../test-cases/f2-kasir-inti.md), F2-080–F2-092 |
 
-Defect filter Dibatalkan dicatat sebagai [`QA-MOB-001`](../bugs/2026-11-29-mobile-cancelled-filter.md) (terbuka; menunggu triase/keputusan produk).
+Defect filter Dibatalkan dicatat sebagai [`QA-MOB-001`](../bugs/2026-11-29-mobile-cancelled-filter.md). Perbaikan klien masuk ke `main` pada `c4cd2dd`; retest pascaperbaikan belum diverifikasi.
 
 Update pengujian lanjutan untuk harga/add-on dan workbook dicatat pada **29/11/2026** di bagian akhir laporan.
 
@@ -64,10 +64,14 @@ Run ketiga memverifikasi F2-087 serta membandingkan filter antrean dengan data A
 | F2-085 filter Semua | PASS | Plat order aktif yang dikembalikan board API tampil di UI |
 | F2-085 Menunggu dan Proses | PASS | Order yang cocok dengan status API tampil pada filter terkait |
 | F2-085 filter kendaraan Motor/Mobil | PASS | Hasil untuk dataset lokal saat run cocok dengan tipe kendaraan API |
-| F2-085 tab Dibatalkan | **GAGAL** | API board melaporkan `summary.cancelled=2`, tetapi memilih tab Dibatalkan menampilkan empty state dan tidak memuat order batal. Kemungkinan mismatch cakupan endpoint board/UI |
+| F2-085 tab Dibatalkan (sebelum fix) | **GAGAL** | API board melaporkan `summary.cancelled=2`, tetapi memilih tab Dibatalkan menampilkan empty state dan tidak memuat order batal. Fix klien belum ada saat run ini |
 | Error JavaScript | PASS | Tidak ada error JavaScript |
 
 Order gratis disimpan sebagai invoice `S-20261129-006`, antrean `M-006`, plat berawalan `QA F`; status akhir `proses` (belum dibayar, sesuai skenario gratis).
+
+## Status perbaikan QA-MOB-001 — 29/11/2026
+
+Setelah run di atas, perbaikan klien masuk ke `main` pada commit `c4cd2dd`: daftar order batal diambil terpisah dari endpoint orders, sementara ringkasan antrean aktif tetap berasal dari board. Hasil test run historis **tidak berubah**; kegagalan di bawah merekam kondisi sebelum fix. Belum ada bukti retest pascaperbaikan, sehingga F2-085 tetap berstatus perlu retest dan bukan PASS.
 
 ## Retest pembaruan ringkasan pembatalan 29/11/2026
 
@@ -102,7 +106,7 @@ Pemeriksaan ini memakai emulasi browser dan inspeksi struktur XLSX, bukan aplika
 - F2-082: pengaruh kuantitas add-on (komponen saat ini mengirim qty 1) dan variasi data lainnya.
 - F2-083: pajak serta variasi paket/customer lainnya; aturan paket Komplit dan add-on sudah diuji.
 - F2-063/F2-084: isi hasil share dan pembukaan share sheet di perangkat native.
-- F2-085: filter Dibatalkan ditemukan tidak menampilkan data yang API hitung; filter Selesai belum punya order yang cocok untuk validasi hasil.
+- F2-085: tab Dibatalkan gagal pada run sebelum fix; perbaikan `c4cd2dd` belum diretest. Filter Selesai belum punya order yang cocok untuk validasi hasil.
 - F2-087: order total Rp 0 tanpa modal pembayaran.
 - F2-088: pembaruan ringkasan/list aktif setelah pembatalan cocok dengan API; masih perlu verifikasi native.
 - F2-089: kebenaran angka agregat pada setiap periode.
