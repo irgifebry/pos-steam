@@ -35,6 +35,7 @@ Dokumen ini menjelaskan perilaku yang dapat dilihat pengguna dan keputusan imple
 - Angka memakai `fontVariant: ['tabular-nums']` pada nilai yang berubah (total, kembalian, ringkasan, statistik).
 - Semua field harga menampilkan pemisah ribuan titik; state menyimpan digit tanpa titik agar perhitungan dan payload API tetap angka.
 - Toggle **Pelanggan OJOL hanya ditampilkan untuk motor**; saat jenis kendaraan diubah ke mobil, flag ojol di-reset agar diskon tidak terbawa. Toggle ROYALTY dan OJOL saling meniadakan di UI, dengan teks penjelas di form Kasir (hanya saat motor). Halaman **Pengaturan → OJOL** juga hanya menampilkan paket motor (tanpa tab Mobil); halaman ROYALTY tetap menampilkan keduanya.
+- Halaman **ROYALTY/OJOL** memakai daftar ringkas (nama paket, harga normal, nilai harga khusus atau "Belum diatur") dan membuka **modal edit** saat baris ditekan. Field harga ada di modal, bukan di setiap baris, agar layar tidak penuh dengan input dan petunjuk yang berulang. Kosongkan field lalu **Simpan** untuk menghapus harga khusus.
 
 ## Verifikasi
 

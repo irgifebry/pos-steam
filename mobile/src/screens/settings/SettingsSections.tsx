@@ -317,50 +317,55 @@ function SpecialPriceSection({ field }: { field: SpecialPriceField }) {
   const { colors } = useTheme();
   const styles = useStyles(buildStyles);
   const [items, setItems] = useState<ServicePackage[]>([]);
-  const [draft, setDraft] = useState<Record<string, string>>({});
-  const [rowError, setRowError] = useState<Record<string, string>>({});
-  const [savingId, setSavingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [vehicleTab, setVehicleTab] = useState<VehicleTabKey>('motor');
+  const [editing, setEditing] = useState<ServicePackage | null>(null);
+  const [draftPrice, setDraftPrice] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const rows = await api.packages.list();
-      const visible = motorOnly ? rows.filter((item) => item.vehicleType === 'motor') : rows;
-      setItems(visible);
-      setDraft(Object.fromEntries(visible.map((item) => [item.id, item[field] == null ? '' : String(item[field])])));
-      setRowError({});
+      setItems(motorOnly ? rows.filter((item) => item.vehicleType === 'motor') : rows);
     } catch {
       setItems([]);
-      setDraft({});
     } finally {
       setLoading(false);
     }
-  }, [field, motorOnly]);
+  }, [motorOnly]);
 
   useEffect(() => { void load(); }, [load]);
 
-  async function handleSave(item: ServicePackage) {
-    const raw = (draft[item.id] ?? '').trim();
+  function openEdit(item: ServicePackage) {
+    setEditing(item);
+    setDraftPrice(item[field] == null ? '' : String(item[field]));
+    setFormError('');
+  }
+
+  async function handleSave() {
+    if (!editing) return;
+    setFormError('');
+    const raw = draftPrice.trim();
     if (raw !== '') {
       const value = Number(raw);
       if (!Number.isInteger(value) || value < 0) {
-        setRowError((prev) => ({ ...prev, [item.id]: 'Harga harus angka bulat atau kosong' }));
+        setFormError('Harga harus angka bulat atau kosong');
         return;
       }
     }
     const value = raw === '' ? null : Number(raw);
     const body: Partial<ServicePackage> = field === 'royaltyPrice' ? { royaltyPrice: value } : { ojolPrice: value };
-    setSavingId(item.id);
-    setRowError((prev) => ({ ...prev, [item.id]: '' }));
+    setSaving(true);
     try {
-      await api.packages.update(item.id, body);
+      await api.packages.update(editing.id, body);
+      setEditing(null);
       await load();
     } catch (e) {
-      setRowError((prev) => ({ ...prev, [item.id]: e instanceof Error ? e.message : 'Gagal menyimpan' }));
+      setFormError(e instanceof Error ? e.message : 'Gagal menyimpan');
     } finally {
-      setSavingId(null);
+      setSaving(false);
     }
   }
 
@@ -372,7 +377,9 @@ function SpecialPriceSection({ field }: { field: SpecialPriceField }) {
       <View style={styles.banner}>
         <Text style={styles.bannerText}>{config.banner}</Text>
       </View>
-      {loading ? <ActivityIndicator color={colors.brand} style={{ marginTop: 8 }} /> : items.length === 0 ? (
+      {loading ? (
+        <ActivityIndicator color={colors.brand} style={{ marginTop: 8 }} />
+      ) : items.length === 0 ? (
         <Text style={styles.muted}>{motorOnly ? 'Belum ada paket motor.' : 'Belum ada paket layanan.'}</Text>
       ) : (
         <>
@@ -384,44 +391,51 @@ function SpecialPriceSection({ field }: { field: SpecialPriceField }) {
               mobilCount={items.filter((item) => item.vehicleType === 'mobil').length}
             />
           )}
-          <View style={styles.tabRows}>
-            {items.filter((item) => motorOnly || item.vehicleType === vehicleTab).map((item) => (
-              <View key={item.id} style={styles.listRow}>
-                <View style={styles.rowDetails}>
-                  <Text style={styles.rowTitle}>{item.name}</Text>
-                  <Text style={styles.price}>Normal {rupiah(item.price)}</Text>
-                  <View style={styles.specialInputRow}>
-                    <View style={styles.specialInputWrap}>
-                      <Text style={styles.label}>{config.label}</Text>
-                      <TextInput
-                        value={groupNumber(draft[item.id] ?? '')}
-                        onChangeText={(v) => {
-                          const digits = digitsOnly(v);
-                          setDraft((prev) => ({ ...prev, [item.id]: digits }));
-                          setRowError((prev) => ({ ...prev, [item.id]: '' }));
-                        }}
-                        style={[styles.input, styles.specialInput]}
-                        keyboardType="number-pad"
-                        placeholder="Kosongkan jika tidak ada harga khusus"
-                      />
-                    </View>
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={savingId === item.id}
-                      onPress={() => void handleSave(item)}
-                      style={[styles.saveBtn, styles.specialSaveBtn, savingId === item.id && styles.disabled]}
-                    >
-                      {savingId === item.id ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveBtnText}>Simpan</Text>}
-                    </Pressable>
+          <View style={styles.summaryList}>
+            {items.filter((item) => motorOnly || item.vehicleType === vehicleTab).map((item) => {
+              const special = item[field];
+              return (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="button"
+                  onPress={() => openEdit(item)}
+                  style={styles.summaryRow}
+                >
+                  <View style={styles.summaryCopy}>
+                    <Text numberOfLines={1} style={styles.summaryTitle}>{item.name}</Text>
+                    <Text style={styles.summaryMeta}>Normal {rupiah(item.price)}</Text>
                   </View>
-                  <Text style={styles.specialHint}>Kosongkan jika tidak ada harga khusus.</Text>
-                  {!!rowError[item.id] && <Text style={styles.formError}>{rowError[item.id]}</Text>}
-                </View>
-              </View>
-            ))}
+                  <View style={styles.summaryValueWrap}>
+                    <Text numberOfLines={1} style={special == null ? styles.summaryValueEmpty : styles.summaryValue}>
+                      {special == null ? 'Belum diatur' : rupiah(special)}
+                    </Text>
+                    <Text style={styles.summaryActionText}>Ubah ›</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
           </View>
         </>
       )}
+      <CrudModal
+        visible={Boolean(editing)}
+        title={config.title}
+        onClose={() => setEditing(null)}
+        onSave={() => void handleSave()}
+        saving={saving}
+        error={formError}
+      >
+        <Field label={config.label}>
+          <TextInput
+            value={groupNumber(draftPrice)}
+            onChangeText={(v) => { setDraftPrice(digitsOnly(v)); setFormError(''); }}
+            style={styles.input}
+            keyboardType="number-pad"
+            placeholder="Kosongkan untuk harga normal"
+          />
+          <Text style={styles.royaltyFormHint}>Kosongkan jika tidak ada harga khusus.</Text>
+        </Field>
+      </CrudModal>
     </View>
   );
 }
@@ -947,6 +961,15 @@ function buildStyles(colors: Palette) {
       backgroundColor: colors.dangerSoft,
     },
     deleteBtnText: { color: colors.dangerDark, fontSize: 13, fontWeight: '800' },
+    summaryList: { marginTop: 8 },
+    summaryRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: colors.line },
+    summaryCopy: { flex: 1, gap: 3 },
+    summaryTitle: { color: colors.ink, fontSize: 13, fontWeight: '800' },
+    summaryMeta: { color: colors.muted, fontSize: 11 },
+    summaryValueWrap: { alignItems: 'flex-end', gap: 3 },
+    summaryValue: { color: colors.brandDark, fontSize: 13, fontWeight: '800' },
+    summaryValueEmpty: { color: colors.lightMuted, fontSize: 12, fontWeight: '600' },
+    summaryActionText: { color: colors.brand, fontSize: 11, fontWeight: '800' },
     royaltyFormHint: { color: colors.muted, fontSize: 11, lineHeight: 15 },
     banner: { backgroundColor: colors.brandSoft, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 12 },
     bannerText: { color: colors.brandDeep, fontSize: 12, lineHeight: 17 },
