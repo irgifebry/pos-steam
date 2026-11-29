@@ -89,26 +89,23 @@ function makeConfirmDelete(confirm: (options: ConfirmOptions) => void) {
 
 // ─── Tab kendaraan ────────────────────────────────────────────────────────────
 
-type VehicleTabKey = 'motor' | 'mobil' | 'both';
+type VehicleTabKey = 'motor' | 'mobil';
 
 function VehicleTabs({
   value,
   onChange,
   motorCount,
   mobilCount,
-  bothCount,
 }: {
   value: VehicleTabKey;
   onChange: (value: VehicleTabKey) => void;
   motorCount: number;
   mobilCount: number;
-  bothCount?: number;
 }) {
   const styles = useStyles(buildStyles);
   const tabs = [
     { key: 'motor' as const, label: 'Motor', count: motorCount },
     { key: 'mobil' as const, label: 'Mobil', count: mobilCount },
-    ...(bothCount === undefined ? [] : [{ key: 'both' as const, label: 'Semua', count: bothCount }]),
   ];
   return (
     <View style={styles.vehicleTabs}>
@@ -395,23 +392,24 @@ function SpecialPriceSection({ field }: { field: SpecialPriceField }) {
             {items.filter((item) => motorOnly || item.vehicleType === vehicleTab).map((item) => {
               const special = item[field];
               return (
-                <Pressable
-                  key={item.id}
-                  accessibilityRole="button"
-                  onPress={() => openEdit(item)}
-                  style={styles.summaryRow}
-                >
+                <View key={item.id} style={styles.summaryRow}>
                   <View style={styles.summaryCopy}>
                     <Text numberOfLines={1} style={styles.summaryTitle}>{item.name}</Text>
                     <Text style={styles.summaryMeta}>Normal {rupiah(item.price)}</Text>
                   </View>
-                  <View style={styles.summaryValueWrap}>
+                  <View style={styles.summaryAction}>
                     <Text numberOfLines={1} style={special == null ? styles.summaryValueEmpty : styles.summaryValue}>
                       {special == null ? 'Belum diatur' : rupiah(special)}
                     </Text>
-                    <Text style={styles.summaryActionText}>Ubah ›</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => openEdit(item)}
+                      style={[styles.textBtn, styles.textBtnPrimary]}
+                    >
+                      <Text style={styles.textBtnText}>Ubah</Text>
+                    </Pressable>
                   </View>
-                </Pressable>
+                </View>
               );
             })}
           </View>
@@ -533,36 +531,35 @@ export function AddonSection() {
             onChange={setVehicleTab}
             motorCount={items.filter((item) => (item.vehicleTypes ?? []).includes('motor')).length}
             mobilCount={items.filter((item) => (item.vehicleTypes ?? []).includes('mobil')).length}
-            bothCount={items.filter((item) => (item.vehicleTypes ?? []).includes('motor') && (item.vehicleTypes ?? []).includes('mobil')).length}
           />
-          <View style={styles.tabRows}>
-            {items
-              .filter((item) =>
-                vehicleTab === 'both'
-                  ? (item.vehicleTypes ?? []).includes('motor') && (item.vehicleTypes ?? []).includes('mobil')
-                  : (item.vehicleTypes ?? []).includes(vehicleTab),
-              )
-              .map((item) => (
-                <View key={item.id} style={styles.listRow}>
-                  <View style={styles.rowDetails}>
-                    <Text style={styles.rowTitle}>{item.name}</Text>
-                    <View style={styles.badgeGroup}>
-                      {(item.vehicleTypes ?? []).map((vt) => (
-                        <View key={vt} style={styles.vehicleBadge}>
-                          <Text style={styles.vehicleBadgeText}>{vehicleLabel(vt)}</Text>
-                        </View>
-                      ))}
+          {items.some((item) => (item.vehicleTypes ?? []).includes(vehicleTab)) ? (
+            <View style={styles.tabRows}>
+              {items
+                .filter((item) => (item.vehicleTypes ?? []).includes(vehicleTab))
+                .map((item) => (
+                  <View key={item.id} style={styles.listRow}>
+                    <View style={styles.rowDetails}>
+                      <Text style={styles.rowTitle}>{item.name}</Text>
+                      <View style={styles.badgeGroup}>
+                        {(item.vehicleTypes ?? []).map((vt) => (
+                          <View key={vt} style={styles.vehicleBadge}>
+                            <Text style={styles.vehicleBadgeText}>{vehicleLabel(vt)}</Text>
+                          </View>
+                        ))}
+                      </View>
+                      <Text style={styles.price}>{rupiah(item.price)}{item.unitLabel ? ` / ${item.unitLabel}` : ''}</Text>
                     </View>
-                    <Text style={styles.price}>{rupiah(item.price)}{item.unitLabel ? ` / ${item.unitLabel}` : ''}</Text>
+                    <View style={styles.rowActions}>
+                      <Pressable accessibilityRole="button" onPress={() => openEdit(item)} style={[styles.textBtn, styles.textBtnPrimary]}>
+                        <Text style={styles.textBtnText}>Ubah</Text>
+                      </Pressable>
+                    </View>
                   </View>
-                  <View style={styles.rowActions}>
-                    <Pressable accessibilityRole="button" onPress={() => openEdit(item)} style={[styles.textBtn, styles.textBtnPrimary]}>
-                      <Text style={styles.textBtnText}>Ubah</Text>
-                    </Pressable>
-                  </View>
-                </View>
-              ))}
-          </View>
+                ))}
+            </View>
+          ) : (
+            <Text style={styles.muted}>Belum ada add-on untuk {vehicleLabel(vehicleTab)}.</Text>
+          )}
         </>
       )}
       <CrudModal visible={modalVisible} title={editing ? 'Edit Add-on' : 'Tambah Add-on'} onClose={() => setModalVisible(false)} onSave={() => void handleSave()} saving={saving} error={formError}>
@@ -966,10 +963,9 @@ function buildStyles(colors: Palette) {
     summaryCopy: { flex: 1, gap: 3 },
     summaryTitle: { color: colors.ink, fontSize: 13, fontWeight: '800' },
     summaryMeta: { color: colors.muted, fontSize: 11 },
-    summaryValueWrap: { alignItems: 'flex-end', gap: 3 },
+    summaryAction: { alignItems: 'flex-end', gap: 6 },
     summaryValue: { color: colors.brandDark, fontSize: 13, fontWeight: '800' },
     summaryValueEmpty: { color: colors.lightMuted, fontSize: 12, fontWeight: '600' },
-    summaryActionText: { color: colors.brand, fontSize: 11, fontWeight: '800' },
     royaltyFormHint: { color: colors.muted, fontSize: 11, lineHeight: 15 },
     banner: { backgroundColor: colors.brandSoft, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 12 },
     bannerText: { color: colors.brandDeep, fontSize: 12, lineHeight: 17 },
