@@ -1,0 +1,47 @@
+# Frontend — Aplikasi Expo / React Native
+
+Dokumentasi perilaku sisi klien (aplikasi `mobile/`). Backend dan kontrak API ada di [`../backend/README.md`](../backend/README.md); aturan pengembangan ada di [`../../mobile/AGENTS.md`](../../mobile/AGENTS.md).
+
+## Ruang lingkup
+
+| | |
+|---|---|
+| Lokasi kode | [`mobile/`](../../mobile/) |
+| Framework | Expo SDK ~58, React Native 0.88, React 19 |
+| Navigasi | React Navigation v7 — `RootNavigator` (native stack) + `BottomTabNavigator` (bottom tabs) |
+| Tema | Light mode saja |
+| Penyimpanan | AsyncStorage (sesi + pengguna aktif) |
+| Base URL API | `EXPO_PUBLIC_API_BASE_URL` untuk produksi; development memakai `localhost:3001` (web) / `hostUri` Expo (native) |
+| Tab utama | **Kasir, Antrean, Laporan, Pengaturan** |
+
+Dokumen ini menjelaskan perilaku yang dapat dilihat pengguna dan keputusan implementasi di klien. Perubahan kontrak API tetap terdokumentasi di `docs/backend/README.md`.
+
+## Daftar dokumen
+
+| Dokumen | Isi |
+|---|---|
+| [`perbaikan-bug.md`](./perbaikan-bug.md) | Sumber data Papan Antrean, perilaku filter status — termasuk penanganan order dibatalkan (QA-MOB-001) |
+
+## Alur utama yang didukung klien
+
+1. **Kasir** — pilih jenis kendaraan, isi **Plat Nomor \*** dan **Nama Kendaraan \*** (wajib), **Catatan** (opsional), pilih paket/add-on, toggle ROYALTY/OJOL, lalu **Buat antrean**.
+2. **Antrean** — lihat antrean aktif; **Mulai Cuci** memicu pembayaran bila total > 0; **Selesai Cuci** mengubah status menjadi lunas; **Batal** membutuhkan alasan; filter status dan jenis kendaraan tersedia.
+3. **Laporan** — siklus kartu omzet **Hari Ini → Minggu Ini → Bulan Ini**, export Excel dengan pemilihan tanggal manual, lalu popup hasil dengan **Buka file** / **Bagikan file**.
+4. **Pengaturan** — enam sub-halaman: Paket Layanan, ROYALTY, OJOL, Add-on, Rekening Bank, Pengguna; penghapusan memakai modal konfirmasi.
+
+## Pola yang dipakai bersama
+
+- Konfirmasi dan pesan/error memakai `Modal` (`ConfirmDialog.tsx`, `NoticeDialog.tsx`), bukan `Alert.alert`, karena `Alert.alert` tidak merender di Expo Web.
+- Angka memakai `fontVariant: ['tabular-nums']` pada nilai yang berubah (total, kembalian, ringkasan, statistik).
+- Semua field harga menampilkan pemisah ribuan titik; state menyimpan digit tanpa titik agar perhitungan dan payload API tetap angka.
+- Toggle ROYALTY dan OJOL saling meniadakan di UI, dengan teks penjelas di form Kasir.
+
+## Verifikasi
+
+```bash
+cd mobile
+npx tsc --noEmit
+npx expo-doctor
+```
+
+Untuk alur antarmuka, pandu aplikasi di browser/server preview dengan alat browser yang tersedia, lalu cocokkan dengan checklist di [`../qa/regression-checklist.md`](../qa/regression-checklist.md).

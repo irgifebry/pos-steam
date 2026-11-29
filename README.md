@@ -205,6 +205,7 @@ npx expo start       # Expo Go / web preview http://localhost:8081
 | [`prd.md`](./prd.md) | PRD + catatan perbedaan implementasi terkini |
 | [`docs/backend/README.md`](./docs/backend/README.md) | Kontrak API, skema & migrasi, seed, setup, deployment |
 | [`docs/qa/test-plan.md`](./docs/qa/test-plan.md) | Strategi & environment pengujian (API + mobile) |
+| [`docs/frontend/README.md`](./docs/frontend/README.md) | Perilaku & keputusan implementasi klien Expo (lihat juga `perbaikan-bug.md`) |
 | [`docs/qa/regression-checklist.md`](./docs/qa/regression-checklist.md) | Checklist regresi backend API & mobile |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Aturan kontribusi, termasuk commands mobile |
 | [`mobile/AGENTS.md`](./mobile/AGENTS.md) | Aturan pengembangan aplikasi mobile |
