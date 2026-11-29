@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useNoticeDialog } from '../components/NoticeDialog';
@@ -33,6 +33,9 @@ export function KasirScreen() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [fieldError, setFieldError] = useState<{ field: 'plate' | 'vehicleName' | 'package'; message: string } | null>(null);
+  const plateRef = useRef<TextInputInstance>(null);
+  const vehicleNameRef = useRef<TextInputInstance>(null);
   const [receipt, setReceipt] = useState<{ order: Order } | null>(null);
   const [shareBusy, setShareBusy] = useState(false);
 
@@ -96,9 +99,18 @@ export function KasirScreen() {
   }
 
   async function completeOrder() {
-    if (!selectedPackage) { setError('Pilih paket cuci terlebih dahulu.'); return; }
-    if (!plate.trim()) { setError('Plat nomor wajib diisi.'); return; }
-    if (!vehicleName.trim()) { setError('Nama kendaraan wajib diisi.'); return; }
+    setFieldError(null);
+    if (!selectedPackage) { setFieldError({ field: 'package', message: 'Pilih paket cuci terlebih dahulu.' }); return; }
+    if (!plate.trim()) {
+      setFieldError({ field: 'plate', message: 'Plat nomor wajib diisi.' });
+      plateRef.current?.focus();
+      return;
+    }
+    if (!vehicleName.trim()) {
+      setFieldError({ field: 'vehicleName', message: 'Nama kendaraan wajib diisi.' });
+      vehicleNameRef.current?.focus();
+      return;
+    }
     setSubmitting(true); setError('');
     try {
       const order = await api.orders.create({
@@ -136,8 +148,10 @@ export function KasirScreen() {
       <View style={styles.header}><View><Text style={styles.eyebrow}>KASIR</Text><Text style={styles.title}>Transaksi baru</Text></View><View style={styles.operator}><Text style={styles.operatorName}>{user?.name ?? 'Operator'}</Text><Text style={styles.outlet}>{activeOutlet?.name ?? 'Outlet'}</Text></View></View>
       <View style={styles.section}><Text style={styles.sectionTitle}>Jenis kendaraan</Text><VehicleSelector value={vehicleType} onChange={handleVehicleTypeChange} /></View>
       <View style={styles.section}><Text style={styles.sectionTitle}>Data kendaraan</Text>
-        <Text style={styles.label}>Plat Nomor <Text style={styles.requiredMark}>*</Text></Text><TextInput accessibilityLabel="Plat Nomor" autoCapitalize="characters" autoCorrect={false} placeholder="B 1234 ABC" value={plate} onChangeText={(value) => setPlate(value.toUpperCase())} style={styles.input} />
-        <Text style={styles.label}>Nama Kendaraan <Text style={styles.requiredMark}>*</Text></Text><TextInput accessibilityLabel="Nama Kendaraan" placeholder="Contoh: Avanza, Fortuner" value={vehicleName} onChangeText={setVehicleName} style={styles.input} />
+        <Text style={styles.label}>Plat Nomor <Text style={styles.requiredMark}>*</Text></Text><TextInput ref={plateRef} accessibilityLabel="Plat Nomor" autoCapitalize="characters" autoCorrect={false} placeholder="B 1234 ABC" value={plate} onChangeText={(value) => { setPlate(value.toUpperCase()); if (fieldError?.field === 'plate') setFieldError(null); }} style={[styles.input, fieldError?.field === 'plate' && styles.inputError]} />
+        {fieldError?.field === 'plate' && <Text accessibilityRole="alert" style={styles.fieldError}>{fieldError.message}</Text>}
+        <Text style={styles.label}>Nama Kendaraan <Text style={styles.requiredMark}>*</Text></Text><TextInput ref={vehicleNameRef} accessibilityLabel="Nama Kendaraan" placeholder="Contoh: Avanza, Fortuner" value={vehicleName} onChangeText={(value) => { setVehicleName(value); if (fieldError?.field === 'vehicleName') setFieldError(null); }} style={[styles.input, fieldError?.field === 'vehicleName' && styles.inputError]} />
+        {fieldError?.field === 'vehicleName' && <Text accessibilityRole="alert" style={styles.fieldError}>{fieldError.message}</Text>}
         <Text style={styles.label}>Catatan</Text><TextInput accessibilityLabel="Catatan" multiline placeholder="Catatan untuk pesanan (opsional)" value={notes} onChangeText={setNotes} style={[styles.input, styles.notes]} />
         <View style={styles.royaltyRow}>
           <View style={styles.royaltyCopy}>
@@ -160,6 +174,7 @@ export function KasirScreen() {
         )}
       </View>
       <View style={styles.section}><Text style={styles.sectionTitle}>Paket & add-on</Text>
+        {fieldError?.field === 'package' && <Text accessibilityRole="alert" style={styles.fieldError}>{fieldError.message}</Text>}
         {loading ? <ActivityIndicator color={colors.brand} /> : error && !packages.length ? <View style={styles.notice}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={() => void loadMasterData()} style={styles.retry}><Text style={styles.retryText}>Coba lagi</Text></Pressable></View> : <PackageList vehicleType={vehicleType} packages={packages} addons={addons} packageId={packageId} addonIds={addonIds} onPackageChange={setPackageId} onAddonToggle={(id) => setAddonIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])} />}
       </View>
       {!!error && packages.length > 0 && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
@@ -253,6 +268,8 @@ function buildStyles(colors: Palette) {
   disabled: { opacity: 0.55 },
   notice: { gap: 10 },
   error: { color: colors.dangerDark, backgroundColor: colors.dangerSoft, padding: 10, borderRadius: 9, fontSize: 13 },
+  fieldError: { color: colors.dangerDark, fontSize: 12, marginTop: -6 },
+  inputError: { borderColor: colors.danger },
   retry: { padding: 10, backgroundColor: colors.brandSoft, alignItems: 'center', borderRadius: 9 },
   retryText: { color: colors.brand, fontWeight: '700' },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 20 },
