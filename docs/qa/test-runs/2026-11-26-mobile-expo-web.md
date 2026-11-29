@@ -9,7 +9,7 @@
 | **Hasil** | Login/order/pay dan kasus gratis diuji; export XLSX + struktur 6 sheet valid; defect filter Dibatalkan ditemukan sebelum fix dan menunggu retest. Cakupan F2 tetap parsial |
 | **Test case terkait** | [`F2 Kasir Inti`](../test-cases/f2-kasir-inti.md), F2-080–F2-092 |
 
-Defect filter Dibatalkan dicatat sebagai [`QA-MOB-001`](../bugs/2026-11-29-mobile-cancelled-filter.md). Perbaikan klien masuk ke `main` pada `c4cd2dd`; retest pascaperbaikan belum diverifikasi.
+Defect filter Dibatalkan dicatat sebagai [`QA-MOB-001`](../bugs/2026-11-29-mobile-cancelled-filter.md). Perbaikan klien masuk ke `main` pada `c4cd2dd`; retest native Android pada Samsung Galaxy A05 dilaporkan PASS (rincian di bagian akhir). Hasil ini tidak mengubah hasil run Expo Web historis.
 
 Update pengujian lanjutan untuk harga/add-on dan workbook dicatat pada **29/11/2026** di bagian akhir laporan.
 
@@ -106,7 +106,7 @@ Pemeriksaan ini memakai emulasi browser dan inspeksi struktur XLSX, bukan aplika
 - F2-082: pengaruh kuantitas add-on (komponen saat ini mengirim qty 1) dan variasi data lainnya.
 - F2-083: pajak serta variasi paket/customer lainnya; aturan paket Komplit dan add-on sudah diuji.
 - F2-063/F2-084: isi hasil share dan pembukaan share sheet di perangkat native.
-- F2-085: tab Dibatalkan gagal pada run sebelum fix; perbaikan `c4cd2dd` belum diretest. Filter Selesai belum punya order yang cocok untuk validasi hasil.
+- F2-085: tab Dibatalkan gagal pada run Expo Web sebelum fix; retest native Android Samsung Galaxy A05 dilaporkan PASS. Expo Web/iOS belum diretest. Filter Selesai belum punya order yang cocok untuk validasi hasil.
 - F2-087: order total Rp 0 tanpa modal pembayaran.
 - F2-088: pembaruan ringkasan/list aktif setelah pembatalan cocok dengan API; masih perlu verifikasi native.
 - F2-089: kebenaran angka agregat pada setiap periode.
@@ -114,6 +114,20 @@ Pemeriksaan ini memakai emulasi browser dan inspeksi struktur XLSX, bukan aplika
 - F2-091: CRUD paket, add-on, bank, dan pengguna.
 - F2-092: restart aplikasi native; hanya reload browser tercakup pada F2-080.
 - Layout, keyboard, aksesibilitas, dan perilaku perangkat fisik Android/iOS.
+
+## Retest native QA-MOB-001 — Android
+
+Hasil berikut diberikan oleh pengguna setelah menjalankan formulir retest di perangkat fisik. Tidak ada screenshot/video atau versi OS yang disertakan.
+
+| Check | Hasil | Bukti/catatan |
+|---|---|---|
+| Perangkat/runtime | PASS (dilaporkan) | Android, Samsung Galaxy A05; Expo Go. Versi OS tidak dicatat |
+| Order tampil pada tab Dibatalkan | PASS | Order QA `S-20261129-009` |
+| Order tidak masuk hitungan antrean aktif | PASS | Dilaporkan ya; angka hitungan tidak dicatat |
+| Filter kendaraan | PASS | Dilaporkan berfungsi; jenis filter/kendaraan tidak dirinci |
+| Muat ulang/tutup-buka | PASS | Dilaporkan tetap benar; detail aksi tidak dirinci |
+| Error | Tidak ada dilaporkan | “Tidak ada error” |
+| Keputusan retest perangkat ini | **PASS (laporan pengguna)** | Lulus pada perangkat Android yang disebut; bukan bukti untuk iOS, Expo Web, atau build rilis |
 
 ## Kesimpulan
 

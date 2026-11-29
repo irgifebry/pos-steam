@@ -3,10 +3,10 @@
 | Field | Detail |
 |---|---|
 | **ID** | QA-MOB-001 |
-| **Status** | Perbaikan masuk ke `main` (`c4cd2dd`); retest Expo Web/native belum diverifikasi |
+| **Status** | Terverifikasi lulus pada Expo Go — Android Samsung Galaxy A05; retest Expo Web/iOS/build rilis belum dilakukan |
 | **Severity** | S2 / major (fungsi filter status tidak menampilkan data batal; dampak perlu konfirmasi product) |
 | **Priority** | P1 |
-| **Area** | Mobile Expo Web — Antrean; kemungkinan kontrak board API/UI |
+| **Area** | Mobile Expo/React Native — Antrean |
 | **Test case** | F2-085; terkait F2-088 |
 | **Environment** | Local, Edge headless viewport 390×844; Expo Web `http://localhost:8081`; backend `http://localhost:3001` |
 | **Akun** | `admin@pos.test` (QA lokal) |
@@ -44,21 +44,22 @@ Order berstatus `dibatalkan` ditampilkan saat filter Dibatalkan dipilih, atau pr
 - Pada cek tambahan, `summary.cancelled=2`, empty state tampil dan tidak ada order batal pada daftar UI.
 - Retest F2-088 terpisah: order `S-20261129-007` / antrean `M-007` berhasil dibatalkan; hilang dari daftar aktif. Ringkasan aktif UI cocok dengan API: menunggu 1, proses 3, selesai 0, total aktif 4. `cancelled=3` dihitung API secara terpisah.
 - Root cause terkonfirmasi pada implementasi sebelum fix: `GET /api/board` tidak menyertakan order batal pada `orders`, sementara UI Antrean menyediakan tab Dibatalkan dan hanya memfilter array tersebut. Perbaikan klien berikutnya mengambil order batal melalui endpoint orders.
+- Retest native dilaporkan PASS oleh pengguna pada Android Samsung Galaxy A05. Order QA `S-20261129-009` tampil di tab **Dibatalkan**, tidak masuk hitungan antrean aktif, filter kendaraan berfungsi, dan hasil tetap benar setelah muat ulang/tutup-buka. Tidak ada error dilaporkan. Versi OS dan bukti screenshot/video tidak disertakan.
 
 ## Perbaikan dan status retest
 
 Perubahan klien pada `c4cd2dd` mengambil order berstatus `dibatalkan` secara terpisah melalui endpoint orders, tanpa memasukkannya ke ringkasan antrean aktif. Perilaku yang diharapkan dan langkah verifikasi dicatat di [`docs/frontend/perbaikan-bug.md`](../../frontend/perbaikan-bug.md).
 
 - Status implementasi: diperbaiki di `main`.
-- Status QA: **belum retest** setelah perubahan; jangan anggap defect terverifikasi selesai.
-- Retest yang diperlukan: kartu batal tampil, filter kendaraan tetap berlaku, ringkasan aktif tidak memasukkan order batal, serta fallback/error tetap berfungsi. Ulangi di Expo Web dan Expo Go/perangkat native.
+- Status QA: **retest native PASS** pada satu perangkat Android fisik (Samsung Galaxy A05, Expo Go; berdasarkan laporan pengguna).
+- Batas verifikasi: belum diuji ulang di Expo Web, iOS, build rilis, maupun skenario fallback/error jaringan. Versi OS tidak dicatat.
 
 ## Saran tindak lanjut
 
-1. Retest perubahan klien di Expo Web: record batal tampil, filter kendaraan bekerja, dan ringkasan aktif tidak memasukkan order batal.
+1. (Opsional untuk memperluas cakupan) Retest di Expo Web dan iOS.
 2. Verifikasi fallback saat board gagal serta keadaan endpoint order batal gagal.
-3. Ulangi smoke test pada Expo Go/perangkat Android dan iOS sebelum menyatakan cakupan native lulus.
+3. Catat versi OS dan simpan bukti run bila diperlukan untuk audit formal.
 
 ## Batasan
 
-Defect awal terkonfirmasi pada environment lokal/Expo Web sebelum perubahan `c4cd2dd`. Perbaikan implementasi sudah masuk ke `main`; efektivitasnya belum diverifikasi pada Expo Web pascaperbaikan, Android/iOS, atau production.
+Defect awal terkonfirmasi pada Expo Web sebelum perubahan `c4cd2dd`. Retest pascaperbaikan telah dilaporkan lulus di Expo Go pada Android Samsung Galaxy A05. Hasil ini hanya mewakili perangkat dan alur yang dicatat; tidak membuktikan iOS, Expo Web, build rilis, atau production.
