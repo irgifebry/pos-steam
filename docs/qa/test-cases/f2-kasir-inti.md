@@ -144,19 +144,19 @@
 
 | ID | P | Tipe | Skenario & langkah | Hasil yang diharapkan | Status |
 |---|---|---|---|---|---|
-| F2-080 | P0 | M | Login `admin@pos.test` / `123456`, lalu reload aplikasi. | Login berhasil; sesi tersimpan; tidak kembali ke layar login setelah reload. | Belum |
-| F2-081 | P0 | M | Periksa tampilan setelah login. | Tema terang; tepat 4 tab: Kasir, Antrean, Laporan, Pengaturan; tidak ada dark mode. | Belum |
-| F2-082 | P0 | M | Di Kasir, pilih Motor/Mobil lalu pilih paket dan add-on. | Paket/add-on yang tampil sesuai tipe kendaraan; total berubah benar saat qty/checkbox diubah. | Belum |
-| F2-083 | P0 | M | Aktifkan toggle ROYALTY dan OJOL di Kasir. | Harga dan total berubah sesuai aturan; ROYALTY menang jika keduanya aktif; add-on tetap penuh. | Belum |
-| F2-084 | P0 | M | Isi Nama Kendaraan + plat, tekan **Buat antrean**. | Order dibuat `menunggu`; modal struk terang tampil; invoice/antrean benar; tombol bagikan bekerja. | Belum |
-| F2-085 | P0 | M | Di Antrean, coba tab status dan filter kendaraan. | Filter Semua/Menunggu/Proses/Selesai/Dibatalkan dan Semua/Motor/Mobil bekerja; hitungan sesuai. | Belum |
-| F2-086 | P0 | M | Tekan **Mulai Cuci** pada order `menunggu` bertotal > 0. | Modal pembayaran muncul; setelah bayar, status menjadi `proses`. | Belum |
+| F2-080 | P0 | M | Login `admin@pos.test` / `123456`, lalu reload aplikasi. | Login berhasil; sesi tersimpan; tidak kembali ke layar login setelah reload. | Lulus (Expo Web 26/11, emulasi 390×844) |
+| F2-081 | P0 | M | Periksa tampilan setelah login. | Tema terang; tepat 4 tab: Kasir, Antrean, Laporan, Pengaturan; tidak ada dark mode. | Lulus (Expo Web 26/11, tab; tema terang terlihat) |
+| F2-082 | P0 | M | Di Kasir, pilih Motor/Mobil lalu pilih paket dan add-on. | Paket/add-on yang tampil sesuai tipe kendaraan; total berubah benar saat qty/checkbox diubah. | Lulus sebagian (Expo Web 26/11; filter paket mobil diuji, add-on/qty belum) |
+| F2-083 | P0 | M | Aktifkan toggle ROYALTY dan OJOL di Kasir. | Harga dan total berubah sesuai aturan; ROYALTY menang jika keduanya aktif; add-on tetap penuh. | Lulus sebagian (Expo Web 26/11; toggle saling meniadakan dan total ROYALTY, kombinasi aktif bersamaan/add-on belum) |
+| F2-084 | P0 | M | Isi Nama Kendaraan + plat, tekan **Buat antrean**. | Order dibuat `menunggu`; modal struk terang tampil; invoice/antrean benar; tombol bagikan bekerja. | Lulus sebagian (Expo Web 26/11; order/nomor/plat dan tombol tersedia; share sheet native belum) |
+| F2-085 | P0 | M | Di Antrean, coba tab status dan filter kendaraan. | Filter Semua/Menunggu/Proses/Selesai/Dibatalkan dan Semua/Motor/Mobil bekerja; hitungan sesuai. | Lulus sebagian (Expo Web 26/11; filter terlihat, seluruh kombinasi/hitungan belum diverifikasi) |
+| F2-086 | P0 | M | Tekan **Mulai Cuci** pada order `menunggu` bertotal > 0. | Modal pembayaran muncul; setelah bayar, status menjadi `proses`. | Lulus (Expo Web 26/11, tunai; status `proses` terkonfirmasi di kartu) |
 | F2-087 | P0 | M | Tekan **Mulai Cuci** pada order total 0. | Modal pembayaran tidak muncul; status langsung `proses`. | Belum |
-| F2-088 | P0 | M | Selesaikan dan batalkan order dari Antrean. | Selesai mengubah status; batal meminta alasan; daftar dan ringkasan langsung diperbarui. | Belum |
-| F2-089 | P1 | M | Di Laporan, ketuk kartu Total Omzet beberapa kali. | Periode berganti Hari Ini → Minggu Ini → Bulan Ini → Hari Ini; angka dan judul ikut berubah. | Belum |
+| F2-088 | P0 | M | Selesaikan dan batalkan order dari Antrean. | Selesai mengubah status; batal meminta alasan; daftar dan ringkasan langsung diperbarui. | Lulus sebagian (Expo Web 26/11; penyelesaian terkonfirmasi `paid` + `finishedAt`; batal belum) |
+| F2-089 | P1 | M | Di Laporan, ketuk kartu Total Omzet beberapa kali. | Periode berganti Hari Ini → Minggu Ini → Bulan Ini → Hari Ini; angka dan judul ikut berubah. | Lulus sebagian (Expo Web 26/11; Hari Ini → Minggu Ini diuji, siklus penuh/nilai agregat belum) |
 | F2-090 | P1 | M | Di Laporan, tekan **Export Excel**, pilih rentang tanggal. | File `.xlsx` terunduh; popup nama file + lokasi tampil; tombol Buka/Bagikan bekerja sesuai platform. | Belum |
-| F2-091 | P1 | M | Di Pengaturan, tambah/edit/hapus paket, add-on, bank, serta tambah/edit/nonaktifkan pengguna. | Data tersimpan; daftar hanya record aktif; aksi Hapus memakai konfirmasi dan data hilang dari daftar. | Belum |
-| F2-092 | P1 | M | Restart aplikasi dan buka kembali. | Sesi tetap aktif; data terbaru termuat; tidak ada error putih/blank screen. | Belum |
+| F2-091 | P1 | M | Di Pengaturan, tambah/edit/hapus paket, add-on, bank, serta tambah/edit/nonaktifkan pengguna. | Data tersimpan; daftar hanya record aktif; aksi Hapus memakai konfirmasi dan data hilang dari daftar. | Belum (baru keberadaan menu enam subhalaman diperiksa) |
+| F2-092 | P1 | M | Restart aplikasi dan buka kembali. | Sesi tetap aktif; data terbaru termuat; tidak ada error putih/blank screen. | Belum (reload diuji pada F2-080; restart aplikasi native belum) |
 
 ---
 
@@ -164,7 +164,7 @@
 
 - Test run API P0 26/11/2026 mencakup 25 check dan semuanya lulus. Lihat [laporan test run](../test-runs/2026-11-26-p0-api.md).
 - Status `Lulus (API 26/11, sebagian)` berarti alur utama lulus, tetapi sub-assertion yang tertulis **belum** dieksekusi dan tidak dihitung sebagai cakupan selesai.
-- Kasus mobile di modul 8 **belum** dieksekusi otomatis; perlu pengujian manual di Expo Web/Expo Go.
+- Mobile smoke/E2E parsial dijalankan pada Expo Web dengan Edge emulasi 390×844; detail dan batas cakupan dicatat di [`test-runs/2026-11-26-mobile-expo-web.md`](../test-runs/2026-11-26-mobile-expo-web.md). Ini bukan pengujian perangkat native.
 - Kasus negatif yang masih `Belum` (validasi paket/add-on/bank, snapshot harga, pembayaran setelah `selesai`, pembatalan `paid`, struk invalid, laporan agregasi) menjadi prioritas run berikutnya.
 - Beberapa kasus bergantung pada keputusan produk yang masih terbuka: status `paid` untuk order gratis, pembulatan pajak, dan format error auth. Lihat [`test-plan.md`](../test-plan.md) §14.
 - Data uji P0 memakai prefix `QA P0` dan tetap tersimpan di database lokal agar bisa direproduksi. Gunakan database QA terpisah untuk run regresi yang bersih.

@@ -12,6 +12,7 @@ Dokumen pengujian untuk proyek POS Cuci Steam. QA bertanggung jawab memastikan a
 | [`regression-checklist.md`](./regression-checklist.md) | Smoke test PR, regresi backend API, invariant lintas fase, regresi mobile (Expo), release checklist |
 | [`test-run-template.md`](./test-run-template.md) | Template laporan eksekusi per run (scope, hasil, defect, sign-off) |
 | [`test-runs/2026-11-26-p0-api.md`](./test-runs/2026-11-26-p0-api.md) | Hasil run P0 API 26/11/2026: 25/25 PASS |
+| [`test-runs/2026-11-26-mobile-expo-web.md`](./test-runs/2026-11-26-mobile-expo-web.md) | Hasil smoke/E2E parsial Expo Web 26/11/2026: 18/18 assertion runner PASS; belum sign-off mobile penuh |
 
 Versi Microsoft Word (`.docx`) untuk dokumen yang bisa diisi/dibagikan:
 
@@ -45,9 +46,9 @@ Perbedaan yang perlu diingat saat menguji:
 ## Status
 
 - **F1 — Fondasi:** test case historis tersedia; sebagian butir UI web/role lama perlu dibaca sebagai kontrak API atau diperbarui.
-- **F2 — Kasir Inti:** test case tersedia; **P0 API sudah dieksekusi 25/25 PASS** pada 26/11/2026. Modul mobile F2 dan sisa kasus negatif belum dieksekusi.
+- **F2 — Kasir Inti:** test case tersedia; **P0 API 25/25 PASS** dan smoke/E2E parsial Expo Web **18/18 assertion PASS** pada 26/11/2026. Modul mobile belum seluruhnya tercakup; sisa kasus negatif tetap perlu diuji.
 - **F3–F7:** belum ada file test case; tulis setelah F2 stabil (sesuai aturan di [`docs/superpowers/plans/README.md`](../superpowers/plans/README.md)).
-- **Verifikasi terkini (lokal):** `npm test` root lulus (**27 file / 120 test**); `npx tsc --noEmit` root dan mobile bersih; `npx expo-doctor` **20/20**; P0 API E2E **25/25 PASS** ([laporan](./test-runs/2026-11-26-p0-api.md)). Backend `http://localhost:3001`; Expo Web `http://localhost:8081` memerlukan CORS `src/proxy.ts`, yang kini juga mengizinkan origin dari `WEB_ORIGIN`/`BETTER_AUTH_URL` untuk produksi.
+- **Verifikasi terkini (lokal):** `npm test` root lulus (**27 file / 120 test**); `npx tsc --noEmit` root dan mobile bersih; `npx expo-doctor` **20/20**; P0 API E2E **25/25 PASS** ([laporan](./test-runs/2026-11-26-p0-api.md)); smoke/E2E parsial Expo Web **18/18 assertion PASS** ([laporan](./test-runs/2026-11-26-mobile-expo-web.md)). Backend `http://localhost:3001`; Expo Web `http://localhost:8081` memerlukan CORS `src/proxy.ts`, yang kini juga mengizinkan origin dari `WEB_ORIGIN`/`BETTER_AUTH_URL` untuk produksi.
 
 ## Alur Cepat QA
 
