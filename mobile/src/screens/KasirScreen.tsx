@@ -67,15 +67,17 @@ export function KasirScreen() {
   // Add-on tetap bayar penuh.
   const basePackagePrice = selectedPackage?.price ?? 0;
   const isReguler = /reguler/i.test(selectedPackage?.name ?? '');
-  const packagePrice = royalty
-    ? isReguler
-      ? 0
-      : (selectedPackage?.royaltyPrice ?? basePackagePrice)
-    : ojol && vehicleType === 'motor'
-      ? (selectedPackage?.ojolPrice ?? basePackagePrice)
-      : basePackagePrice;
-  const discount = royalty || (ojol && vehicleType === 'motor') ? basePackagePrice - packagePrice : 0;
-  const discountLabel = royalty ? 'Diskon ROYALTY' : ojol && vehicleType === 'motor' ? 'Diskon OJOL' : '';
+  const royaltyPrice = royalty
+    ? isReguler ? 0 : (selectedPackage?.royaltyPrice ?? basePackagePrice)
+    : basePackagePrice;
+  const ojolPrice = ojol && vehicleType === 'motor'
+    ? (selectedPackage?.ojolPrice ?? basePackagePrice)
+    : basePackagePrice;
+  // ROYALTY menang bila keduanya aktif; OJOL tidak menambah diskon dalam kondisi itu.
+  const packagePrice = royalty ? royaltyPrice : ojol && vehicleType === 'motor' ? ojolPrice : basePackagePrice;
+  const royaltyDiscount = royalty ? basePackagePrice - royaltyPrice : 0;
+  const ojolDiscount = ojol && vehicleType === 'motor' && !royalty ? basePackagePrice - ojolPrice : 0;
+  const discount = basePackagePrice - packagePrice;
   const subtotal = packagePrice + addonTotal;
   const tax = Math.round((subtotal * (activeOutlet?.taxPercent ?? 0)) / 100);
   const total = subtotal + tax;
@@ -191,10 +193,16 @@ export function KasirScreen() {
                 <Text style={styles.summaryValue}>{formatIDR(tax)}</Text>
               </View>
             )}
-            {(royalty || (ojol && vehicleType === 'motor')) && (
+            {royalty && (
               <View style={styles.summaryLine}>
-                <Text style={[styles.summaryLabel, styles.discountLabel]}>{discountLabel}</Text>
-                <Text style={[styles.summaryValue, styles.discountLabel]}>−{formatIDR(discount)}</Text>
+                <Text style={[styles.summaryLabel, styles.discountLabel]}>Diskon ROYALTY</Text>
+                <Text style={[styles.summaryValue, styles.discountLabel]}>−{formatIDR(royaltyDiscount)}</Text>
+              </View>
+            )}
+            {ojol && vehicleType === 'motor' && (
+              <View style={styles.summaryLine}>
+                <Text style={[styles.summaryLabel, styles.discountLabel]}>Diskon OJOL</Text>
+                <Text style={[styles.summaryValue, styles.discountLabel]}>−{formatIDR(ojolDiscount)}</Text>
               </View>
             )}
           </>
