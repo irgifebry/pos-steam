@@ -81,15 +81,13 @@ export function KasirScreen() {
   const total = subtotal + tax;
   const canSubmit = !loading && !submitting;
 
-  // Kedua toggle saling meniadakan agar harga yang dipakai tidak ambigu.
+  // Keduanya boleh aktif bersamaan. Aturan harga ada di server: ROYALTY menang.
   function handleRoyaltyChange(value: boolean) {
     setRoyalty(value);
-    if (value) setOjol(false);
   }
 
   function handleOjolChange(value: boolean) {
     setOjol(value);
-    if (value) setRoyalty(false);
   }
 
   function handleVehicleTypeChange(value: VehicleType) {
@@ -169,7 +167,6 @@ export function KasirScreen() {
               </View>
               <Switch value={ojol} onValueChange={handleOjolChange} trackColor={{ false: colors.lineMuted, true: colors.brand }} thumbColor={colors.surface} />
             </View>
-            <Text style={styles.exclusiveHint}>ROYALTY dan OJOL tidak bisa aktif bersamaan. Memilih salah satu akan menonaktifkan yang lain.</Text>
           </>
         )}
       </View>
@@ -241,7 +238,6 @@ function buildStyles(colors: Palette) {
   royaltyCopy: { flex: 1, gap: 2 },
   royaltyLabel: { color: colors.ink, fontSize: 12.5, fontWeight: '800' },
   royaltyHint: { color: colors.muted, fontSize: 11 },
-  exclusiveHint: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 4 },
   discountLabel: { color: colors.successDark },
   floatBar: {
     backgroundColor: colors.surface,
