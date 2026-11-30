@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ElementRef } from 'react';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { captureRef } from 'react-native-view-shot';
+import * as Sharing from 'expo-sharing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useNoticeDialog } from '../components/NoticeDialog';
@@ -38,6 +40,7 @@ export function KasirScreen() {
   const vehicleNameRef = useRef<TextInputInstance>(null);
   const [receipt, setReceipt] = useState<{ order: Order } | null>(null);
   const [shareBusy, setShareBusy] = useState(false);
+  const receiptCardRef = useRef<ElementRef<typeof View>>(null);
 
   const loadMasterData = useCallback(async () => {
     setLoading(true); setError('');
@@ -131,17 +134,28 @@ export function KasirScreen() {
   async function shareReceipt() {
     if (!receipt) return;
     setShareBusy(true);
-    const message = [
-      `Struk ${receipt.order.invoiceNo}`,
-      `Antrean ${receipt.order.queueNo}`,
-      `Paket ${receipt.order.packageName}`,
-      `Plat ${receipt.order.plate || '-'}`,
-      `Total ${formatIDR(receipt.order.grandTotal ?? 0)}`,
-      `Terima kasih telah mencuci di ${activeOutlet?.name ?? 'KYANE POS'}.`,
-    ].join('\n');
-    try { await Share.share({ message, title: 'Struk digital' }); }
-    catch (cause) { notify({ title: 'Gagal membagikan struk', message: cause instanceof Error ? cause.message : 'Silakan coba lagi.' }); }
-    finally { setShareBusy(false); }
+    const invoice = receipt.order.invoiceNo;
+    try {
+      if (Platform.OS === 'web' || !receiptCardRef.current) {
+        // Web tidak mendukung captureRef — kirim ringkasan teks sebagai fallback.
+        const message = [
+          `Struk ${invoice}`,
+          `Antrean ${receipt.order.queueNo}`,
+          `Paket ${receipt.order.packageName}`,
+          `Plat ${receipt.order.plate || '-'}`,
+          `Total ${formatIDR(receipt.order.grandTotal ?? 0)}`,
+          `Terima kasih telah mencuci di ${activeOutlet?.name ?? 'KYANE POS'}.`,
+        ].join('\n');
+        await Share.share({ message, title: 'Struk digital' });
+        return;
+      }
+      const uri = await captureRef(receiptCardRef, { format: 'png', quality: 1, fileName: `struk-${invoice}.png` });
+      await Sharing.shareAsync(`file://${uri}`, { mimeType: 'image/png', dialogTitle: `Struk ${invoice}` });
+    } catch (cause) {
+      notify({ title: 'Gagal membagikan struk', message: cause instanceof Error ? cause.message : 'Silakan coba lagi.' });
+    } finally {
+      setShareBusy(false);
+    }
   }
 
   return <KeyboardAvoidingView style={styles.flex} behavior="padding">
@@ -218,8 +232,8 @@ export function KasirScreen() {
     </View>
     </View>
     <Modal visible={Boolean(receipt)} transparent animationType="fade" onRequestClose={() => setReceipt(null)}>
-      <View style={[styles.modalBackdrop, { paddingBottom: 20 + insets.bottom }]}><View style={styles.receiptCard}><Text style={styles.success}>Antrean berhasil dibuat</Text><Text style={styles.receiptTitle}>{receipt?.order.invoiceNo}</Text><Text style={styles.queue}>Antrean {receipt?.order.queueNo} · {receipt?.order.vehicleType === 'motor' ? 'Motor' : 'Mobil'}</Text><View style={styles.divider} /><Text style={styles.receiptLine}>Paket · {receipt?.order.packageName}</Text><Text style={styles.receiptLine}>Plat · {receipt?.order.plate || '—'}</Text><Text style={styles.receiptTotal}>{formatIDR(receipt?.order.grandTotal ?? 0)}</Text><Text style={styles.receiptNote}>Tunjukkan nomor antrean ini ke pelanggan.</Text>
-        <Pressable accessibilityRole="button" disabled={shareBusy} onPress={() => void shareReceipt()} style={styles.submit}>{shareBusy ? <ActivityIndicator color={colors.night} /> : <Text style={styles.submitText}>Bagikan struk via WhatsApp</Text>}</Pressable>
+      <View style={[styles.modalBackdrop, { paddingBottom: 20 + insets.bottom }]}><View ref={receiptCardRef} style={styles.receiptCard}><Image source={require('../../assets/kyane-logo-transparent.png')} style={styles.receiptLogo} resizeMode="contain" /><Text style={styles.success}>Antrean berhasil dibuat</Text><Text style={styles.receiptTitle}>{receipt?.order.invoiceNo}</Text><Text style={styles.queue}>Antrean {receipt?.order.queueNo} · {receipt?.order.vehicleType === 'motor' ? 'Motor' : 'Mobil'}</Text><View style={styles.divider} /><Text style={styles.receiptLine}>Paket · {receipt?.order.packageName}</Text><Text style={styles.receiptLine}>Plat · {receipt?.order.plate || '—'}</Text><Text style={styles.receiptTotal}>{formatIDR(receipt?.order.grandTotal ?? 0)}</Text><Text style={styles.receiptNote}>Tunjukkan nomor antrean ini ke pelanggan.</Text>
+        <Pressable accessibilityRole="button" disabled={shareBusy} onPress={() => void shareReceipt()} style={styles.submit}>{shareBusy ? <ActivityIndicator color={colors.night} /> : <Text style={styles.submitText}>Bagikan struk (PNG)</Text>}</Pressable>
         <Pressable accessibilityRole="button" onPress={() => { setReceipt(null); setVehicleType('motor'); setPlate(''); setVehicleName(''); setNotes(''); setRoyalty(false); setOjol(false); setAddonIds([]); }} style={styles.done}><Text style={styles.doneText}>Transaksi baru</Text></Pressable>
       </View></View>
     </Modal>
@@ -292,6 +306,7 @@ function buildStyles(colors: Palette) {
     shadowRadius: 24,
     elevation: 12,
   },
+  receiptLogo: { width: 180, height: 90, alignSelf: 'center' },
   success: { color: colors.successDark, fontWeight: '800', textAlign: 'center', fontSize: 15 },
   receiptTitle: { color: colors.ink, fontSize: 22, fontWeight: '800', textAlign: 'center' },
   queue: { color: colors.muted, textAlign: 'center' },
