@@ -8,7 +8,7 @@ Dokumen ini khusus untuk **backend**: apa yang sudah dibangun, kontrak API, cara
 | **Status** | Selesai dan terverifikasi; repo berisi **backend API saja** (tanpa UI web) |
 | **PIC Backend** | [Najwan48](https://github.com/Najwan48) |
 | **Branch** | `main` |
-| **Terakhir diperbarui** | 23 November 2026 |
+| **Terakhir diperbarui** | 30 November 2026 |
 
 ---
 
@@ -16,7 +16,7 @@ Dokumen ini khusus untuk **backend**: apa yang sudah dibangun, kontrak API, cara
 
 Backend menyediakan fondasi aplikasi Next.js 16 sebagai **backend API saja** — frontend web sudah dihapus, satu-satunya klien adalah aplikasi Expo di `mobile/`:
 
-- Database PostgreSQL via Drizzle ORM: **18 tabel**, 4 migrasi (`0000`–`0003`).
+- Database PostgreSQL via Drizzle ORM: **15 tabel**, 6 migrasi (`0000`–`0005`).
 - Autentikasi **Better Auth**: email/PIN.
 - Otorisasi berbasis sesi di Route Handler. Satu-satunya peran: `admin` (`roleSchema = z.enum(["admin"])`).
 - API master data: paket, add-on, outlet, bank, settings.
@@ -35,8 +35,8 @@ Backend menyediakan fondasi aplikasi Next.js 16 sebagai **backend API saja** —
 
 | Pemeriksaan | Hasil |
 |---|---|
-| `npm test` | 27 file, **119 test lulus** (termasuk test CORS `src/proxy.test.ts`) |
-| `npm run lint` | Bersih |
+| `npm test` | 27 file, **120 test lulus** (termasuk test CORS `src/proxy.test.ts`) |
+| `npm run lint` | Bersih pada `src/` |
 | `npx tsc --noEmit` | Bersih |
 | `npm run build` | Sukses, semua route API terdeteksi |
 | `npx expo-doctor` (mobile) | **20/20** |
@@ -50,7 +50,7 @@ Backend menyediakan fondasi aplikasi Next.js 16 sebagai **backend API saja** —
 
 | Bagian | Pilihan | Versi |
 |---|---|---|
-| Framework | Next.js App Router | 16.4.2 |
+| Framework | Next.js App Router | 16.4.6 |
 | Bahasa | TypeScript (strict) | 5.9.3 |
 | Database | PostgreSQL / Supabase | — |
 | ORM | Drizzle ORM + drizzle-kit | 0.45.4 / 0.31.11 |
@@ -132,7 +132,7 @@ Route Handler  ->  Service  ->  Drizzle  ->  PostgreSQL
 
 ## 4. Database
 
-### 4.1 Tabel yang sudah ada (18)
+### 4.1 Tabel yang sudah ada (15)
 
 | Kelompok | Tabel | Status |
 |---|---|---|
@@ -142,7 +142,7 @@ Route Handler  ->  Service  ->  Drizzle  ->  PostgreSQL
 | Operasional | `cash_shifts` | **Ada endpoint F2** |
 | Audit | `audit_logs` | Dipakai untuk perubahan pengguna dan transaksi |
 
-`service_packages` memiliki kolom `royalty_price` (integer, nullable) untuk harga khusus ROYALTY per paket (migrasi `0003`) dan `ojol_price` (integer, nullable) untuk harga khusus pelanggan ojol (migrasi terbaru).
+`service_packages` memiliki kolom `royalty_price` (integer, nullable) untuk harga khusus ROYALTY per paket (migrasi `0003`) dan `ojol_price` (integer, nullable) untuk harga khusus pelanggan ojol (migrasi `0005`). Tabel HR/absensi dan payroll (`attendance`, `payroll_items`, `payroll_runs`) telah dihapus di migrasi `0004_drop_hr.sql`.
 
 ### 4.2 Aturan skema
 
@@ -184,6 +184,8 @@ Daftar migrasi saat ini:
 | `0001_secret_grim_reaper.sql` | Menambah tabel `banks` |
 | `0002_rare_mathemanic.sql` | `orders.business_date` dan constraint unik |
 | `0003_volatile_maelstrom.sql` | Menambah `service_packages.royalty_price` (integer nullable) dan menetapkan default `user.role` = `'admin'` |
+| `0004_drop_hr.sql` | Hapus tabel `attendance`, `payroll_items`, `payroll_runs`, serta kolom rate harian karyawan |
+| `0005_chief_lester.sql` | Menambah `service_packages.ojol_price` (integer nullable) |
 
 ### 4.4 Tabel `banks`
 
@@ -449,8 +451,6 @@ Aturan order:
 
 | Method | Path | Akses | Keterangan |
 |---|---|---|---|
-| GET | `/api/dashboard/today` | admin | Metrik ringkas hari ini (omzet, transaksi, tiket rata-rata, tunai/transfer, motor/mobil) |
-| GET | `/api/reports/transactions?from=...&to=...` | admin | Transaksi yang **sudah dibayar** dalam rentang, detail add-on |
 | GET | `/api/dashboard/today` | admin | Metrik ringkas hari ini (omzet, transaksi, tiket rata-rata, tunai/transfer, motor/mobil) |
 | GET | `/api/reports/transactions?from=...&to=...` | admin | Transaksi yang **sudah dibayar** dalam rentang, detail add-on |
 | GET | `/api/reports/omzet?from=...&to=...&groupBy=day\|week\|month` | admin | Tren omzet berkala |
@@ -830,7 +830,7 @@ Catatan klien mobile (Expo): `mobile/app.json` memakai `android.package` dan `io
 | **F2 — Kasir Inti** | API pelanggan/kendaraan, order + invoice + nomor antrean atomik, `price_snapshot`, pembayaran tunai/transfer, buka/tutup kas, pembatalan + audit, token struk digital, idempotensi `client_id` | Selesai |
 | **F3 — Papan Status** | Query board hari ini, filter tipe/status, update status dengan aturan transisi, data timer/estimasi, dukungan polling/real-time | Selesai |
 | **F4 — Laporan** | Query agregasi harian/mingguan/bulanan, per paket/add-on/metode bayar/kas, export CSV, pembatasan role | Selesai |
-| **F6 — Offline** | Sinkronisasi batch/idempotent, penanganan konflik, versi data, endpoint cache master data | Belum |
+| **F6 — Offline** | Sinkronisasi batch/idempotent (`/api/sync/batch`), penanganan konflik, endpoint bootstrap master data (`/api/sync/bootstrap`) | Selesai |
 | **F7 — Polish** | Audit penuh, rate limiting, observability, hardening keamanan, runbook backup/migrasi | Belum |
 
 ### 15.4 Definition of Done backend
