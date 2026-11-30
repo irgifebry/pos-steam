@@ -68,7 +68,7 @@ export function PackageList({
             </View>
             <Text style={styles.name}>{item.name}</Text>
           </View>
-          <Text style={styles.price}>
+          <Text numberOfLines={1} style={styles.price}>
             {formatIDR(item.price)}
             {item.unitLabel ? ` / ${item.unitLabel}` : ''}
           </Text>
@@ -101,7 +101,7 @@ function buildStyles(colors: Palette) {
     backgroundColor: colors.brandSoft,
   },
   copy: { flex: 1, gap: 3 },
-  addonLabel: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  addonLabel: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
   checkbox: {
     width: 22,
     height: 22,
@@ -117,9 +117,9 @@ function buildStyles(colors: Palette) {
     backgroundColor: colors.brand,
   },
   checkmark: { color: '#ffffff', fontSize: 14, fontWeight: '800', lineHeight: 16 },
-  name: { color: colors.ink, fontWeight: '700', fontSize: 14 },
+  name: { color: colors.ink, fontWeight: '700', fontSize: 14, flexShrink: 1 },
   detail: { color: colors.muted, fontSize: 12 },
-  price: { color: colors.brandDark, fontSize: 13, fontWeight: '800' },
+  price: { color: colors.brandDark, fontSize: 13, fontWeight: '800', flexShrink: 0, textAlign: 'right' },
   empty: { color: colors.muted, fontSize: 13, paddingVertical: 8 },
   });
 }

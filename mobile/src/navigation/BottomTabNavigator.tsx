@@ -31,12 +31,12 @@ export function BottomTabNavigator() {
           tabBarLabelStyle: {
             fontSize: 11,
             fontWeight: '700',
-            marginTop: -2,
+            marginTop: 0,
           },
           tabBarStyle: {
-            height: 56 + insets.bottom,
-            paddingTop: 6,
-            paddingBottom: Math.max(insets.bottom, 6),
+            height: 58 + Math.max(insets.bottom, 12),
+            paddingTop: 4,
+            paddingBottom: Math.max(insets.bottom, 12),
             backgroundColor: colors.tabBarBg,
             borderTopColor: colors.line,
             borderTopWidth: 1,
