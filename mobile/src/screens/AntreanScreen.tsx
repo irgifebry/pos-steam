@@ -319,7 +319,7 @@ export function AntreanScreen() {
         contentContainerStyle={[styles.listContent, { paddingBottom: 24 }]}
       />
       <Modal visible={Boolean(cancelTarget)} transparent animationType="fade" onRequestClose={() => { if (!saving) setCancelTarget(null); }}>
-        <View style={styles.backdrop}>
+        <View style={[styles.backdrop, { paddingBottom: 20 + insets.bottom }]}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Batalkan pesanan?</Text>
             <Text style={styles.modalDescription}>Masukkan alasan pembatalan untuk antrean {cancelTarget?.queueNo}.</Text>

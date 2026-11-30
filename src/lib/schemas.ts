@@ -116,6 +116,7 @@ export const orderPaymentInputSchema = z.object({
   cashReceived: z.number().int().nonnegative().optional(),
   bankId: z.string().min(1).optional(),
   referenceNo: z.string().trim().max(100).optional(),
+  proofUrl: z.string().max(8_000_000).optional(),
 });
 
 export const orderCreateSchema = z.object({

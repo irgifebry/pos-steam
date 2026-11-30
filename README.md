@@ -52,7 +52,7 @@ Semua data diakses lewat Route Handler; browser/klien tidak pernah bicara langsu
 | Nomor antrean | Per tipe kendaraan: `M-001` (Motor) / `C-001` (Mobil), reset harian |
 | Nomor invoice | `S-YYYYMMDD-NNN`, unik per outlet per tanggal |
 | Urutan status | `MENUNGGU` → `PROSES` → `SELESAI` → lunas / `DIBATALKAN` |
-| Pembayaran | Dilakukan saat **Mulai Cuci** di Antrean. Order dengan total `0` langsung masuk `PROSES` tanpa pembayaran |
+| Pembayaran | Dilakukan saat **Mulai Cuci** di Antrean. Order dengan total `0` langsung masuk `PROSES` tanpa pembayaran. Transfer bank wajib menyertakan **foto bukti pembayaran** dari kamera (nomor referensi tidak dipakai) |
 | ROYALTY | Paket **Reguler gratis**; paket lain memakai **harga ROYALTY** yang diatur admin per paket (`service_packages.royalty_price`); **add-on tetap dibayar penuh**. Selisih harga dicatat sebagai diskon/piutang |
 | OJOL | Harga khusus per paket dari `service_packages.ojol_price`; jika kosong pakai harga normal. **Add-on tetap dibayar penuh**. Hanya tersedia untuk **motor**, baik di form Kasir maupun halaman Pengaturan → OJOL. Jika ROYALTY dan OJOL sama-sama aktif, **ROYALTY yang dipakai** |
 | Data kendaraan | **Plat nomor dan Nama Kendaraan wajib diisi** di form Kasir (nama kendaraan mis. Avanza); dikirim sebagai `plate` dan `vehicleName`, lalu `vehicleName` disimpan ke `vehicles.brand`. Catatan tetap opsional |

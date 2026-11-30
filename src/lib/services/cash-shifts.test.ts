@@ -174,7 +174,7 @@ describe("cash shift service", () => {
       plate: "",
       vehicleType: "motor",
       packageId: pkgId,
-      payment: { method: "transfer", bankId, referenceNo: "REF-001" },
+      payment: { method: "transfer", bankId, proofUrl: "data:image/jpeg;base64,dGVzdA==" },
     });
 
     const closed = await closeCashShift(db, outletId, shift.id, actorId, { closingCash: 50000 });

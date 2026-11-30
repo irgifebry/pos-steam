@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api';
-import { clearAuthStorage, getSession, setActiveUser, setSession } from '../lib/storage';
+import { clearAuthStorage, getActiveUser, getSession, setActiveUser, setSession } from '../lib/storage';
 import type { Outlet, Session, User } from '../types';
 
 type AuthResponse = Session & { token?: string; session?: { token?: string; cookie?: string; expiresAt?: string }; user: User; outlet?: Outlet | null; activeOutlet?: Outlet | null };
@@ -43,6 +43,13 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       try {
         const stored = await getSession();
         if (!stored) return;
+        // Tampilkan UI dari cache lebih dulu agar tidak menunggu jaringan.
+        const cachedUser = await getActiveUser();
+        if (mounted && cachedUser) {
+          setSessionState(stored);
+          setUser(cachedUser);
+          setIsLoading(false);
+        }
         const result = await api.auth.getSession() as AuthResponse | null;
         if (!result?.user) {
           await clearAuthStorage();
@@ -53,9 +60,11 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
           token: result.token ?? result.session?.token ?? stored.token,
           cookie: result.cookie ?? result.session?.cookie ?? stored.cookie,
         };
-        await setSession(restored);
-        await setActiveUser(result.user);
-        const outlet = await resolveOutlet(result);
+        const [, , outlet] = await Promise.all([
+          setSession(restored),
+          setActiveUser(result.user),
+          resolveOutlet(result),
+        ]);
         if (mounted) {
           setSessionState(restored);
           setUser(result.user);
@@ -84,9 +93,11 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       expiresAt: result.expiresAt ?? result.session?.expiresAt,
     };
     if (!normalized.user) throw new Error('Data pengguna tidak ditemukan');
-    await setSession(normalized);
-    await setActiveUser(normalized.user);
-    const outlet = await resolveOutlet(result);
+    const [, , outlet] = await Promise.all([
+      setSession(normalized),
+      setActiveUser(normalized.user),
+      resolveOutlet(result),
+    ]);
     setSessionState(normalized);
     setUser(normalized.user);
     setActiveOutlet(outlet);

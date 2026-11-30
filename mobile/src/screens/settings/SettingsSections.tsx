@@ -16,6 +16,7 @@ import { api } from '../../lib/api';
 import type { Addon, Bank, ServicePackage, User } from '../../types';
 import { useTheme } from '../../theme/ThemeContext';
 import { useStyles } from '../../theme/useStyles';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Palette } from '../../theme/palettes';
 
 const rupiah = (amount: number) => `Rp ${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(amount)}`;
@@ -45,9 +46,10 @@ function CrudModal({
 }) {
   const { colors } = useTheme();
   const styles = useStyles(buildStyles);
+  const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.modalOverlay} behavior="padding">
+      <KeyboardAvoidingView style={[styles.modalOverlay, { paddingBottom: insets.bottom }]} behavior="padding">
         <View style={styles.modalSheet}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>{title}</Text>
@@ -719,6 +721,7 @@ const emptyUser = { name: '', email: '', role: 'admin' as const, phone: '', pass
 export function PenggunaSection() {
   const { colors } = useTheme();
   const styles = useStyles(buildStyles);
+  const insets = useSafeAreaInsets();
   const [items, setItems] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalVisible, setModalVisible] = useState(false);
@@ -855,7 +858,7 @@ export function PenggunaSection() {
 
       {/* Reset PIN modal */}
       <Modal visible={Boolean(pinTarget)} transparent animationType="slide" onRequestClose={() => setPinTarget(null)}>
-        <KeyboardAvoidingView style={styles.modalOverlay} behavior="padding">
+        <KeyboardAvoidingView style={[styles.modalOverlay, { paddingBottom: insets.bottom }]} behavior="padding">
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Reset PIN</Text>

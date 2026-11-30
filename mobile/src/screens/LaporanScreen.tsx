@@ -370,7 +370,7 @@ export function LaporanScreen() {
       </ScrollView>
 
       <Modal visible={rangeModal} transparent animationType="fade" onRequestClose={() => setRangeModal(false)}>
-        <Pressable style={styles.modalBackdrop} onPress={() => setRangeModal(false)}>
+        <Pressable style={[styles.modalBackdrop, { paddingBottom: 20 + insets.bottom }]} onPress={() => setRangeModal(false)}>
           <Pressable style={styles.rangeCard} onPress={(event) => event.stopPropagation()}>
             {calendarTarget ? (
               <Animated.View style={{ opacity: calendarFade, transform: [{ translateX: calendarSlide }] }}>
@@ -432,7 +432,7 @@ export function LaporanScreen() {
       </Modal>
 
       <Modal visible={resultModal} transparent animationType="fade" onRequestClose={() => setResultModal(false)}>
-        <Pressable style={styles.modalBackdrop} onPress={() => setResultModal(false)}>
+        <Pressable style={[styles.modalBackdrop, { paddingBottom: 20 + insets.bottom }]} onPress={() => setResultModal(false)}>
           <Pressable style={styles.rangeCard} onPress={(event) => event.stopPropagation()}>
             <Text style={styles.rangeTitle}>Excel siap</Text>
             <Text style={styles.rangeSubtitle}>{exportResult?.fileName} berhasil diunduh.</Text>

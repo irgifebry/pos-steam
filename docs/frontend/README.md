@@ -26,7 +26,7 @@ Dokumen ini menjelaskan perilaku yang dapat dilihat pengguna dan keputusan imple
 
 1. **Kasir** — pilih jenis kendaraan, isi **Plat Nomor \*** dan **Nama Kendaraan \*** (wajib), **Catatan** (opsional), pilih paket/add-on, toggle ROYALTY/OJOL, lalu **Buat antrean**.
 2. **Antrean** — lihat antrean aktif; **Mulai Cuci** memicu pembayaran bila total > 0; **Selesai Cuci** mengubah status menjadi lunas; **Batal** membutuhkan alasan; filter status dan jenis kendaraan tersedia.
-3. **Laporan** — siklus kartu omzet **Hari Ini → Minggu Ini → Bulan Ini**, export Excel dengan pemilihan tanggal manual, lalu popup hasil dengan **Buka file** / **Bagikan file**.
+3. **Laporan** — siklus kartu omzet **Hari Ini → Minggu Ini → Bulan Ini**, export Excel dengan pemilihan tanggal manual, lalu popup hasil dengan **Bagikan file** (tombol **Buka file** hanya muncul di native).
 4. **Pengaturan** — enam sub-halaman: Paket Layanan, ROYALTY, OJOL, Add-on, Rekening Bank, Pengguna; penghapusan memakai modal konfirmasi.
 
 ## Pola yang dipakai bersama
@@ -36,6 +36,18 @@ Dokumen ini menjelaskan perilaku yang dapat dilihat pengguna dan keputusan imple
 - Semua field harga menampilkan pemisah ribuan titik; state menyimpan digit tanpa titik agar perhitungan dan payload API tetap angka.
 - Toggle **Pelanggan OJOL hanya ditampilkan untuk motor**; saat jenis kendaraan diubah ke mobil, flag ojol di-reset agar diskon tidak terbawa. Toggle ROYALTY dan OJOL **bisa aktif bersamaan**; aturan server memakai harga ROYALTY bila keduanya aktif. Halaman **Pengaturan → OJOL** juga hanya menampilkan paket motor (tanpa tab Mobil); halaman ROYALTY tetap menampilkan keduanya.
 - Halaman **ROYALTY/OJOL** memakai daftar ringkas (nama paket, harga normal, nilai harga khusus atau "Belum diatur") dan membuka **modal edit** saat baris ditekan. Field harga ada di modal, bukan di setiap baris, agar layar tidak penuh dengan input dan petunjuk yang berulang. Kosongkan field lalu **Simpan** untuk menghapus harga khusus.
+
+
+## Area khusus perangkat
+
+- **Safe area**: semua layar dan dialog (Konfirmasi, Notice, Pembayaran, struk, filter Laporan, form Pengaturan, reset PIN, batal antrean) menambahkan `insets.bottom` dari `react-native-safe-area-context` agar konten tidak tertutup navigation bar Android/iOS. Tab bar juga mengikuti inset tersebut.
+- **Keyboard**: `KeyboardAvoidingView` memakai `behavior="padding"` di iOS dan Android, sehingga form naik saat keyboard muncul.
+- **Bukti transfer**: pembayaran transfer tidak meminta nomor referensi. Di native, tombol **Ambil foto bukti** membuka kamera (`expo-image-picker`, izin `CAMERA`); di web fallback ke pemilih file. Foto dikompresi (`quality: 0.6`) dan dikirim sebagai data URL ke `proofUrl`.
+- **Startup**: sesi dan pengguna diambil dari AsyncStorage lebih dulu agar UI tampil sebelum request jaringan selesai; refresh session, outlet, dan tulisan storage dilakukan paralel di background.
+
+## Ikon aplikasi
+
+Aset ikon berada di `mobile/assets/` (`icon.png` 1024×1024, adaptive foreground/background/monochrome 512×512, `favicon.png`, `splash-icon.png`). Filosofi visualnya ada di [`icon-design.md`](./icon-design.md). Ikon memakai logo KYANE dengan latar biru glacial dan label "POS".
 
 ## Verifikasi
 

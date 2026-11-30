@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useStyles } from '../theme/useStyles';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Palette } from '../theme/palettes';
 
 type NoticeOptions = { title: string; message?: string; actionLabel?: string };
@@ -15,9 +16,10 @@ type Props = {
 
 export function NoticeDialog({ visible, title, message, actionLabel, onClose }: Props) {
   const styles = useStyles(buildStyles);
+  const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      <View style={[styles.backdrop, { paddingBottom: 20 + insets.bottom }]}>
         <View style={styles.card}>
           <Text style={styles.title}>{title}</Text>
           {!!message && <Text style={styles.message}>{message}</Text>}

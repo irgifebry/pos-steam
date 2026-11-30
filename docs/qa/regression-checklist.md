@@ -217,6 +217,10 @@ Jalankan jika ada perubahan di `mobile/` atau pada kontrak API yang dipakai mobi
 ### 5.5 Antrean & Pembayaran
 
 - [ ] Di Antrean, menekan **Mulai Cuci** memunculkan **modal pembayaran**; pembayaran berhasil membuat status menjadi `proses`
+- [ ] Pembayaran **transfer bank** tidak lagi meminta nomor referensi; pengguna harus menekan **Ambil foto bukti** (native: kamera; web: pemilih file), dan pratinjau foto tampil sebelum **Konfirmasi pembayaran**
+- [ ] Bukti foto dikirim sebagai `proofUrl` dan tersimpan di `payments.proof_url`; konfirmasi tanpa foto menampilkan error "Foto bukti pembayaran wajib diambil."
+- [ ] Saat keyboard muncul, form (![Kasir](../../mobile/src/screens/KasirScreen.tsx), login, modal Pengaturan) naik dan field yang diketik tetap terlihat
+- [ ] Semua dialog dan tab bar tidak tertutup navigation bar Android/iOS (safe area bawah)
 - [ ] Order dengan **total 0** melewati modal pembayaran dan langsung berstatus `proses`
 - [ ] Membayar lewat modal tidak mengubah status menjadi `proses` jika dipicu dari aksi bayar biasa (tanpa Mulai Cuci) — status tetap sebelum aksi lanjutan
 - [ ] Tab status (Semua / Menunggu / Proses / Selesai / Dibatalkan) dan filter kendaraan (Semua Kendaraan / Motor / Mobil) menyaring daftar dengan benar

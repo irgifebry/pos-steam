@@ -154,6 +154,7 @@ async function resolvePayment(
       changeAmount: tender - grandTotal,
       bank: null,
       referenceNo: null,
+      proofUrl: null,
       verifiedBy: userId,
       verifiedAt: new Date(),
     };
@@ -162,8 +163,8 @@ async function resolvePayment(
   if (!data.bankId) {
     throw new HttpError(400, "VALIDATION_ERROR", "Bank tujuan transfer wajib dipilih");
   }
-  if (!data.referenceNo?.trim()) {
-    throw new HttpError(400, "VALIDATION_ERROR", "Nomor referensi transfer wajib diisi");
+  if (!data.proofUrl?.trim()) {
+    throw new HttpError(400, "VALIDATION_ERROR", "Bukti pembayaran wajib diunggah");
   }
 
   const [bank] = await db
@@ -188,7 +189,8 @@ async function resolvePayment(
     tender: null,
     changeAmount: null,
     bank: `${bank.name} - ${bank.accountNumber}`,
-    referenceNo: data.referenceNo.trim(),
+    referenceNo: data.referenceNo?.trim() ?? null,
+    proofUrl: data.proofUrl.trim(),
     verifiedBy: userId,
     verifiedAt: new Date(),
   };

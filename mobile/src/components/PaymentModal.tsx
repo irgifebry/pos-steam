@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatIDR } from './PackageList';
 import type { Bank, OrderPaymentInput } from '../types';
 import { useStyles } from '../theme/useStyles';
@@ -13,11 +15,13 @@ const nominalButtons = [{ label: 'Pas', value: 0 }, { label: '20rb', value: 2000
 export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props) {
   const { colors } = useTheme();
   const styles = useStyles(buildStyles);
+  const insets = useSafeAreaInsets();
   const [method, setMethod] = useState<Method>('cash');
   const [cash, setCash] = useState(String(total));
   const [selectedNominal, setSelectedNominal] = useState<string | null>('Pas');
   const [bankId, setBankId] = useState('');
-  const [referenceNo, setReferenceNo] = useState('');
+  const [proofUrl, setProofUrl] = useState('');
+  const [capturing, setCapturing] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -27,7 +31,8 @@ export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props
       setSelectedNominal('Pas');
       setMethod('cash');
       setBankId('');
-      setReferenceNo('');
+      setProofUrl('');
+      setCapturing(false);
       setError('');
     }
   }, [visible, total]);
@@ -35,14 +40,48 @@ export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props
   const amount = Number(cash.replace(/[^\d]/g, '')) || 0;
   const change = amount - total;
 
+  async function takeProof() {
+    setError('');
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      setError('Izin kamera diperlukan untuk mengambil bukti pembayaran.');
+      return;
+    }
+    setCapturing(true);
+    try {
+      const options = {
+        mediaTypes: ['images' as const],
+        allowsEditing: true,
+        aspect: [4, 3] as [number, number],
+        quality: 0.6,
+        base64: true,
+      };
+      // Native wajib kamera; web memakai file picker karena kamera tidak tersedia.
+      const result = Platform.OS === 'web'
+        ? await ImagePicker.launchImageLibraryAsync(options)
+        : await ImagePicker.launchCameraAsync(options);
+      if (!result.canceled && result.assets[0]) {
+        const asset = result.assets[0];
+        const uri = asset.uri.startsWith('data:')
+          ? asset.uri
+          : `data:${asset.mimeType ?? 'image/jpeg'};base64,${asset.base64 ?? ''}`;
+        setProofUrl(uri);
+      }
+    } catch {
+      setError('Gagal mengambil foto bukti pembayaran.');
+    } finally {
+      setCapturing(false);
+    }
+  }
+
   async function submit() {
     setError('');
     if (method === 'cash' && amount < total) { setError('Uang diterima kurang dari total.'); return; }
     if (method === 'transfer' && !bankId) { setError('Pilih bank tujuan transfer.'); return; }
-    if (method === 'transfer' && !referenceNo.trim()) { setError('Nomor referensi wajib diisi.'); return; }
+    if (method === 'transfer' && !proofUrl) { setError('Foto bukti pembayaran wajib diambil.'); return; }
     setSaving(true);
     try {
-      await onSubmit(method === 'cash' ? { method: 'tunai', cashReceived: amount } : { method: 'transfer', bankId, referenceNo: referenceNo.trim() });
+      await onSubmit(method === 'cash' ? { method: 'tunai', cashReceived: amount } : { method: 'transfer', bankId, proofUrl });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Pembayaran gagal. Silakan coba lagi.');
     } finally {
@@ -54,7 +93,7 @@ export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <View style={styles.card}>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: 22 + insets.bottom }]}>
             <Text style={styles.title}>Pembayaran</Text>
             <Text style={styles.total}>{formatIDR(total)}</Text>
 
@@ -128,15 +167,21 @@ export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props
                 {!banks.some((bank) => bank.active) && (
                   <Text style={styles.hint}>Belum ada bank aktif. Tambahkan bank melalui Pengaturan.</Text>
                 )}
-                <Text style={styles.label}>Nomor referensi</Text>
-                <TextInput
-                  accessibilityLabel="Nomor referensi transfer"
-                  autoCapitalize="characters"
-                  value={referenceNo}
-                  onChangeText={setReferenceNo}
-                  style={styles.input}
-                  placeholder="Contoh: TRX123456" placeholderTextColor={colors.lightMuted}
-                />
+                <Text style={styles.label}>Bukti pembayaran</Text>
+                {!!proofUrl && <Image source={{ uri: proofUrl }} style={styles.proofPreview} resizeMode="cover" />}
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={capturing}
+                  onPress={() => void takeProof()}
+                  style={styles.proofButton}
+                >
+                  {capturing ? (
+                    <ActivityIndicator color={colors.brandDark} />
+                  ) : (
+                    <Text style={styles.proofButtonText}>{proofUrl ? 'Ganti foto bukti' : Platform.OS === 'web' ? 'Pilih foto bukti' : 'Ambil foto bukti'}</Text>
+                  )}
+                </Pressable>
+                <Text style={styles.hint}>{Platform.OS === 'web' ? 'Pilih foto bukti transfer dari perangkat.' : 'Ambil foto bukti transfer dari aplikasi bank Anda.'}</Text>
               </>
             )}
 
@@ -190,6 +235,9 @@ function buildStyles(colors: Palette) {
   bankSub: { color: colors.muted, fontSize: 12 },
   hint: { color: colors.warningDark, fontSize: 13 },
   error: { color: colors.dangerDark, backgroundColor: colors.dangerSoft, padding: 10, borderRadius: 8, fontSize: 13 },
+  proofPreview: { width: '100%', height: 140, borderRadius: 10, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
+  proofButton: { minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.brand, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  proofButtonText: { color: colors.brandDark, fontWeight: '800', fontSize: 13 },
   cancel: { padding: 13, borderRadius: 10, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
   cancelText: { color: colors.muted, fontWeight: '700' },
   confirm: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 13, borderRadius: 10, backgroundColor: colors.brandDeep },
