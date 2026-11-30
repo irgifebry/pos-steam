@@ -3,6 +3,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, Text
 import { formatIDR } from './PackageList';
 import type { Bank, OrderPaymentInput } from '../types';
 import { useStyles } from '../theme/useStyles';
+import { useTheme } from '../theme/ThemeContext';
 import type { Palette } from '../theme/palettes';
 
 type Props = { visible: boolean; total: number; banks: Bank[]; onClose: () => void; onSubmit: (payment: OrderPaymentInput) => Promise<void> };
@@ -10,6 +11,7 @@ type Method = 'cash' | 'transfer';
 const nominalButtons = [{ label: 'Pas', value: 0 }, { label: '20rb', value: 20000 }, { label: '50rb', value: 50000 }, { label: '100rb', value: 100000 }];
 
 export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props) {
+  const { colors } = useTheme();
   const styles = useStyles(buildStyles);
   const [method, setMethod] = useState<Method>('cash');
   const [cash, setCash] = useState(String(total));
@@ -133,7 +135,7 @@ export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props
                   value={referenceNo}
                   onChangeText={setReferenceNo}
                   style={styles.input}
-                  placeholder="Contoh: TRX123456"
+                  placeholder="Contoh: TRX123456" placeholderTextColor={colors.lightMuted}
                 />
               </>
             )}

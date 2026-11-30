@@ -250,7 +250,7 @@ export function PaketSection() {
       )}
       <CrudModal visible={modalVisible} title={editing ? 'Edit Paket' : 'Tambah Paket'} onClose={() => setModalVisible(false)} onSave={() => void handleSave()} saving={saving} error={formError}>
         <Field label="Nama Paket">
-          <TextInput value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} style={styles.input} placeholder="Cuci Motor Reguler" />
+          <TextInput value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} style={styles.input} placeholder="Cuci Motor Reguler" placeholderTextColor={colors.lightMuted} />
         </Field>
         <Field label="Tipe Kendaraan">
           <View style={styles.segmentRow}>
@@ -262,18 +262,18 @@ export function PaketSection() {
           </View>
         </Field>
         <Field label="Harga (Rp)">
-          <TextInput value={groupNumber(form.price)} onChangeText={(v) => setForm({ ...form, price: digitsOnly(v) })} style={styles.input} keyboardType="number-pad" placeholder="25.000" />
+          <TextInput value={groupNumber(form.price)} onChangeText={(v) => setForm({ ...form, price: digitsOnly(v) })} style={styles.input} keyboardType="number-pad" placeholder="25.000" placeholderTextColor={colors.lightMuted} />
         </Field>
         <Field label="Harga ROYALTY (Rp)">
-          <TextInput value={groupNumber(form.royaltyPrice)} onChangeText={(v) => setForm({ ...form, royaltyPrice: digitsOnly(v) })} style={styles.input} keyboardType="number-pad" placeholder="Kosongkan jika tidak ada" />
+          <TextInput value={groupNumber(form.royaltyPrice)} onChangeText={(v) => setForm({ ...form, royaltyPrice: digitsOnly(v) })} style={styles.input} keyboardType="number-pad" placeholder="Kosongkan jika tidak ada" placeholderTextColor={colors.lightMuted} />
           <Text style={styles.royaltyFormHint}>Harga khusus pelanggan ROYALTY. Paket Reguler tetap gratis.</Text>
         </Field>
         <Field label="Harga OJOL (Rp)">
-          <TextInput value={groupNumber(form.ojolPrice)} onChangeText={(v) => setForm({ ...form, ojolPrice: digitsOnly(v) })} style={styles.input} keyboardType="number-pad" placeholder="Kosongkan jika tidak ada" />
+          <TextInput value={groupNumber(form.ojolPrice)} onChangeText={(v) => setForm({ ...form, ojolPrice: digitsOnly(v) })} style={styles.input} keyboardType="number-pad" placeholder="Kosongkan jika tidak ada" placeholderTextColor={colors.lightMuted} />
           <Text style={styles.royaltyFormHint}>Harga khusus pengemudi ojol. Kosongkan untuk memakai harga normal.</Text>
         </Field>
         <Field label="Deskripsi (opsional)">
-          <TextInput value={form.description} onChangeText={(v) => setForm({ ...form, description: v })} style={styles.input} placeholder="Opsional" />
+          <TextInput value={form.description} onChangeText={(v) => setForm({ ...form, description: v })} style={styles.input} placeholder="Opsional" placeholderTextColor={colors.lightMuted} />
         </Field>
         {editing && (
           <Pressable accessibilityRole="button" style={styles.deleteBtn} onPress={() => confirmDelete('paket', async () => {
@@ -429,7 +429,7 @@ function SpecialPriceSection({ field }: { field: SpecialPriceField }) {
             onChangeText={(v) => { setDraftPrice(digitsOnly(v)); setFormError(''); }}
             style={styles.input}
             keyboardType="number-pad"
-            placeholder="Kosongkan untuk harga normal"
+            placeholder="Kosongkan untuk harga normal" placeholderTextColor={colors.lightMuted}
           />
           <Text style={styles.royaltyFormHint}>Kosongkan jika tidak ada harga khusus.</Text>
         </Field>
@@ -564,17 +564,17 @@ export function AddonSection() {
       )}
       <CrudModal visible={modalVisible} title={editing ? 'Edit Add-on' : 'Tambah Add-on'} onClose={() => setModalVisible(false)} onSave={() => void handleSave()} saving={saving} error={formError}>
         <Field label="Nama Add-on">
-          <TextInput value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} style={styles.input} placeholder="Wax Premium" />
+          <TextInput value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} style={styles.input} placeholder="Wax Premium" placeholderTextColor={colors.lightMuted} />
         </Field>
         <View style={styles.row2}>
           <View style={{ flex: 1 }}>
             <Field label="Harga (Rp)">
-              <TextInput value={groupNumber(form.price)} onChangeText={(v) => setForm({ ...form, price: digitsOnly(v) })} style={styles.input} keyboardType="number-pad" placeholder="15.000" />
+              <TextInput value={groupNumber(form.price)} onChangeText={(v) => setForm({ ...form, price: digitsOnly(v) })} style={styles.input} keyboardType="number-pad" placeholder="15.000" placeholderTextColor={colors.lightMuted} />
             </Field>
           </View>
           <View style={{ flex: 1 }}>
             <Field label="Satuan">
-              <TextInput value={form.unitLabel} onChangeText={(v) => setForm({ ...form, unitLabel: v })} style={styles.input} placeholder="pcs" />
+              <TextInput value={form.unitLabel} onChangeText={(v) => setForm({ ...form, unitLabel: v })} style={styles.input} placeholder="pcs" placeholderTextColor={colors.lightMuted} />
             </Field>
           </View>
         </View>
@@ -690,7 +690,7 @@ export function BankSection() {
       ))}
       <CrudModal visible={modalVisible} title={editing ? 'Edit Rekening' : 'Tambah Rekening'} onClose={() => setModalVisible(false)} onSave={() => void handleSave()} saving={saving} error={formError}>
         <Field label="Nama Bank">
-          <TextInput value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} style={styles.input} placeholder="BCA" />
+          <TextInput value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} style={styles.input} placeholder="BCA" placeholderTextColor={colors.lightMuted} />
         </Field>
         <Field label="Nomor Rekening">
           <TextInput value={form.accountNumber} onChangeText={(v) => setForm({ ...form, accountNumber: v })} style={styles.input} keyboardType="number-pad" />

@@ -329,7 +329,7 @@ export function AntreanScreen() {
               multiline
               value={cancelReason}
               onChangeText={setCancelReason}
-              placeholder="Alasan pembatalan"
+              placeholder="Alasan pembatalan" placeholderTextColor={colors.lightMuted}
               style={styles.reasonInput}
             />
             <View style={styles.modalActions}>

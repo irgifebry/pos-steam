@@ -6,6 +6,7 @@ import { LaporanScreen } from '../screens/LaporanScreen';
 import { PengaturanScreen } from '../screens/PengaturanScreen';
 import { AppHeader } from '../components/AppHeader';
 import { useTheme } from '../theme/ThemeContext';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const Tab = createBottomTabNavigator();
 
@@ -18,6 +19,7 @@ const tabIcons = {
 
 export function BottomTabNavigator() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   return (
     <Tab.Navigator
       screenOptions={({ route }) => {
@@ -32,9 +34,9 @@ export function BottomTabNavigator() {
             marginTop: -2,
           },
           tabBarStyle: {
-            height: 62,
+            height: 56 + insets.bottom,
             paddingTop: 6,
-            paddingBottom: 8,
+            paddingBottom: Math.max(insets.bottom, 6),
             backgroundColor: colors.tabBarBg,
             borderTopColor: colors.line,
             borderTopWidth: 1,
