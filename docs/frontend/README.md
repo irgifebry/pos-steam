@@ -42,7 +42,7 @@ Dokumen ini menjelaskan perilaku yang dapat dilihat pengguna dan keputusan imple
 
 - **Safe area**: semua layar dan dialog (Konfirmasi, Notice, Pembayaran, struk, filter Laporan, form Pengaturan, reset PIN, batal antrean) menambahkan `insets.bottom` dari `react-native-safe-area-context` agar konten tidak tertutup navigation bar Android/iOS. Tab bar juga mengikuti inset tersebut.
 - **Keyboard**: `KeyboardAvoidingView` memakai `behavior="padding"` di iOS dan Android, sehingga form naik saat keyboard muncul.
-- **Struk digital**: kartu struk saat antrean berhasil dibuat kini memuat logo KYANE dan dibagikan sebagai **gambar PNG** (`react-native-view-shot` + `expo-sharing`). Di web tetap fallback ke teks ringkas karena `captureRef` tidak tersedia. Gambar hasil capture hanya berisi area struk (tanpa tombol aksi). Contoh tampilannya: [`examples/contoh-struk.png`](./examples/contoh-struk.png).
+- **Struk digital**: kartu struk saat antrean berhasil dibuat kini diringkas (tanpa logo) dan dibagikan sebagai **gambar PNG** (`react-native-view-shot` + `expo-sharing`). Di web tetap fallback ke teks ringkas karena `captureRef` tidak tersedia. Gambar hasil capture hanya berisi area struk (tanpa tombol aksi). Contoh tampilannya: [`examples/contoh-struk.png`](./examples/contoh-struk.png).
 - **Bukti transfer**: pembayaran transfer tidak meminta nomor referensi. Di native, tombol **Ambil foto bukti** membuka kamera (`expo-image-picker`, izin `CAMERA`); di web fallback ke pemilih file. Foto dikompresi (`quality: 0.6`) dan dikirim sebagai data URL ke `proofUrl`.
 - **Startup**: sesi dan pengguna diambil dari AsyncStorage lebih dulu agar UI tampil sebelum request jaringan selesai; refresh session, outlet, dan tulisan storage dilakukan paralel di background.
 

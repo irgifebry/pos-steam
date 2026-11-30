@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ElementRef } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -232,9 +232,9 @@ export function KasirScreen() {
     </View>
     </View>
     <Modal visible={Boolean(receipt)} transparent animationType="fade" onRequestClose={() => setReceipt(null)}>
-      <View style={[styles.modalBackdrop, { paddingBottom: 20 + insets.bottom }]}><View style={styles.receiptCard}><View ref={receiptCardRef} style={styles.receiptPaper}><Image source={require('../../assets/kyane-logo-transparent.png')} style={styles.receiptLogo} resizeMode="contain" /><Text style={styles.success}>Antrean berhasil dibuat</Text><Text style={styles.receiptTitle}>{receipt?.order.invoiceNo}</Text><Text style={styles.queue}>Antrean {receipt?.order.queueNo} · {receipt?.order.vehicleType === 'motor' ? 'Motor' : 'Mobil'}</Text><View style={styles.divider} /><Text style={styles.receiptLine}>Paket · {receipt?.order.packageName}</Text><Text style={styles.receiptLine}>Plat · {receipt?.order.plate || '—'}</Text><View style={styles.receiptTotalRow}><Text style={styles.totalLabel}>Total</Text><Text style={styles.receiptTotal}>{formatIDR(receipt?.order.grandTotal ?? 0)}</Text></View><Text style={styles.receiptNote}>Tunjukkan nomor antrean ini ke pelanggan.</Text></View>
-        <Pressable accessibilityRole="button" disabled={shareBusy} onPress={() => void shareReceipt()} style={styles.submit}>{shareBusy ? <ActivityIndicator color={colors.night} /> : <Text style={styles.submitText}>Bagikan struk (PNG)</Text>}</Pressable>
-        <Pressable accessibilityRole="button" onPress={() => { setReceipt(null); setVehicleType('motor'); setPlate(''); setVehicleName(''); setNotes(''); setRoyalty(false); setOjol(false); setAddonIds([]); }} style={styles.done}><Text style={styles.doneText}>Transaksi baru</Text></Pressable>
+      <View style={[styles.modalBackdrop, { paddingBottom: 20 + insets.bottom }]}><View style={styles.receiptCard}><View ref={receiptCardRef} style={styles.receiptPaper}><Text style={styles.receiptKicker}>STRUK ANTREAN</Text><Text style={styles.receiptTitle}>{receipt?.order.invoiceNo}</Text><Text style={styles.queue}>{receipt?.order.queueNo} · {receipt?.order.vehicleType === 'motor' ? 'Motor' : 'Mobil'}</Text><View style={styles.divider} /><Text style={styles.receiptLine}>{receipt?.order.packageName}</Text><Text style={styles.receiptLine}>{receipt?.order.plate || 'Tanpa plat'}</Text><View style={styles.receiptTotalRow}><Text style={styles.totalLabel}>Total</Text><Text style={styles.receiptTotal}>{formatIDR(receipt?.order.grandTotal ?? 0)}</Text></View></View>
+        <Pressable accessibilityRole="button" disabled={shareBusy} onPress={() => void shareReceipt()} style={styles.submit}>{shareBusy ? <ActivityIndicator color={colors.night} /> : <Text style={styles.submitText}>Bagikan struk</Text>}</Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { setReceipt(null); setVehicleType('motor'); setPlate(''); setVehicleName(''); setNotes(''); setRoyalty(false); setOjol(false); setAddonIds([]); }} style={styles.done}><Text style={styles.doneText}>Selesai</Text></Pressable>
       </View></View>
     </Modal>
       {dialog}
@@ -306,16 +306,14 @@ function buildStyles(colors: Palette) {
     shadowRadius: 24,
     elevation: 12,
   },
-  receiptPaper: { gap: 10, paddingVertical: 4 },
-  receiptLogo: { width: 180, height: 90, alignSelf: 'center' },
+  receiptPaper: { gap: 8, paddingVertical: 2 },
+  receiptKicker: { color: colors.brand, fontSize: 11, fontWeight: '800', letterSpacing: 1.2, textAlign: 'center' },
   receiptTotalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  success: { color: colors.successDark, fontWeight: '700', textAlign: 'center', fontSize: 14 },
   receiptTitle: { color: colors.ink, fontSize: 20, fontWeight: '800', textAlign: 'center' },
   queue: { color: colors.muted, textAlign: 'center' },
   divider: { borderTopWidth: 1, borderColor: colors.line, marginVertical: 3 },
   receiptLine: { color: colors.ink, fontSize: 14 },
   receiptTotal: { color: colors.brand, fontWeight: '800', fontSize: 22, textAlign: 'right' },
-  receiptNote: { color: colors.muted, fontSize: 12, textAlign: 'center' },
   done: { alignItems: 'center', padding: 12 },
   doneText: { color: colors.brand, fontWeight: '700' }
   });
