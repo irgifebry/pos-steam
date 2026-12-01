@@ -48,7 +48,7 @@ Dokumen ini menjelaskan perilaku yang dapat dilihat pengguna dan keputusan imple
 
 ## Ikon aplikasi
 
-Aset ikon berada di `mobile/assets/` (`icon.png` 1024×1024, adaptive foreground/background/monochrome 512×512, `favicon.png`, `splash-icon.png`). Filosofi visualnya ada di [`icon-design.md`](./icon-design.md). Ikon memakai logo KYANE dengan latar biru glacial dan label "POS".
+Aset ikon berada di `mobile/assets/`. **Home screen Android memakai `icon.png`** (1024×1024, logo KYANE tanpa tulisan "POS"); konfigurasi `adaptiveIcon` sengaja tidak dipakai agar tampilannya identik di launcher. Tersedia juga `favicon.png` dan `splash-icon.png`. Filosofi visualnya ada di [`icon-design.md`](./icon-design.md). Ikon memakai logo KYANE dengan latar biru glacial dan label "POS".
 
 ## Verifikasi
 
