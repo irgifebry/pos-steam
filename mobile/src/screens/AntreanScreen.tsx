@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useIsFocused, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useNoticeDialog } from '../components/NoticeDialog';
 import type { MainTabParamList } from '../navigation/types';
@@ -42,7 +42,6 @@ export function AntreanScreen() {
   const styles = useStyles(buildStyles);
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<BottomTabNavigationProp<MainTabParamList>>();
-  const isFocused = useIsFocused();
   const { notify, dialog } = useNoticeDialog();
   const loadingRef = useRef(false);
   const [doneNotice, setDoneNotice] = useState('');
@@ -70,13 +69,10 @@ export function AntreanScreen() {
     return () => clearTimeout(timer);
   }, [doneNotice]);
 
-  const loadOrders = useCallback(async (background = false) => {
+  const loadOrders = useCallback(async () => {
     // Cegah request bertumpuk saat polling lebih lambat dari intervalnya.
     if (loadingRef.current) return;
     loadingRef.current = true;
-    if (background) setRefreshing(true);
-    else setLoading(true);
-    setError('');
     try {
       const [board, allOrders] = await Promise.all([
         api.board(),
@@ -91,6 +87,7 @@ export function AntreanScreen() {
         selesai: board.summary.selesai,
         total: board.summary.total,
       });
+      setError('');
     } catch (cause) {
       try {
         const list = await api.orders.list({ includePaid: true });
@@ -103,27 +100,34 @@ export function AntreanScreen() {
           selesai: list.filter((order) => order.status === 'selesai' || order.status === 'paid').length,
           total: list.filter((order) => order.status !== 'dibatalkan' && order.status !== 'paid').length,
         });
+        setError('');
       } catch (fallbackCause) {
         setError(fallbackCause instanceof Error ? fallbackCause.message : cause instanceof Error ? cause.message : 'Gagal memuat antrean.');
       }
     } finally {
       loadingRef.current = false;
       setLoading(false);
-      setRefreshing(false);
     }
   }, []);
 
-  useEffect(() => {
-    // Polling hanya berjalan saat tab Antrean terlihat.
-    if (!isFocused) return;
-    void loadOrders();
-    const timer = setInterval(() => void loadOrders(true), 5_000);
-    return () => clearInterval(timer);
-  }, [loadOrders, isFocused]);
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await loadOrders();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadOrders]);
 
-  useEffect(() => {
-    api.banks.list().then(setBanks).catch(() => setBanks([]));
-  }, []);
+  // Polling dan daftar bank hanya berjalan saat tab Antrean terlihat.
+  useFocusEffect(
+    useCallback(() => {
+      void loadOrders();
+      api.banks.list().then(setBanks).catch(() => setBanks([]));
+      const timer = setInterval(() => void loadOrders(), 5_000);
+      return () => clearInterval(timer);
+    }, [loadOrders]),
+  );
 
   const filtered = useMemo(() => {
     const source =
@@ -136,7 +140,7 @@ export function AntreanScreen() {
   const runStatus = async (order: Order, status: Extract<OrderStatus, 'proses' | 'selesai'>) => {
     try {
       await api.orders.setStatus(order.id, status);
-      await loadOrders(true);
+      await loadOrders();
       if (status === 'selesai') setDoneNotice(`Antrean ${order.queueNo} selesai dan lunas.`);
     } catch (cause) {
       notify({ title: 'Gagal memperbarui antrean', message: cause instanceof Error ? cause.message : 'Silakan coba lagi.' });
@@ -150,7 +154,7 @@ export function AntreanScreen() {
       await api.orders.cancel(cancelTarget.id, { reason: cancelReason.trim() });
       setCancelTarget(null);
       setCancelReason('');
-      await loadOrders(true);
+      await loadOrders();
     } catch (cause) {
       notify({ title: 'Gagal membatalkan pesanan', message: cause instanceof Error ? cause.message : 'Silakan coba lagi.' });
     } finally {
@@ -189,7 +193,7 @@ export function AntreanScreen() {
         setStartAfterPay(false);
       }
     } finally {
-      await loadOrders(true);
+      await loadOrders();
     }
   };
 
@@ -224,7 +228,7 @@ export function AntreanScreen() {
                 <Text style={styles.eyebrow}>PEMANTAUAN</Text>
                 <Text style={styles.title}>Papan Antrean</Text>
               </View>
-              <Pressable accessibilityRole="button" onPress={() => void loadOrders(true)} style={styles.refresh}>
+              <Pressable accessibilityRole="button" onPress={() => void refresh()} style={styles.refresh}>
                 <Text style={styles.refreshText}>Muat ulang</Text>
               </Pressable>
             </View>
@@ -319,7 +323,7 @@ export function AntreanScreen() {
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
-                  if (error) void loadOrders(true);
+                  if (error) void loadOrders();
                   else if (activeStatus === 'dibatalkan' || activeStatus === 'selesai') setActiveStatus(undefined);
                   else navigation.navigate('Kasir');
                 }}
@@ -336,7 +340,7 @@ export function AntreanScreen() {
             </View>
           )
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadOrders(true)} tintColor={colors.brand} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={colors.brand} />}
         contentContainerStyle={[styles.listContent, { paddingBottom: 24 }]}
       />
       <Modal visible={Boolean(cancelTarget)} transparent animationType="fade" onRequestClose={() => { if (!saving) setCancelTarget(null); }}>
@@ -370,6 +374,7 @@ export function AntreanScreen() {
         </View>
       </Modal>
       <PaymentModal
+        key={payTarget?.id ?? 'closed'}
         visible={Boolean(payTarget)}
         total={payTarget ? (payTarget.grandTotal ?? payTarget.total ?? 0) : 0}
         banks={banks}

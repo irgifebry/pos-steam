@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,18 +24,6 @@ export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props
   const [capturing, setCapturing] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (visible) {
-      setCash(String(total));
-      setSelectedNominal('Pas');
-      setMethod('cash');
-      setBankId('');
-      setProofUrl('');
-      setCapturing(false);
-      setError('');
-    }
-  }, [visible, total]);
 
   const amount = Number(cash.replace(/[^\d]/g, '')) || 0;
   const change = amount - total;
@@ -168,7 +156,7 @@ export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props
                   <Text style={styles.hint}>Belum ada bank aktif. Tambahkan bank melalui Pengaturan.</Text>
                 )}
                 <Text style={styles.label}>Bukti pembayaran</Text>
-                {!!proofUrl && <Image source={{ uri: proofUrl }} style={styles.proofPreview} resizeMode="cover" />}
+                {!!proofUrl && <Image alt="Pratinjau bukti pembayaran" source={{ uri: proofUrl }} style={styles.proofPreview} resizeMode="cover" />}
                 <Pressable
                   accessibilityRole="button"
                   disabled={capturing}

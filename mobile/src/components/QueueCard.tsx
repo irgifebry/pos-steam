@@ -37,13 +37,14 @@ export function QueueCard({
   const { colors } = useTheme();
   const styles = useStyles(buildStyles);
   const statusInfo = buildStatusInfo(colors);
-  const [elapsed, setElapsed] = useState(() => elapsedSince(order.startedAt ?? order.createdAt));
-
+  // Menit berjalan diperbarui lewat tick di dalam interval, bukan setState
+  // sinkron di body effect; nilai elapsed selalu dihitung dari timestamp order.
+  const [, setTick] = useState(0);
   useEffect(() => {
-    setElapsed(elapsedSince(order.startedAt ?? order.createdAt));
-    const timer = setInterval(() => setElapsed(elapsedSince(order.startedAt ?? order.createdAt)), 60_000);
+    const timer = setInterval(() => setTick((value) => value + 1), 60_000);
     return () => clearInterval(timer);
-  }, [order.startedAt, order.createdAt]);
+  }, []);
+  const elapsed = elapsedSince(order.startedAt ?? order.createdAt);
 
   const status = statusInfo[order.status];
 

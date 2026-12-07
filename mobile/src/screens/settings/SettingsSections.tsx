@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -22,7 +23,7 @@ import type { Palette } from '../../theme/palettes';
 const rupiah = (amount: number) => `Rp ${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(amount)}`;
 const digitsOnly = (value: string) => value.replace(/\D/g, '');
 const groupNumber = (value: string) => digitsOnly(value).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-const roleName = (_role: string) => 'Admin';
+const roleName = (role: string) => (role === 'admin' ? 'Admin' : role);
 const vehicleLabel = (vehicleType: string) => (vehicleType === 'mobil' ? 'Mobil' : 'Motor');
 
 // ─── Modal generik ────────────────────────────────────────────────────────────
@@ -145,7 +146,6 @@ export function PaketSection() {
   const confirmDelete = makeConfirmDelete(confirm);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const rows = await api.packages.list();
       setItems(rows);
@@ -153,7 +153,7 @@ export function PaketSection() {
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   function openAdd() {
     setEditing(null);
@@ -323,7 +323,6 @@ function SpecialPriceSection({ field }: { field: SpecialPriceField }) {
   const [formError, setFormError] = useState('');
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const rows = await api.packages.list();
       setItems(motorOnly ? rows.filter((item) => item.vehicleType === 'motor') : rows);
@@ -334,7 +333,7 @@ function SpecialPriceSection({ field }: { field: SpecialPriceField }) {
     }
   }, [motorOnly]);
 
-  useEffect(() => { void load(); }, [load]);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   function openEdit(item: ServicePackage) {
     setEditing(item);
@@ -466,13 +465,12 @@ export function AddonSection() {
   const confirmDelete = makeConfirmDelete(confirm);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try { setItems(await api.addons.list()); }
     catch { setItems([]); }
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   function openAdd() {
     setEditing(null);
@@ -621,13 +619,12 @@ export function BankSection() {
   const confirmDelete = makeConfirmDelete(confirm);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try { setItems(await api.banks.list(true)); }
     catch { setItems([]); }
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   function openAdd() {
     setEditing(null);
@@ -737,13 +734,12 @@ export function PenggunaSection() {
   const confirmDelete = makeConfirmDelete(confirm);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try { setItems(await api.users.list(false)); }
     catch { setItems([]); }
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   function openAdd() {
     setEditing(null);

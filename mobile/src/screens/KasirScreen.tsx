@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ElementRef } from 'react';
+import { useCallback, useMemo, useRef, useState, type ElementRef } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
+import { randomUUID } from 'expo-crypto';
 import { useNoticeDialog } from '../components/NoticeDialog';
 import { useAuth } from '../context/AuthContext';
 import { PackageList, formatIDR } from '../components/PackageList';
@@ -14,7 +15,8 @@ import { useStyles } from '../theme/useStyles';
 import type { Palette } from '../theme/palettes';
 import type { Addon, Order, ServicePackage, VehicleType } from '../types';
 
-const newClientId = () => `mobile-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+// clientId dipakai backend untuk idempotensi offline dan divalidasi sebagai UUID.
+const newClientId = () => randomUUID();
 
 export function KasirScreen() {
   const { colors } = useTheme();
@@ -54,16 +56,21 @@ export function KasirScreen() {
       void loadMasterData();
     }, [loadMasterData]),
   );
-  useEffect(() => {
-    const available = packages.find((item) => item.active && item.vehicleType === vehicleType);
-    setPackageId(available?.id ?? '');
-    setAddonIds((current) => current.filter((id) => addons.some((addon) => addon.id === id && addon.active && addon.vehicleTypes.includes(vehicleType))));
-  }, [vehicleType, packages, addons]);
-
-  const selectedPackage = packages.find((item) => item.id === packageId);
+  // Pilihan diturunkan dari data, bukan disinkronkan lewat effect: paket yang
+  // valid untuk tipe kendaraan aktif selalu terpilih, dan add-on yang tidak
+  // berlaku tidak ikut terhitung saat tipe kendaraan berganti.
+  const availablePackages = useMemo(
+    () => packages.filter((item) => item.active && item.vehicleType === vehicleType),
+    [packages, vehicleType],
+  );
+  const selectedPackage = availablePackages.find((item) => item.id === packageId) ?? availablePackages[0];
+  const validAddonIds = useMemo(
+    () => addonIds.filter((id) => addons.some((addon) => addon.id === id && addon.active && addon.vehicleTypes.includes(vehicleType))),
+    [addonIds, addons, vehicleType],
+  );
   const addonTotal = useMemo(
-    () => addons.filter((addon) => addonIds.includes(addon.id)).reduce((sum, addon) => sum + addon.price, 0),
-    [addons, addonIds],
+    () => addons.filter((addon) => validAddonIds.includes(addon.id)).reduce((sum, addon) => sum + addon.price, 0),
+    [addons, validAddonIds],
   );
   // ROYALTY menang jika kedua toggle aktif. OJOL pakai ojolPrice bila ada, jika kosong pakai harga normal.
   // Add-on tetap bayar penuh.
@@ -118,7 +125,7 @@ export function KasirScreen() {
     try {
       const order = await api.orders.create({
         clientId: newClientId(), vehicleType, packageId: selectedPackage.id,
-        addons: addonIds.map((addonId) => ({ addonId, qty: 1 })),
+        addons: validAddonIds.map((addonId) => ({ addonId, qty: 1 })),
         vehicleName: vehicleName.trim(),
         plate: plate.trim().toUpperCase(),
         royalty: royalty || undefined,
@@ -187,7 +194,7 @@ export function KasirScreen() {
       </View>
       <View style={styles.section}><Text style={styles.sectionTitle}>Paket & add-on</Text>
         {fieldError?.field === 'package' && <Text accessibilityRole="alert" style={styles.fieldError}>{fieldError.message}</Text>}
-        {loading ? <ActivityIndicator color={colors.brand} /> : error && !packages.length ? <View style={styles.notice}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={() => void loadMasterData()} style={styles.retry}><Text style={styles.retryText}>Coba lagi</Text></Pressable></View> : <PackageList vehicleType={vehicleType} packages={packages} addons={addons} packageId={packageId} addonIds={addonIds} onPackageChange={setPackageId} onAddonToggle={(id) => setAddonIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])} />}
+        {loading ? <ActivityIndicator color={colors.brand} /> : error && !packages.length ? <View style={styles.notice}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={() => void loadMasterData()} style={styles.retry}><Text style={styles.retryText}>Coba lagi</Text></Pressable></View> : <PackageList vehicleType={vehicleType} packages={packages} addons={addons} packageId={selectedPackage?.id ?? ''} addonIds={validAddonIds} onPackageChange={setPackageId} onAddonToggle={(id) => setAddonIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])} />}
       </View>
       {!!error && packages.length > 0 && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     </ScrollView>

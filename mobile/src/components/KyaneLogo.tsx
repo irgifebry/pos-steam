@@ -1,5 +1,7 @@
 import { Image, View } from 'react-native';
 import Svg, { Image as SvgImage } from 'react-native-svg';
+import logoTransparent from '../../assets/kyane-logo-transparent.png';
+import logo from '../../assets/kyane-logo.png';
 
 type KyaneLogoProps = {
   width?: number;
@@ -19,9 +21,12 @@ export function KyaneLogo({
   if (variant === 'transparent') {
     return (
       <Image
+        alt=""
         accessible={false}
+        accessibilityElementsHidden
+        importantForAccessibility="no"
         resizeMode="contain"
-        source={require('../../assets/kyane-logo-transparent.png')}
+        source={logoTransparent}
         style={[{ width, height }, style]}
       />
     );
@@ -31,7 +36,7 @@ export function KyaneLogo({
     <View style={[{ width, height, justifyContent: 'center', alignItems: 'center' }, style]}>
       <Svg width={width} height={height} viewBox="0 0 1774 887">
         <SvgImage
-          href={require('../../assets/kyane-logo.png')}
+          href={logo}
           x="0"
           y="0"
           width="1774"

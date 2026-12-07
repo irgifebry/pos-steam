@@ -1,11 +1,9 @@
 import { ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '../../theme/ThemeContext';
 import { useStyles } from '../../theme/useStyles';
 import type { Palette } from '../../theme/palettes';
 
 export function SettingsScreenShell({ children }: { children: React.ReactNode }) {
-  const { colors } = useTheme();
   const styles = useStyles(buildStyles);
   const insets = useSafeAreaInsets();
   return (

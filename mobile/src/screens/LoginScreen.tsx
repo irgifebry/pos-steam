@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -50,9 +50,9 @@ export function LoginScreen() {
   const emailRef = useRef<TextInputInstance>(null);
   const pinRef = useRef<TextInputInstance>(null);
 
-  const heroOpacity = useRef(new Animated.Value(0)).current;
-  const heroShift = useRef(new Animated.Value(12)).current;
-  const sheetShift = useRef(new Animated.Value(36)).current;
+  const heroOpacity = useMemo(() => new Animated.Value(0), []);
+  const heroShift = useMemo(() => new Animated.Value(12), []);
+  const sheetShift = useMemo(() => new Animated.Value(36), []);
 
   useEffect(() => {
     let mounted = true;

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Animated, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Banknote, CarFront, Clock3, CreditCard, FileSpreadsheet, FolderOpen, Motorbike, ReceiptText, Share2 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useNoticeDialog } from '../components/NoticeDialog';
 import type { MainTabParamList } from '../navigation/types';
@@ -14,15 +14,6 @@ import { useTheme } from '../theme/ThemeContext';
 import { useStyles } from '../theme/useStyles';
 import type { Palette } from '../theme/palettes';
 
-type Dashboard = {
-  date?: string;
-  totalRevenue?: number;
-  totalTransactions?: number;
-  cashRevenue?: number;
-  transferRevenue?: number;
-  motorCount?: number;
-  mobilCount?: number;
-};
 type OmzetSummary = {
   totalRevenue?: number;
   totalTransactions?: number;
@@ -111,8 +102,8 @@ export function LaporanScreen() {
   });
   const cells = useMemo(() => calendarCells(viewMonth), [viewMonth]);
   const [slideDirection, setSlideDirection] = useState(1);
-  const calendarFade = useRef(new Animated.Value(0)).current;
-  const calendarSlide = useRef(new Animated.Value(0)).current;
+  const calendarFade = useMemo(() => new Animated.Value(0), []);
+  const calendarSlide = useMemo(() => new Animated.Value(0), []);
 
   useEffect(() => {
     if (!calendarTarget) return;
@@ -130,9 +121,7 @@ export function LaporanScreen() {
     setViewMonth((current) => shiftMonth(current, delta));
   }
 
-  const load = useCallback(async (background = false) => {
-    if (background) setRefreshing(true); else setLoading(true);
-    setError('');
+  const load = useCallback(async () => {
     try {
       const [omzetReport, orders] = await Promise.all([
         api.reports.omzet(periodRange.from, periodRange.to),
@@ -140,17 +129,18 @@ export function LaporanScreen() {
       ]);
       setOmzet(omzetReport as OmzetSummary);
       setTransactions(orders);
+      setError('');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Gagal memuat laporan.');
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   }, [periodRange.from, periodRange.to]);
 
-  useEffect(() => { void load(); }, [load]);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   function cyclePeriod() {
+    setLoading(true);
     setPeriodIndex((index) => (index + 1) % 3);
   }
 
@@ -224,7 +214,7 @@ export function LaporanScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 18) + 18 }]}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={colors.brand} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} tintColor={colors.brand} />}
       >
         <View style={styles.heading}>
           <View>

@@ -8,5 +8,5 @@ import type { Palette } from './palettes';
  */
 export function useStyles<T>(build: (colors: Palette) => T): T {
   const { colors } = useTheme();
-  return useMemo(() => build(colors), [colors]);
+  return useMemo(() => build(colors), [build, colors]);
 }
