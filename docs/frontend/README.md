@@ -10,7 +10,8 @@ Dokumentasi perilaku sisi klien (aplikasi `mobile/`). Backend dan kontrak API ad
 | Framework | Expo SDK ~58, React Native 0.88, React 19 |
 | Navigasi | React Navigation v7 — `RootNavigator` (native stack) + `BottomTabNavigator` (bottom tabs) |
 | Tema | Light mode saja |
-| Penyimpanan | AsyncStorage (sesi + pengguna aktif) |
+| Penyimpanan | SecureStore (token/cookie sesi) + AsyncStorage (profil pengguna aktif) |
+| Test | Jest 30 + `jest-expo` + React Native Testing Library |
 | Base URL API | `EXPO_PUBLIC_API_BASE_URL` untuk produksi; development memakai `localhost:3001` (web) / `hostUri` Expo (native) |
 | Tab utama | **Kasir, Antrean, Laporan, Pengaturan** |
 
@@ -21,11 +22,12 @@ Dokumen ini menjelaskan perilaku yang dapat dilihat pengguna dan keputusan imple
 | Dokumen | Isi |
 |---|---|
 | [`perbaikan-bug.md`](./perbaikan-bug.md) | Sumber data Papan Antrean, perilaku filter status — termasuk penanganan order dibatalkan (QA-MOB-001) |
+| [`perbaikan-desember-2026.md`](./perbaikan-desember-2026.md) | Sesi SecureStore, polling antrean, aksi setelah bayar, `clientId` UUID, pembersihan lint, test Jest, dan konfigurasi EAS |
 
 ## Alur utama yang didukung klien
 
-1. **Kasir** — pilih jenis kendaraan, isi **Plat Nomor \*** dan **Nama Kendaraan \*** (wajib), **Catatan** (opsional), pilih paket/add-on, toggle ROYALTY/OJOL, lalu **Buat antrean**.
-2. **Antrean** — lihat antrean aktif; **Mulai Cuci** memicu pembayaran bila total > 0; **Selesai Cuci** mengubah status menjadi lunas; **Batal** membutuhkan alasan; filter status dan jenis kendaraan tersedia.
+1. **Kasir** — pilih jenis kendaraan, isi **Plat Nomor \*** dan **Nama Kendaraan \*** (wajib), pilih paket/add-on, toggle ROYALTY/OJOL, lalu **Buat antrean**. (`clientId` dibuat sebagai UUID lewat `expo-crypto`.)
+2. **Antrean** — lihat antrean aktif; **Mulai Cuci** memicu pembayaran bila total > 0 (dilewati bila order sudah dibayar); **Selesai Cuci** mengubah status menjadi lunas; **Batal** hanya tersedia untuk order yang belum dibayar dan membutuhkan alasan; filter status dan jenis kendaraan tersedia. Polling 5 detik hanya berjalan saat tab ini fokus.
 3. **Laporan** — siklus kartu omzet **Hari Ini → Minggu Ini → Bulan Ini**, export Excel dengan pemilihan tanggal manual, lalu popup hasil dengan **Bagikan file** (tombol **Buka file** hanya muncul di native).
 4. **Pengaturan** — enam sub-halaman: Paket Layanan, ROYALTY, OJOL, Add-on, Rekening Bank, Pengguna; penghapusan memakai modal konfirmasi.
 
@@ -44,7 +46,7 @@ Dokumen ini menjelaskan perilaku yang dapat dilihat pengguna dan keputusan imple
 - **Keyboard**: `KeyboardAvoidingView` memakai `behavior="padding"` di iOS dan Android, sehingga form naik saat keyboard muncul.
 - **Struk digital**: kartu struk saat antrean berhasil dibuat kini diringkas (tanpa logo) dan dibagikan sebagai **gambar PNG** (`react-native-view-shot` + `expo-sharing`). Di web tetap fallback ke teks ringkas karena `captureRef` tidak tersedia. Gambar hasil capture hanya berisi area struk (tanpa tombol aksi). Contoh tampilannya: [`examples/contoh-struk.png`](./examples/contoh-struk.png).
 - **Bukti transfer**: pembayaran transfer tidak meminta nomor referensi. Di native, tombol **Ambil foto bukti** membuka kamera (`expo-image-picker`, izin `CAMERA`); di web fallback ke pemilih file. Foto dikompresi (`quality: 0.6`) dan dikirim sebagai data URL ke `proofUrl`.
-- **Startup**: sesi dan pengguna diambil dari AsyncStorage lebih dulu agar UI tampil sebelum request jaringan selesai; refresh session, outlet, dan tulisan storage dilakukan paralel di background.
+- **Startup**: profil pengguna diambil dari AsyncStorage dan token/cookie sesi dari SecureStore lebih dulu agar UI tampil sebelum request jaringan selesai; refresh session, outlet, dan tulisan storage dilakukan paralel di background. Detail dan fallback ada di [`perbaikan-desember-2026.md`](./perbaikan-desember-2026.md).
 
 ## Ikon aplikasi
 
@@ -55,7 +57,10 @@ Aset ikon berada di `mobile/assets/`. **Home screen Android memakai `icon.png`**
 ```bash
 cd mobile
 npx tsc --noEmit
+npm test
 npx expo-doctor
 ```
+
+Lint klien dijalankan dari root repo: `npx eslint mobile` (0 error, 0 warning pada Desember 2026).
 
 Untuk alur antarmuka, pandu aplikasi di browser/server preview dengan alat browser yang tersedia, lalu cocokkan dengan checklist di [`../qa/regression-checklist.md`](../qa/regression-checklist.md).
