@@ -29,7 +29,6 @@ export function KasirScreen() {
   const [addonIds, setAddonIds] = useState<string[]>([]);
   const [plate, setPlate] = useState('');
   const [vehicleName, setVehicleName] = useState('');
-  const [notes, setNotes] = useState('');
   const [royalty, setRoyalty] = useState(false);
   const [ojol, setOjol] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -80,7 +79,6 @@ export function KasirScreen() {
   const packagePrice = royalty ? royaltyPrice : ojol && vehicleType === 'motor' ? ojolPrice : basePackagePrice;
   const royaltyDiscount = royalty ? basePackagePrice - royaltyPrice : 0;
   const ojolDiscount = ojol && vehicleType === 'motor' && !royalty ? basePackagePrice - ojolPrice : 0;
-  const discount = basePackagePrice - packagePrice;
   // Tampilan: Subtotal sebelum diskon, lalu baris diskon, lalu pajak dari subtotal setelah diskon.
   const displaySubtotal = basePackagePrice + addonTotal;
   const taxableSubtotal = packagePrice + addonTotal;
@@ -168,7 +166,6 @@ export function KasirScreen() {
         {fieldError?.field === 'plate' && <Text accessibilityRole="alert" style={styles.fieldError}>{fieldError.message}</Text>}
         <Text style={styles.label}>Nama Kendaraan <Text style={styles.requiredMark}>*</Text></Text><TextInput ref={vehicleNameRef} accessibilityLabel="Nama Kendaraan" placeholder="Contoh: Avanza, Fortuner" placeholderTextColor={colors.lightMuted} value={vehicleName} onChangeText={(value) => { setVehicleName(value); if (fieldError?.field === 'vehicleName') setFieldError(null); }} style={[styles.input, fieldError?.field === 'vehicleName' && styles.inputError]} />
         {fieldError?.field === 'vehicleName' && <Text accessibilityRole="alert" style={styles.fieldError}>{fieldError.message}</Text>}
-        <Text style={styles.label}>Catatan</Text><TextInput accessibilityLabel="Catatan" multiline placeholder="Catatan untuk pesanan (opsional)" placeholderTextColor={colors.lightMuted} value={notes} onChangeText={setNotes} style={[styles.input, styles.notes]} />
         <View style={styles.royaltyRow}>
           <View style={styles.royaltyCopy}>
             <Text style={styles.royaltyLabel}>Pelanggan ROYALTY</Text>
@@ -234,7 +231,7 @@ export function KasirScreen() {
     <Modal visible={Boolean(receipt)} transparent animationType="fade" onRequestClose={() => setReceipt(null)}>
       <View style={[styles.modalBackdrop, { paddingBottom: 20 + insets.bottom }]}><View style={styles.receiptCard}><View ref={receiptCardRef} style={styles.receiptPaper}><Text style={styles.receiptKicker}>STRUK ANTREAN</Text><Text style={styles.receiptTitle}>{receipt?.order.invoiceNo}</Text><Text style={styles.queue}>{receipt?.order.queueNo} · {receipt?.order.vehicleType === 'motor' ? 'Motor' : 'Mobil'}</Text><View style={styles.divider} /><Text style={styles.receiptLine}>{receipt?.order.packageName}</Text><Text style={styles.receiptLine}>{receipt?.order.plate || 'Tanpa plat'}</Text><View style={styles.receiptTotalRow}><Text style={styles.totalLabel}>Total</Text><Text style={styles.receiptTotal}>{formatIDR(receipt?.order.grandTotal ?? 0)}</Text></View></View>
         <Pressable accessibilityRole="button" disabled={shareBusy} onPress={() => void shareReceipt()} style={styles.submit}>{shareBusy ? <ActivityIndicator color={colors.night} /> : <Text style={styles.submitText}>Bagikan struk</Text>}</Pressable>
-        <Pressable accessibilityRole="button" onPress={() => { setReceipt(null); setVehicleType('motor'); setPlate(''); setVehicleName(''); setNotes(''); setRoyalty(false); setOjol(false); setAddonIds([]); }} style={styles.done}><Text style={styles.doneText}>Selesai</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { setReceipt(null); setVehicleType('motor'); setPlate(''); setVehicleName(''); setRoyalty(false); setOjol(false); setAddonIds([]); }} style={styles.done}><Text style={styles.doneText}>Selesai</Text></Pressable>
       </View></View>
     </Modal>
       {dialog}
@@ -257,7 +254,6 @@ function buildStyles(colors: Palette) {
   optional: { color: colors.lightMuted, fontWeight: '400' },
   requiredMark: { color: colors.dangerDark, fontWeight: '800' },
   input: { borderWidth: 1, borderColor: colors.inputBorder, borderRadius: 10, height: 46, paddingHorizontal: 12, color: colors.ink, backgroundColor: colors.surface, fontSize: 15 },
-  notes: { minHeight: 68, textAlignVertical: 'top', paddingTop: 11 },
   royaltyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderColor: colors.line, paddingTop: 12, marginTop: 2 },
   royaltyCopy: { flex: 1, gap: 2 },
   royaltyLabel: { color: colors.ink, fontSize: 12.5, fontWeight: '800' },

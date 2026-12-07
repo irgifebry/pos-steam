@@ -76,9 +76,13 @@ export function QueueCard({
           <Pressable accessibilityRole="button" onPress={() => onStart(order)} style={[styles.action, styles.primary]}>
             <Text style={styles.primaryText}>Mulai Cuci</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => onCancel(order)} style={[styles.action, styles.cancel]}>
-            <Text style={styles.cancelText}>Batal</Text>
-          </Pressable>
+          {order.paid ? (
+            <Text style={styles.completed}>Sudah dibayar</Text>
+          ) : (
+            <Pressable accessibilityRole="button" onPress={() => onCancel(order)} style={[styles.action, styles.cancel]}>
+              <Text style={styles.cancelText}>Batal</Text>
+            </Pressable>
+          )}
         </View>
       )}
       {order.status === 'proses' && (

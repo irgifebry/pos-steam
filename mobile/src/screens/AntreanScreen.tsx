@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useNoticeDialog } from '../components/NoticeDialog';
 import type { MainTabParamList } from '../navigation/types';
@@ -42,7 +42,9 @@ export function AntreanScreen() {
   const styles = useStyles(buildStyles);
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<BottomTabNavigationProp<MainTabParamList>>();
+  const isFocused = useIsFocused();
   const { notify, dialog } = useNoticeDialog();
+  const loadingRef = useRef(false);
   const [doneNotice, setDoneNotice] = useState('');
   const [orders, setOrders] = useState<Order[]>([]);
   // Board API sengaja hanya mengembalikan antrean aktif. Order batal dan lunas
@@ -69,6 +71,9 @@ export function AntreanScreen() {
   }, [doneNotice]);
 
   const loadOrders = useCallback(async (background = false) => {
+    // Cegah request bertumpuk saat polling lebih lambat dari intervalnya.
+    if (loadingRef.current) return;
+    loadingRef.current = true;
     if (background) setRefreshing(true);
     else setLoading(true);
     setError('');
@@ -102,16 +107,19 @@ export function AntreanScreen() {
         setError(fallbackCause instanceof Error ? fallbackCause.message : cause instanceof Error ? cause.message : 'Gagal memuat antrean.');
       }
     } finally {
+      loadingRef.current = false;
       setLoading(false);
       setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
+    // Polling hanya berjalan saat tab Antrean terlihat.
+    if (!isFocused) return;
     void loadOrders();
     const timer = setInterval(() => void loadOrders(true), 5_000);
     return () => clearInterval(timer);
-  }, [loadOrders]);
+  }, [loadOrders, isFocused]);
 
   useEffect(() => {
     api.banks.list().then(setBanks).catch(() => setBanks([]));
@@ -151,7 +159,8 @@ export function AntreanScreen() {
   };
 
   const handleStart = (order: Order) => {
-    if (order.grandTotal <= 0) {
+    // Order yang sudah dibayar (atau total 0) tidak boleh membuka modal bayar lagi.
+    if (order.paid || order.grandTotal <= 0) {
       void runStatus(order, 'proses');
       return;
     }
@@ -161,14 +170,26 @@ export function AntreanScreen() {
 
   const payOrder = async (payment: OrderPaymentInput) => {
     if (!payTarget) return;
+    let paid = false;
     try {
       await api.orders.pay(payTarget.id, payment);
+      paid = true;
       if (startAfterPay) await api.orders.setStatus(payTarget.id, 'proses');
       setPayTarget(null);
       setStartAfterPay(false);
-      await loadOrders(true);
     } catch (cause) {
-      notify({ title: 'Pembayaran gagal', message: cause instanceof Error ? cause.message : 'Silakan coba lagi.' });
+      notify({
+        title: paid ? 'Pembayaran tersimpan' : 'Pembayaran gagal',
+        message: paid
+          ? 'Pembayaran berhasil, tetapi gagal memulai cuci. Tekan Mulai Cuci lagi.'
+          : cause instanceof Error ? cause.message : 'Silakan coba lagi.',
+      });
+      if (paid) {
+        setPayTarget(null);
+        setStartAfterPay(false);
+      }
+    } finally {
+      await loadOrders(true);
     }
   };
 
