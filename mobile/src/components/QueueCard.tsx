@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useMinuteTick } from '../lib/useMinuteTick';
 import type { Order } from '../types';
 import { useTheme } from '../theme/ThemeContext';
 import { useStyles } from '../theme/useStyles';
@@ -37,13 +37,9 @@ export function QueueCard({
   const { colors } = useTheme();
   const styles = useStyles(buildStyles);
   const statusInfo = buildStatusInfo(colors);
-  // Menit berjalan diperbarui lewat tick di dalam interval, bukan setState
-  // sinkron di body effect; nilai elapsed selalu dihitung dari timestamp order.
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => setTick((value) => value + 1), 60_000);
-    return () => clearInterval(timer);
-  }, []);
+  // Satu interval bersama untuk semua kartu; nilai elapsed selalu dihitung
+  // dari timestamp order sehingga tidak perlu setState di body effect.
+  useMinuteTick();
   const elapsed = elapsedSince(order.startedAt ?? order.createdAt);
 
   const status = statusInfo[order.status];

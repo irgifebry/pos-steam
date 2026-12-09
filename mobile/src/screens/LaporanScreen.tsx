@@ -251,6 +251,14 @@ export function LaporanScreen() {
             <Text style={styles.todayText}>{periodLabel}</Text>
           </View>
         </View>
+        {transactions.length >= 500 ? (
+          <View style={styles.warningBox}>
+            <Text style={styles.warningText}>
+              Data mungkin terpotong: API mengembalikan maksimal 500 transaksi per periode.
+              Persempit rentang tanggal agar laporan lengkap.
+            </Text>
+          </View>
+        ) : null}
         {error ? (
           <View style={styles.errorBox}>
             <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text>
@@ -503,6 +511,8 @@ function buildStyles(colors: Palette) {
   pathBox: { backgroundColor: colors.bg, borderRadius: 10, borderWidth: 1, borderColor: colors.line, padding: 12, gap: 4 },
   pathLabel: { color: colors.muted, fontSize: 11, fontWeight: '800' },
   pathValue: { color: colors.ink, fontSize: 12, fontWeight: '600' },
+  warningBox: { backgroundColor: colors.warningSoft, borderRadius: 10, padding: 11 },
+  warningText: { color: colors.warningDark, fontSize: 13, lineHeight: 18 },
   errorBox: { backgroundColor: colors.dangerSoft, borderRadius: 10, padding: 11, gap: 5 },
   errorText: { color: colors.dangerDark, fontSize: 13 },
   retry: { color: colors.brandDark, fontWeight: '800' },

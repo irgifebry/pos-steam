@@ -34,19 +34,19 @@ async function secureSet(key: string, value: string | null): Promise<boolean> {
   }
 }
 
-// Base URL produksi. EXPO_PUBLIC_API_BASE_URL berlaku untuk semua mode.
-// Fallback produksi hanya dipakai pada build produksi — di dev, web memakai
-// localhost:3001 dan native memakai IP host dari Expo (hostUri).
-const PRODUCTION_BASE_URL = (
-  process.env.EXPO_PUBLIC_API_BASE_URL ||
-  (process.env.NODE_ENV === 'production' ? 'https://pos-cuci-steam.vercel.app' : '')
-)
+// Base URL dari environment. Tidak ada alamat produksi yang di-hardcode:
+// build tanpa EXPO_PUBLIC_API_BASE_URL harus terlihat gagal, bukan diam-diam
+// menembak deployment milik orang lain.
+const ENV_BASE_URL = (process.env.EXPO_PUBLIC_API_BASE_URL ?? '')
+  .trim()
+  .replace(/\/+$/, '');
+const DEV_FALLBACK_BASE_URL = (process.env.EXPO_PUBLIC_DEV_API_BASE_URL ?? '')
   .trim()
   .replace(/\/+$/, '');
 
-// Alamat server backend embedded (otomatis menyesuaikan host IP Expo atau default LAN)
+// Alamat server backend embedded (otomatis menyesuaikan host IP Expo)
 export function getEmbeddedBaseUrl(): string {
-  if (PRODUCTION_BASE_URL) return PRODUCTION_BASE_URL;
+  if (ENV_BASE_URL) return ENV_BASE_URL;
 
   // Ambil host IP dari Expo saat dibuka via Expo Go di HP atau simulator
   const hostUri =
@@ -61,14 +61,14 @@ export function getEmbeddedBaseUrl(): string {
     }
   }
 
-  // Fallback IP LAN mesin host tempat Next.js berjalan
-  return 'http://192.168.101.4:3001';
+  // Fallback dev bisa diatur lewat env; localhost hanya berguna di web/simulator.
+  return DEV_FALLBACK_BASE_URL || 'http://localhost:3001';
 }
 
 export const EMBEDDED_BASE_URL = getEmbeddedBaseUrl();
 
 export async function getBaseUrl(): Promise<string> {
-  if (PRODUCTION_BASE_URL) return PRODUCTION_BASE_URL;
+  if (ENV_BASE_URL) return ENV_BASE_URL;
 
   // Di web preview, pakai localhost supaya cookie session SameSite=Lax ikut terkirim
   // (host berbeda di HP/native sudah ditangani getEmbeddedBaseUrl).

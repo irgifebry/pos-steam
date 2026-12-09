@@ -124,7 +124,7 @@ export function AntreanScreen() {
     useCallback(() => {
       void loadOrders();
       api.banks.list().then(setBanks).catch(() => setBanks([]));
-      const timer = setInterval(() => void loadOrders(), 5_000);
+      const timer = setInterval(() => void loadOrders(), 15_000);
       return () => clearInterval(timer);
     }, [loadOrders]),
   );
