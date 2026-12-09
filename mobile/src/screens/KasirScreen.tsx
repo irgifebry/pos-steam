@@ -9,7 +9,8 @@ import { useNoticeDialog } from '../components/NoticeDialog';
 import { useAuth } from '../context/AuthContext';
 import { PackageList, formatIDR } from '../components/PackageList';
 import { VehicleSelector } from '../components/VehicleSelector';
-import { api } from '../lib/api';
+import { api, isNetworkError } from '../lib/api';
+import { flushOutbox, queueOfflineOrder, toOrderView } from '../lib/sync';
 import { useTheme } from '../theme/ThemeContext';
 import { useStyles } from '../theme/useStyles';
 import type { Palette } from '../theme/palettes';
@@ -122,18 +123,45 @@ export function KasirScreen() {
       return;
     }
     setSubmitting(true); setError('');
+    const clientId = newClientId();
+    const payload = {
+      clientId, vehicleType, packageId: selectedPackage.id,
+      addons: validAddonIds.map((addonId) => ({ addonId, qty: 1 })),
+      vehicleName: vehicleName.trim(),
+      plate: plate.trim().toUpperCase(),
+      royalty: royalty || undefined,
+      ojol: ojol && vehicleType === 'motor' ? true : undefined,
+    };
     try {
-      const order = await api.orders.create({
-        clientId: newClientId(), vehicleType, packageId: selectedPackage.id,
-        addons: validAddonIds.map((addonId) => ({ addonId, qty: 1 })),
-        vehicleName: vehicleName.trim(),
-        plate: plate.trim().toUpperCase(),
-        royalty: royalty || undefined,
-        ojol: ojol && vehicleType === 'motor' ? true : undefined,
-      });
+      const order = await api.orders.create(payload);
       setReceipt({ order });
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Antrean gagal dibuat. Silakan coba lagi.'); }
-    finally { setSubmitting(false); }
+    } catch (cause) {
+      if (isNetworkError(cause)) {
+        // Server tidak terjangkau: simpan ke outbox lokal agar transaksi tidak hilang.
+        try {
+          const pending = await queueOfflineOrder({
+            clientId,
+            payload,
+            packageName: selectedPackage.name,
+            packagePrice,
+            addonLines: validAddonIds.map((addonId) => {
+              const addon = addons.find((item) => item.id === addonId);
+              return { name: addon?.name ?? 'Add-on', qty: 1, subtotal: addon?.price ?? 0 };
+            }),
+            subtotal: taxableSubtotal,
+            tax,
+            discount: basePackagePrice - packagePrice,
+            grandTotal: total,
+          });
+          setReceipt({ order: toOrderView(pending) });
+          void flushOutbox();
+        } catch {
+          setError('Transaksi gagal disimpan di perangkat. Silakan coba lagi.');
+        }
+      } else {
+        setError(cause instanceof Error ? cause.message : 'Antrean gagal dibuat. Silakan coba lagi.');
+      }
+    } finally { setSubmitting(false); }
   }
 
   async function shareReceipt() {
@@ -236,7 +264,7 @@ export function KasirScreen() {
     </View>
     </View>
     <Modal visible={Boolean(receipt)} transparent animationType="fade" onRequestClose={() => setReceipt(null)}>
-      <View style={[styles.modalBackdrop, { paddingBottom: 20 + insets.bottom }]}><View style={styles.receiptCard}><View ref={receiptCardRef} style={styles.receiptPaper}><Text style={styles.receiptKicker}>STRUK ANTREAN</Text><Text style={styles.receiptTitle}>{receipt?.order.invoiceNo}</Text><Text style={styles.queue}>{receipt?.order.queueNo} · {receipt?.order.vehicleType === 'motor' ? 'Motor' : 'Mobil'}</Text><View style={styles.divider} /><Text style={styles.receiptLine}>{receipt?.order.packageName}</Text><Text style={styles.receiptLine}>{receipt?.order.plate || 'Tanpa plat'}</Text><View style={styles.receiptTotalRow}><Text style={styles.totalLabel}>Total</Text><Text style={styles.receiptTotal}>{formatIDR(receipt?.order.grandTotal ?? 0)}</Text></View></View>
+      <View style={[styles.modalBackdrop, { paddingBottom: 20 + insets.bottom }]}><View style={styles.receiptCard}><View ref={receiptCardRef} style={styles.receiptPaper}><Text style={styles.receiptKicker}>STRUK ANTREAN</Text><Text style={styles.receiptTitle}>{receipt?.order.invoiceNo}</Text><Text style={styles.queue}>{receipt?.order.queueNo} · {receipt?.order.vehicleType === 'motor' ? 'Motor' : 'Mobil'}</Text>{receipt?.order.offline && <Text style={styles.offlineNote}>Tersimpan di perangkat · disinkronkan otomatis saat online</Text>}<View style={styles.divider} /><Text style={styles.receiptLine}>{receipt?.order.packageName}</Text><Text style={styles.receiptLine}>{receipt?.order.plate || 'Tanpa plat'}</Text><View style={styles.receiptTotalRow}><Text style={styles.totalLabel}>Total</Text><Text style={styles.receiptTotal}>{formatIDR(receipt?.order.grandTotal ?? 0)}</Text></View></View>
         <Pressable accessibilityRole="button" disabled={shareBusy} onPress={() => void shareReceipt()} style={styles.submit}>{shareBusy ? <ActivityIndicator color={colors.night} /> : <Text style={styles.submitText}>Bagikan struk</Text>}</Pressable>
         <Pressable accessibilityRole="button" onPress={() => { setReceipt(null); setVehicleType('motor'); setPlate(''); setVehicleName(''); setRoyalty(false); setOjol(false); setAddonIds([]); }} style={styles.done}><Text style={styles.doneText}>Selesai</Text></Pressable>
       </View></View>
@@ -314,8 +342,10 @@ function buildStyles(colors: Palette) {
   receiptTotalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   receiptTitle: { color: colors.ink, fontSize: 20, fontWeight: '800', textAlign: 'center' },
   queue: { color: colors.muted, textAlign: 'center' },
+  // (satu definisi saja)
   divider: { borderTopWidth: 1, borderColor: colors.line, marginVertical: 3 },
   receiptLine: { color: colors.ink, fontSize: 14 },
+  offlineNote: { color: colors.warningDark, backgroundColor: colors.warningSoft, borderRadius: 8, padding: 8, fontSize: 12, textAlign: 'center' },
   receiptTotal: { color: colors.brand, fontWeight: '800', fontSize: 22, textAlign: 'right' },
   done: { alignItems: 'center', padding: 12 },
   doneText: { color: colors.brand, fontWeight: '700' }

@@ -26,7 +26,7 @@ describe('penanganan 401', () => {
 
   beforeEach(() => {
     fetchMock.mockReset();
-    global.fetch = fetchMock as unknown as typeof fetch;
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
   });
 
   afterEach(() => {
@@ -49,5 +49,14 @@ describe('penanganan 401', () => {
 
     await expect(api.auth.login('salah@uji.test', '123456')).rejects.toBeInstanceOf(ApiError);
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('mengubah kegagalan jaringan menjadi ApiError yang bisa diantrekan', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Network request failed'));
+
+    await expect(api.request('/api/private')).rejects.toMatchObject({
+      status: 0,
+      code: 'NETWORK_ERROR',
+    });
   });
 });

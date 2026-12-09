@@ -19,6 +19,8 @@ export interface Order {
   total: number; tax: number; grandTotal: number; discount: number; createdAt: string; startedAt: string | null;
   finishedAt: string | null; cancelledReason: string | null; packageName: string; packagePrice: number; estimatedMin: number;
   addons: OrderItem[]; payment: OrderPayment | null; paid: boolean; createdBy: string; createdByName: string;
+  /** Order lokal yang belum/tengah disinkronkan ke server. */
+  offline?: boolean;
 }
 export interface OrderCancel { reason: string }
 export interface CashShift { id: string; openedAt: string; closedAt: string | null; openingCash: number; closingCash: number | null; expectedCash?: number; difference?: number; note: string }
@@ -27,3 +29,16 @@ export interface Reports { from: string; to: string; totalOrders?: number; omzet
 export interface OrderPaymentInput { method: 'tunai' | 'transfer'; cashReceived?: number; bankId?: string; referenceNo?: string; proofUrl?: string }
 export interface OrderCreate { clientId?: string; vehicleType: VehicleType; packageId: string; addons?: Array<{ addonId: string; qty: number }>; customerName?: string; customerPhone?: string; vehicleName?: string; plate?: string; discount?: number; royalty?: boolean; ojol?: boolean; payment?: OrderPaymentInput }
 export interface ApiErrorPayload { code: string; message: string }
+export type SyncItem =
+  | { type: 'order.create'; clientId: string; payload: OrderCreate }
+  | { type: 'order.status'; orderId: string; payload: { status: 'proses' | 'selesai' } }
+  | { type: 'order.payment'; orderId: string; payload: OrderPaymentInput };
+export interface SyncResult {
+  type: string;
+  clientId?: string;
+  orderId?: string;
+  success: boolean;
+  data?: Order;
+  error?: { code: string; message: string };
+}
+export interface SyncBatchResult { processed: number; results: SyncResult[] }

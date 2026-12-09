@@ -50,6 +50,11 @@ export function QueueCard({
         <Text selectable style={styles.queue}>
           {order.queueNo || `${order.queuePrefix}-${String(order.queueSeq).padStart(3, '0')}`}
         </Text>
+        {order.offline && (
+          <View style={styles.offlineBadge}>
+            <Text style={styles.offlineBadgeText}>Belum sinkron</Text>
+          </View>
+        )}
         <View style={[styles.badge, { backgroundColor: status.background }]}>
           <Text style={[styles.badgeText, { color: status.color }]}>{status.label}</Text>
         </View>
@@ -114,6 +119,8 @@ function buildStyles(colors: Palette) {
     queue: { color: colors.ink, fontSize: 20, fontWeight: '800' },
     badge: { borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4 },
     badgeText: { fontSize: 12, fontWeight: '800' },
+    offlineBadge: { borderRadius: 20, paddingHorizontal: 8, paddingVertical: 3, backgroundColor: colors.warningSoft },
+    offlineBadgeText: { color: colors.warningDark, fontSize: 11, fontWeight: '800' },
     details: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     plate: { color: colors.ink, fontSize: 16, fontWeight: '800' },
     vehicle: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 },

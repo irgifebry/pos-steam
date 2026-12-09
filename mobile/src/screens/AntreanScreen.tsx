@@ -18,6 +18,14 @@ import type { MainTabParamList } from '../navigation/types';
 import { QueueCard } from '../components/QueueCard';
 import { PaymentModal } from '../components/PaymentModal';
 import { api } from '../lib/api';
+import { listOfflineOrders, type OfflineOrder } from '../lib/offline';
+import {
+  discardOfflineOrder,
+  flushOutbox,
+  queueOfflinePayment,
+  queueOfflineStatus,
+  toOrderView,
+} from '../lib/sync';
 import type { Bank, Order, OrderPaymentInput, OrderStatus, VehicleType } from '../types';
 import { useTheme } from '../theme/ThemeContext';
 import { useStyles } from '../theme/useStyles';
@@ -46,6 +54,7 @@ export function AntreanScreen() {
   const loadingRef = useRef(false);
   const [doneNotice, setDoneNotice] = useState('');
   const [orders, setOrders] = useState<Order[]>([]);
+  const [offlineOrders, setOfflineOrders] = useState<OfflineOrder[]>([]);
   // Board API sengaja hanya mengembalikan antrean aktif. Order batal dan lunas
   // diambil terpisah agar tab "Dibatalkan" / "Selesai" tidak selalu kosong.
   const [cancelledOrders, setCancelledOrders] = useState<Order[]>([]);
@@ -119,26 +128,62 @@ export function AntreanScreen() {
     }
   }, [loadOrders]);
 
-  // Polling dan daftar bank hanya berjalan saat tab Antrean terlihat.
+  const refreshOffline = useCallback(async () => {
+    setOfflineOrders(await listOfflineOrders());
+  }, []);
+
+  const syncPending = useCallback(async () => {
+    await flushOutbox();
+    await refreshOffline();
+    await loadOrders();
+  }, [loadOrders, refreshOffline]);
+
+  // Polling, daftar bank, dan sinkronisasi outbox hanya saat tab terlihat.
   useFocusEffect(
     useCallback(() => {
       void loadOrders();
+      void refreshOffline();
+      void syncPending();
       api.banks.list().then(setBanks).catch(() => setBanks([]));
       const timer = setInterval(() => void loadOrders(), 15_000);
       return () => clearInterval(timer);
-    }, [loadOrders]),
+    }, [loadOrders, refreshOffline, syncPending]),
+  );
+
+  const offlineViews = useMemo(
+    () => offlineOrders.filter((order) => !order.serverOrderId).map(toOrderView),
+    [offlineOrders],
   );
 
   const filtered = useMemo(() => {
+    const matchesVehicle = (order: Order) => !vehicleType || order.vehicleType === vehicleType;
+    const pending = offlineViews
+      .filter((order) => {
+        if (activeStatus === 'dibatalkan') return false;
+        if (activeStatus === 'selesai') {
+          return order.status === 'selesai' || order.status === 'paid';
+        }
+        if (activeStatus) return order.status === activeStatus;
+        return true;
+      })
+      .filter(matchesVehicle);
+
     const source =
       activeStatus === 'dibatalkan' ? cancelledOrders
         : activeStatus === 'selesai' ? finishedOrders
           : orders;
-    return source.filter((order) => !vehicleType || order.vehicleType === vehicleType);
-  }, [orders, cancelledOrders, finishedOrders, activeStatus, vehicleType]);
+    return [...pending, ...source.filter(matchesVehicle)];
+  }, [orders, cancelledOrders, finishedOrders, activeStatus, vehicleType, offlineViews]);
 
   const runStatus = async (order: Order, status: Extract<OrderStatus, 'proses' | 'selesai'>) => {
     try {
+      if (order.offline) {
+        await queueOfflineStatus(order.id, status);
+        await refreshOffline();
+        void syncPending();
+        if (status === 'selesai') setDoneNotice(`Antrean ${order.queueNo} selesai (menunggu sinkron).`);
+        return;
+      }
       await api.orders.setStatus(order.id, status);
       await loadOrders();
       if (status === 'selesai') setDoneNotice(`Antrean ${order.queueNo} selesai dan lunas.`);
@@ -151,10 +196,20 @@ export function AntreanScreen() {
     if (!cancelTarget || !cancelReason.trim()) return;
     setSaving(true);
     try {
-      await api.orders.cancel(cancelTarget.id, { reason: cancelReason.trim() });
+      if (cancelTarget.offline) {
+        const local = offlineOrders.find((order) => order.clientId === cancelTarget.id);
+        if (local?.serverOrderId) {
+          await api.orders.cancel(local.serverOrderId, { reason: cancelReason.trim() });
+        }
+        await discardOfflineOrder(cancelTarget.id, local?.serverOrderId);
+        await refreshOffline();
+        await loadOrders();
+      } else {
+        await api.orders.cancel(cancelTarget.id, { reason: cancelReason.trim() });
+        await loadOrders();
+      }
       setCancelTarget(null);
       setCancelReason('');
-      await loadOrders();
     } catch (cause) {
       notify({ title: 'Gagal membatalkan pesanan', message: cause instanceof Error ? cause.message : 'Silakan coba lagi.' });
     } finally {
@@ -174,6 +229,19 @@ export function AntreanScreen() {
 
   const payOrder = async (payment: OrderPaymentInput) => {
     if (!payTarget) return;
+    if (payTarget.offline) {
+      try {
+        await queueOfflinePayment(payTarget.id, payment);
+        if (startAfterPay) await queueOfflineStatus(payTarget.id, 'proses');
+        setPayTarget(null);
+        setStartAfterPay(false);
+        await refreshOffline();
+        void syncPending();
+      } catch {
+        notify({ title: 'Pembayaran gagal', message: 'Pembayaran tidak dapat disimpan di perangkat.' });
+      }
+      return;
+    }
     let paid = false;
     try {
       await api.orders.pay(payTarget.id, payment);
@@ -253,6 +321,13 @@ export function AntreanScreen() {
                 <Text style={styles.summaryLabel}>Total antrean</Text>
               </View>
             </View>
+            {offlineOrders.length > 0 && (
+              <View style={styles.pendingBox}>
+                <Text style={styles.pendingText}>
+                  {offlineOrders.length} transaksi belum tersinkron. Akan dikirim otomatis saat online.
+                </Text>
+              </View>
+            )}
             <FlatList
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -436,6 +511,8 @@ function buildStyles(colors: Palette) {
     vehicleActive: { backgroundColor: colors.brandSoft, borderColor: colors.brand },
     vehicleText: { color: colors.muted, fontSize: 12, fontWeight: '700' },
     vehicleTextActive: { color: colors.brandDark },
+    pendingBox: { backgroundColor: colors.warningSoft, borderRadius: 10, padding: 11 },
+    pendingText: { color: colors.warningDark, fontSize: 12, fontWeight: '700', lineHeight: 17 },
     errorBox: { backgroundColor: colors.dangerSoft, borderRadius: 10, padding: 11, gap: 5 },
     errorText: { color: colors.dangerDark, fontSize: 13 },
     retry: { color: colors.brandDark, fontWeight: '800' },

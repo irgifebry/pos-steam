@@ -1,5 +1,5 @@
 import { clearAuthStorage, getBaseUrl, getSession, setActiveUser, setSession } from './storage';
-import type { Addon, Bank, CashShift, Order, OrderCancel, OrderCreate, OrderPaymentInput, OrderStatus, Outlet, Reports, ServicePackage, Session, User } from '../types';
+import type { Addon, Bank, CashShift, Order, OrderCancel, OrderCreate, OrderPaymentInput, OrderStatus, Outlet, Reports, ServicePackage, Session, SyncBatchResult, SyncItem, User } from '../types';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); this.name = 'ApiError'; }
@@ -32,7 +32,12 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (session?.token) headers.set('Authorization', `Bearer ${session.token}`);
   if (session?.cookie) headers.set('Cookie', session.cookie);
   if (body !== undefined) headers.set('Content-Type', 'application/json');
-  const response = await fetch(`${baseUrl}${path}`, { ...init, headers, credentials: 'include', body: body === undefined ? undefined : JSON.stringify(body) });
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}${path}`, { ...init, headers, credentials: 'include', body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.');
+  }
   if (response.status === 401 && auth) {
     // Sesi ditolak server: bersihkan state auth sekali di AuthContext.
     void unauthorizedHandler?.();
@@ -62,6 +67,11 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (data && typeof data === 'object' && 'data' in data) return (data as { data: T }).data;
   return data as T;
 }
+/** Error jaringan (bukan penolakan validasi/auth) yang aman untuk diantrekan. */
+export function isNetworkError(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 0;
+}
+
 const query = (params: Record<string, string | number | boolean | undefined>) => {
   const search = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => { if (value !== undefined) search.set(key, String(value)); });
@@ -148,6 +158,11 @@ export const api = {
     create: (body: Partial<Bank>) => request<Bank>('/api/banks', json('POST', body)),
     update: (id: string, body: Partial<Bank>) => request<Bank>(`/api/banks/${encodeURIComponent(id)}`, json('PATCH', body)),
     delete: (id: string) => request<void>(`/api/banks/${encodeURIComponent(id)}`, json('DELETE')),
+  },
+  sync: {
+    bootstrap: () => request<Record<string, unknown>>('/api/sync/bootstrap'),
+    batch: (items: SyncItem[]) =>
+      request<SyncBatchResult>('/api/sync/batch', json('POST', { items })),
   },
   users: {
     list: (includeInactive = false) => request<User[]>(`/api/users?includeInactive=${includeInactive}`),
