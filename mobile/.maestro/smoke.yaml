@@ -1,0 +1,6 @@
+appId: com.kyane.pos
+---
+# Smoke test tanpa kredensial: aplikasi terbuka dan layar login tampil.
+- launchApp
+- assertVisible: "Masuk ke"
+- assertVisible: "Masuk"

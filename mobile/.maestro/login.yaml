@@ -1,0 +1,12 @@
+appId: com.kyane.pos
+---
+# Jalankan dengan:
+# maestro test --env EMAIL=admin@pos.test --env PIN=123456 .maestro/login.yaml
+- launchApp
+- assertVisible: "Masuk ke"
+- tapOn: "Email"
+- inputText: ${EMAIL}
+- tapOn: "PIN"
+- inputText: ${PIN}
+- tapOn: "Masuk"
+- assertVisible: "Kasir"
