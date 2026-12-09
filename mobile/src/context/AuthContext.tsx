@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useEffect, useMemo, useState } from 'react';
-import { api } from '../lib/api';
+import { api, setUnauthorizedHandler } from '../lib/api';
 import { clearAuthStorage, getActiveUser, getSession, setActiveUser, setSession } from '../lib/storage';
 import type { Outlet, Session, User } from '../types';
 
@@ -36,6 +36,18 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
   const [session, setSessionState] = useState<Session | null>(null);
   const [activeOutlet, setActiveOutlet] = useState<Outlet | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  // Semua request terautentikasi yang menerima 401 langsung logout, tanpa
+  // menunggu layar pemanggil menangani errornya sendiri.
+  useEffect(() => {
+    setUnauthorizedHandler(async () => {
+      await clearAuthStorage();
+      setSessionState(null);
+      setUser(null);
+      setActiveOutlet(null);
+    });
+    return () => setUnauthorizedHandler(null);
+  }, []);
 
   useEffect(() => {
     let mounted = true;

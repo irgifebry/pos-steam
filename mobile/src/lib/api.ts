@@ -6,9 +6,24 @@ export class ApiError extends Error {
 }
 type RequestOptions = Omit<RequestInit, 'body'> & { body?: unknown; auth?: boolean };
 
+type UnauthorizedHandler = () => void | Promise<void>;
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+
+/** Didaftarkan AuthContext agar satu respons 401 langsung mengakhiri sesi. */
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
+  unauthorizedHandler = handler;
+}
+
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { auth = true, headers: supplied, body, ...init } = options;
   const baseUrl = await getBaseUrl();
+  if (!baseUrl) {
+    throw new ApiError(
+      0,
+      'CONFIG_ERROR',
+      'Alamat server belum dikonfigurasi. Isi EXPO_PUBLIC_API_BASE_URL pada build.',
+    );
+  }
   const headers = new Headers(supplied);
   headers.set('Accept', 'application/json');
   // Better Auth validates Origin header; React Native doesn't send one automatically
@@ -18,6 +33,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (session?.cookie) headers.set('Cookie', session.cookie);
   if (body !== undefined) headers.set('Content-Type', 'application/json');
   const response = await fetch(`${baseUrl}${path}`, { ...init, headers, credentials: 'include', body: body === undefined ? undefined : JSON.stringify(body) });
+  if (response.status === 401 && auth) {
+    // Sesi ditolak server: bersihkan state auth sekali di AuthContext.
+    void unauthorizedHandler?.();
+  }
   const text = response.status === 204 ? '' : await response.text();
   let data: unknown = null;
   if (text) { try { data = JSON.parse(text); } catch { data = text; } }

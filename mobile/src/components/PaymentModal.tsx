@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, Style
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatIDR } from './PackageList';
+import { toProofDataUrl } from '../lib/proof';
 import type { Bank, OrderPaymentInput } from '../types';
 import { useStyles } from '../theme/useStyles';
 import { useTheme } from '../theme/ThemeContext';
@@ -41,7 +42,7 @@ export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props
         mediaTypes: ['images' as const],
         allowsEditing: true,
         aspect: [4, 3] as [number, number],
-        quality: 0.6,
+        quality: 0.5,
         base64: true,
       };
       // Native wajib kamera; web memakai file picker karena kamera tidak tersedia.
@@ -49,11 +50,12 @@ export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props
         ? await ImagePicker.launchImageLibraryAsync(options)
         : await ImagePicker.launchCameraAsync(options);
       if (!result.canceled && result.assets[0]) {
-        const asset = result.assets[0];
-        const uri = asset.uri.startsWith('data:')
-          ? asset.uri
-          : `data:${asset.mimeType ?? 'image/jpeg'};base64,${asset.base64 ?? ''}`;
-        setProofUrl(uri);
+        const proof = toProofDataUrl(result.assets[0]);
+        if (!proof.ok) {
+          setError(proof.message);
+          return;
+        }
+        setProofUrl(proof.dataUrl);
       }
     } catch {
       setError('Gagal mengambil foto bukti pembayaran.');
