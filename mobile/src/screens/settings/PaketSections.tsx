@@ -1,0 +1,340 @@
+import { useCallback, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
+import { Plus } from 'lucide-react-native';
+import { useConfirmDialog } from '../../components/ConfirmDialog';
+import { api } from '../../lib/api';
+import type { ServicePackage } from '../../types';
+import { useTheme } from '../../theme/ThemeContext';
+import { useStyles } from '../../theme/useStyles';
+import {
+  CrudModal,
+  Field,
+  VehicleTabs,
+  buildStyles,
+  digitsOnly,
+  groupNumber,
+  makeConfirmDelete,
+  rupiah,
+  type VehicleTabKey,
+} from './shared';
+
+// ─── Paket Layanan ────────────────────────────────────────────────────────────
+
+const emptyPaket = { name: '', vehicleType: 'motor' as 'motor' | 'mobil', price: '', royaltyPrice: '', ojolPrice: '', description: '', sortOrder: '0' };
+
+export function PaketSection() {
+  const { colors } = useTheme();
+  const styles = useStyles(buildStyles);
+  const [items, setItems] = useState<ServicePackage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [editing, setEditing] = useState<ServicePackage | null>(null);
+  const [form, setForm] = useState(emptyPaket);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [vehicleTab, setVehicleTab] = useState<VehicleTabKey>('motor');
+  const { confirm, dialog } = useConfirmDialog();
+  const confirmDelete = makeConfirmDelete(confirm);
+
+  const load = useCallback(async () => {
+    try {
+      const rows = await api.packages.list();
+      setItems(rows);
+    } catch { setItems([]); }
+    finally { setLoading(false); }
+  }, []);
+
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  function openAdd() {
+    setEditing(null);
+    setForm(emptyPaket);
+    setFormError('');
+    setModalVisible(true);
+  }
+
+  function openEdit(item: ServicePackage) {
+    setEditing(item);
+    setForm({
+      name: item.name,
+      vehicleType: item.vehicleType,
+      price: String(item.price),
+      royaltyPrice: item.royaltyPrice == null ? '' : String(item.royaltyPrice),
+      ojolPrice: item.ojolPrice == null ? '' : String(item.ojolPrice),
+      description: item.description ?? '',
+      sortOrder: String(item.sortOrder ?? 0),
+    });
+    setFormError('');
+    setModalVisible(true);
+  }
+
+  async function handleSave() {
+    setFormError('');
+    const price = Number(form.price);
+    const sort = Number(form.sortOrder);
+    if (!form.name.trim()) { setFormError('Nama paket wajib diisi'); return; }
+    if (!Number.isInteger(price) || price <= 0) { setFormError('Harga harus angka bulat lebih dari 0'); return; }
+    const royaltyPrice = form.royaltyPrice.trim() === '' ? null : Number(form.royaltyPrice);
+    if (royaltyPrice !== null && (!Number.isInteger(royaltyPrice) || royaltyPrice < 0)) {
+      setFormError('Harga ROYALTY harus angka bulat atau kosong');
+      return;
+    }
+    const ojolPrice = form.ojolPrice.trim() === '' ? null : Number(form.ojolPrice);
+    if (ojolPrice !== null && (!Number.isInteger(ojolPrice) || ojolPrice < 0)) {
+      setFormError('Harga OJOL harus angka bulat atau kosong');
+      return;
+    }
+    const body = { name: form.name.trim(), vehicleType: form.vehicleType, price, royaltyPrice, ojolPrice, description: form.description.trim(), sortOrder: sort };
+    setSaving(true);
+    try {
+      if (editing) await api.packages.update(editing.id, body);
+      else await api.packages.create(body);
+      setModalVisible(false);
+      await load();
+    } catch (e) { setFormError(e instanceof Error ? e.message : 'Gagal menyimpan'); }
+    finally { setSaving(false); }
+  }
+
+  const renderRow = (item: ServicePackage) => (
+    <View key={item.id} style={styles.listRow}>
+      <View style={styles.rowDetails}>
+        <Text style={styles.rowTitle}>{item.name}</Text>
+        <View style={styles.badgeGroup}>
+        </View>
+        <Text style={styles.price}>{rupiah(item.price)}</Text>
+      </View>
+      <View style={styles.rowActions}>
+        <Pressable accessibilityRole="button" onPress={() => openEdit(item)} style={[styles.textBtn, styles.textBtnPrimary]}>
+          <Text style={styles.textBtnText}>Ubah</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>Paket Layanan <Text style={styles.count}>({items.length})</Text></Text>
+        <Pressable onPress={openAdd} style={styles.addBtn}>
+          <Plus size={13} color="#fff" />
+          <Text style={styles.addBtnText}>Tambah</Text>
+        </Pressable>
+      </View>
+      {loading ? <ActivityIndicator color={colors.brand} style={{ marginTop: 8 }} /> : items.length === 0 ? (
+        <View style={styles.emptyState}>
+          <Text style={styles.muted}>Belum ada paket layanan. Tambahkan paket lewat menu Paket Layanan.</Text>
+          <Pressable accessibilityRole="button" onPress={openAdd} style={styles.emptyCta}>
+            <Text style={styles.emptyCtaText}>Tambah paket layanan</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <>
+          <VehicleTabs
+            value={vehicleTab}
+            onChange={setVehicleTab}
+            motorCount={items.filter((item) => item.vehicleType === 'motor').length}
+            mobilCount={items.filter((item) => item.vehicleType === 'mobil').length}
+          />
+          <View style={styles.tabRows}>
+            {items.filter((item) => item.vehicleType === vehicleTab).map(renderRow)}
+          </View>
+        </>
+      )}
+      <CrudModal visible={modalVisible} title={editing ? 'Edit Paket' : 'Tambah Paket'} onClose={() => setModalVisible(false)} onSave={() => void handleSave()} saving={saving} error={formError}>
+        <Field label="Nama Paket">
+          <TextInput value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} style={styles.input} placeholder="Cuci Motor Reguler" placeholderTextColor={colors.lightMuted} />
+        </Field>
+        <Field label="Tipe Kendaraan">
+          <View style={styles.segmentRow}>
+            {(['motor', 'mobil'] as const).map((v) => (
+              <Pressable key={v} onPress={() => setForm({ ...form, vehicleType: v })} style={[styles.segment, form.vehicleType === v && styles.segmentActive]}>
+                <Text style={[styles.segmentText, form.vehicleType === v && styles.segmentTextActive]}>{v === 'motor' ? 'Motor' : 'Mobil'}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </Field>
+        <Field label="Harga (Rp)">
+          <TextInput value={groupNumber(form.price)} onChangeText={(v) => setForm({ ...form, price: digitsOnly(v) })} style={styles.input} keyboardType="number-pad" placeholder="25.000" placeholderTextColor={colors.lightMuted} />
+        </Field>
+        <Field label="Harga ROYALTY (Rp)">
+          <TextInput value={groupNumber(form.royaltyPrice)} onChangeText={(v) => setForm({ ...form, royaltyPrice: digitsOnly(v) })} style={styles.input} keyboardType="number-pad" placeholder="Kosongkan jika tidak ada" placeholderTextColor={colors.lightMuted} />
+          <Text style={styles.royaltyFormHint}>Harga khusus pelanggan ROYALTY. Paket Reguler tetap gratis.</Text>
+        </Field>
+        <Field label="Harga OJOL (Rp)">
+          <TextInput value={groupNumber(form.ojolPrice)} onChangeText={(v) => setForm({ ...form, ojolPrice: digitsOnly(v) })} style={styles.input} keyboardType="number-pad" placeholder="Kosongkan jika tidak ada" placeholderTextColor={colors.lightMuted} />
+          <Text style={styles.royaltyFormHint}>Harga khusus pengemudi ojol. Kosongkan untuk memakai harga normal.</Text>
+        </Field>
+        <Field label="Deskripsi (opsional)">
+          <TextInput value={form.description} onChangeText={(v) => setForm({ ...form, description: v })} style={styles.input} placeholder="Opsional" placeholderTextColor={colors.lightMuted} />
+        </Field>
+        {editing && (
+          <Pressable accessibilityRole="button" style={styles.deleteBtn} onPress={() => confirmDelete('paket', async () => {
+            await api.packages.delete(editing.id);
+            setModalVisible(false);
+            await load();
+          })}>
+            <Text style={styles.deleteBtnText}>Hapus paket</Text>
+          </Pressable>
+        )}
+      </CrudModal>
+      {dialog}
+    </View>
+  );
+}
+
+// ─── Harga khusus (ROYALTY / OJOL) ───────────────────────────────────────────
+
+type SpecialPriceField = 'royaltyPrice' | 'ojolPrice';
+
+const specialPriceConfig: Record<SpecialPriceField, { title: string; label: string; banner: string }> = {
+  royaltyPrice: {
+    title: 'Harga ROYALTY',
+    label: 'Harga ROYALTY (Rp)',
+    banner: 'Paket Reguler gratis, paket lain sesuai harga ROYALTY, add-on tetap bayar penuh.',
+  },
+  ojolPrice: {
+    title: 'Harga OJOL',
+    label: 'Harga OJOL (Rp)',
+    banner: 'Harga khusus ojol dipakai jika tersedia, jika kosong pakai harga normal. Hanya untuk motor. Add-on tetap bayar penuh.',
+  },
+};
+
+function SpecialPriceSection({ field }: { field: SpecialPriceField }) {
+  const config = specialPriceConfig[field];
+  // OJOL hanya berlaku untuk motor, jadi halaman ini tidak menampilkan paket mobil.
+  const motorOnly = field === 'ojolPrice';
+  const { colors } = useTheme();
+  const styles = useStyles(buildStyles);
+  const [items, setItems] = useState<ServicePackage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [vehicleTab, setVehicleTab] = useState<VehicleTabKey>('motor');
+  const [editing, setEditing] = useState<ServicePackage | null>(null);
+  const [draftPrice, setDraftPrice] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const rows = await api.packages.list();
+      setItems(motorOnly ? rows.filter((item) => item.vehicleType === 'motor') : rows);
+    } catch {
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [motorOnly]);
+
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  function openEdit(item: ServicePackage) {
+    setEditing(item);
+    setDraftPrice(item[field] == null ? '' : String(item[field]));
+    setFormError('');
+  }
+
+  async function handleSave() {
+    if (!editing) return;
+    setFormError('');
+    const raw = draftPrice.trim();
+    if (raw !== '') {
+      const value = Number(raw);
+      if (!Number.isInteger(value) || value < 0) {
+        setFormError('Harga harus angka bulat atau kosong');
+        return;
+      }
+    }
+    const value = raw === '' ? null : Number(raw);
+    const body: Partial<ServicePackage> = field === 'royaltyPrice' ? { royaltyPrice: value } : { ojolPrice: value };
+    setSaving(true);
+    try {
+      await api.packages.update(editing.id, body);
+      setEditing(null);
+      await load();
+    } catch (e) {
+      setFormError(e instanceof Error ? e.message : 'Gagal menyimpan');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>{config.title} <Text style={styles.count}>({items.length})</Text></Text>
+      </View>
+      <View style={styles.banner}>
+        <Text style={styles.bannerText}>{config.banner}</Text>
+      </View>
+      {loading ? (
+        <ActivityIndicator color={colors.brand} style={{ marginTop: 8 }} />
+      ) : items.length === 0 ? (
+        <Text style={styles.muted}>{motorOnly ? 'Belum ada paket motor.' : 'Belum ada paket layanan.'}</Text>
+      ) : (
+        <>
+          {!motorOnly && (
+            <VehicleTabs
+              value={vehicleTab}
+              onChange={setVehicleTab}
+              motorCount={items.filter((item) => item.vehicleType === 'motor').length}
+              mobilCount={items.filter((item) => item.vehicleType === 'mobil').length}
+            />
+          )}
+          <View style={styles.summaryList}>
+            {items.filter((item) => motorOnly || item.vehicleType === vehicleTab).map((item) => {
+              const special = item[field];
+              return (
+                <View key={item.id} style={styles.summaryRow}>
+                  <View style={styles.summaryCopy}>
+                    <Text numberOfLines={1} style={styles.summaryTitle}>{item.name}</Text>
+                    <Text style={styles.summaryMeta}>Harga Normal {rupiah(item.price)}</Text>
+                  </View>
+                  <View style={styles.summaryAction}>
+                    <Text numberOfLines={1} style={special == null ? styles.summaryValueEmpty : styles.summaryValue}>
+                      {special == null ? 'Belum diatur' : rupiah(special)}
+                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => openEdit(item)}
+                      style={[styles.textBtn, styles.textBtnPrimary]}
+                    >
+                      <Text style={styles.textBtnText}>Ubah</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </>
+      )}
+      <CrudModal
+        visible={Boolean(editing)}
+        title={config.title}
+        onClose={() => setEditing(null)}
+        onSave={() => void handleSave()}
+        saving={saving}
+        error={formError}
+      >
+        <Field label={config.label}>
+          <TextInput
+            value={groupNumber(draftPrice)}
+            onChangeText={(v) => { setDraftPrice(digitsOnly(v)); setFormError(''); }}
+            style={styles.input}
+            keyboardType="number-pad"
+            placeholder="Kosongkan untuk harga normal" placeholderTextColor={colors.lightMuted}
+          />
+          <Text style={styles.royaltyFormHint}>Kosongkan jika tidak ada harga khusus.</Text>
+        </Field>
+      </CrudModal>
+    </View>
+  );
+}
+
+export function RoyaltySection() {
+  return <SpecialPriceSection field="royaltyPrice" />;
+}
+
+export function OjolSection() {
+  return <SpecialPriceSection field="ojolPrice" />;
+}
+
