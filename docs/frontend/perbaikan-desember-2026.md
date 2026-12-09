@@ -1,14 +1,20 @@
-# Perbaikan Frontend Desember 2026 — Sesi, Antrean, Kasir, Lint, dan Test
+# Perbaikan Frontend Desember 2026
 
-Dokumen ini mencatat seluruh perbaikan sisi klien `mobile/` yang dikerjakan pada Desember 2026. Backend dan kontrak API **tidak diubah**; semua keputusan di sini berada di lapisan Expo/React Native.
+Dokumen ini merangkum seluruh perubahan sisi klien `mobile/` pada Desember 2026. Backend dan kontrak API tidak diubah; semua keputusan berada di lapisan Expo/React Native.
 
-| Commit | Ringkasan |
-|---|---|
-| `d963fcf` | Kredensial sesi dipindah ke SecureStore |
-| `14aedd0` | Aksi setelah pembayaran dan polling antrean |
-| `44b3ade` | Pembersihan lint dan perbaikan alur antrean/kasir |
-| `853b590` | Jest + RNTL dan test sesi/antrean |
-| `bda148c` | Konfigurasi EAS build |
+| Batch | Commit | Ringkasan |
+|---|---|---|
+| 1 | `d963fcf` | Kredensial sesi dipindah ke SecureStore |
+| 1 | `14aedd0` | Aksi setelah pembayaran dan polling antrean |
+| 1 | `44b3ade` | Pembersihan lint dan alur antrean/kasir |
+| 1 | `853b590` | Jest + RNTL dan test sesi/antrean |
+| 1 | `bda148c` | Konfigurasi EAS build |
+| 2 | `3dc51eb` | Penyelarasan modul Expo |
+| 2 | `3a49b71` | Penanganan 401 global, error boundary, validasi bukti bayar |
+| 2 | `8c1b506` | Timer antrean bersama dan alamat API lewat env |
+| 3 | `5ebba0e` | Antrean offline (outbox + sinkronisasi) |
+| 3 | `ded857f` | `SettingsSections` dipecah per domain |
+| 3 | `8c88773` | CI mobile dan flow E2E Maestro |
 
 ## 1. Sesi dan penyimpanan kredensial
 
@@ -18,100 +24,156 @@ Dokumen ini mencatat seluruh perbaikan sisi klien `mobile/` yang dikerjakan pada
 
 - Token dan cookie disimpan terpisah di **`expo-secure-store`** (iOS Keychain, Android Keystore) dengan key `pos.session.token` dan `pos.session.cookie`.
 - Profil pengguna aktif tetap di AsyncStorage karena bukan kredensial dan ukurannya bisa melebihi batas nilai SecureStore.
-- Sesi lama yang masih menyimpan kredensial di AsyncStorage tetap terbaca (kompatibilitas), lalu dipindahkan saat `setSession` berikutnya.
+- Sesi lama yang masih menyimpan kredensial di AsyncStorage tetap terbaca, lalu dipindahkan saat `setSession` berikutnya.
 - Jika SecureStore tidak tersedia atau gagal (mis. perangkat lama), sesi penuh disimpan di AsyncStorage agar login tidak ikut rusak. Ini fallback, bukan jalur utama.
 - Di **Expo Web**, SecureStore tidak didukung, sehingga sesi tetap memakai AsyncStorage. Web hanya dipakai untuk preview pengembangan.
-- `clearAuthStorage()` menghapus sesi, pengguna aktif, dan kedua kredensial SecureStore saat logout.
-- Plugin `expo-secure-store` ditambahkan ke [`mobile/app.json`](../../mobile/app.json) agar konfigurasi native (termasuk pengecualian Android Auto Backup) ikut ter-generate.
+- Plugin `expo-secure-store` ditambahkan ke [`mobile/app.json`](../../mobile/app.json).
 
-Batasan: fallback web/perangkat lama tetap tidak terenkripsi; perlindungan penuh hanya berlaku di build native dengan SecureStore yang berfungsi.
+### 401 global
+
+[`mobile/src/lib/api.ts`](../../mobile/src/lib/api.ts) memanggil `unauthorizedHandler` saat request terautentikasi menerima 401. [`AuthContext`](../../mobile/src/context/AuthContext.tsx) mendaftarkan handler yang menghapus sesi dan mengembalikan UI ke login, sehingga tidak perlu menunggu tiap layar menangani error sendiri. Request login (`auth: false`) tidak memicu handler.
 
 ## 2. Antrean (`AntreanScreen`, `QueueCard`, `PaymentModal`)
 
-### Polling dan fokus tab
-- Polling 5 detik sekarang berjalan lewat **`useFocusEffect`**, jadi hanya aktif saat tab **Antrean** terlihat dan otomatis berhenti saat pindah tab.
-- `loadingRef` mencegah request bertumpuk bila polling lebih lambat dari interval.
-- Daftar bank dimuat ulang setiap tab difokuskan, sehingga perubahan rekening di Pengaturan langsung terlihat.
-- Pull-to-refresh dan tombol **Muat ulang** memakai helper `refresh()` yang mengelola indikator `refreshing`; polling background tidak lagi menyalakan spinner.
-
-### Order yang sudah dibayar
-- `QueueCard` menyembunyikan tombol **Batal** untuk order `paid` dan menampilkan label **Sudah dibayar**. Sebelumnya tombol batal tetap muncul.
-- **Mulai Cuci** pada order yang sudah dibayar (atau total 0) langsung mengubah status ke `proses` tanpa membuka modal pembayaran lagi.
-- Bila pembayaran berhasil tetapi perubahan status gagal, pesan sekarang **"Pembayaran tersimpan"** dengan instruksi menekan Mulai Cuci lagi. Sebelumnya pesan menyebut pembayaran gagal, padahal uang sudah tercatat.
-- `PaymentModal` di-*remount* lewat `key` per order, sehingga state form (nominal, bank, bukti) selalu bersih saat dibuka untuk order lain tanpa perlu `setState` sinkron di dalam effect.
-
-Catatan: pembatasan pembayaran di sisi backend (mis. order lunas yang masih bisa dibatalkan lewat API) berada di luar dokumen ini dan tidak diubah.
+- Polling **15 detik** hanya berjalan saat tab Antrean fokus (`useFocusEffect`), dengan `loadingRef` mencegah request bertumpuk.
+- Daftar bank dimuat ulang setiap tab difokuskan.
+- Pull-to-refresh dan tombol **Muat ulang** mengelola indikator `refreshing` sendiri; polling background tidak menyalakan spinner.
+- `QueueCard` menyembunyikan **Batal** untuk order lunas dan menampilkan **Sudah dibayar**.
+- **Mulai Cuci** pada order lunas/total 0 langsung ke `proses` tanpa modal bayar.
+- Pembayaran berhasil tetapi status gagal → pesan **"Pembayaran tersimpan"**, bukan "gagal".
+- `PaymentModal` di-*remount* per order lewat `key`, jadi state form selalu bersih.
+- Timer menit per kartu diganti satu interval bersama ([`useMinuteTick.ts`](../../mobile/src/lib/useMinuteTick.ts)).
 
 ## 3. Kasir (`KasirScreen`)
 
-- **Input Catatan dihapus.** Field ini sebelumnya bisa diisi pengguna tetapi tidak pernah dikirim ke API dan tidak punya kolom penyimpanan, sehingga datanya hilang diam-diam.
-- **`clientId` sekarang UUID asli** dari `expo-crypto` (`randomUUID()`), bukan string `mobile-<timestamp>-<random>`. Ini sesuai kontrak idempotensi offline di backend yang memvalidasi UUID.
-- **Tipe `OrderPayment.proofUrl` dihapus** karena API tidak pernah mengirim field itu; `proofUrl` tetap ada di `OrderPaymentInput` yang dikirim klien.
-- **Paket dan add-on diturunkan dari data**, bukan disinkronkan lewat `useEffect`:
-  - paket yang dipilih selalu paket aktif yang cocok dengan tipe kendaraan aktif (fallback ke paket pertama);
-  - add-on yang tidak berlaku untuk tipe kendaraan aktif tidak ikut dihitung maupun dikirim.
+- **Input Catatan dihapus**: nilainya tidak pernah dikirim ke API dan tidak punya kolom penyimpanan.
+- **`clientId` memakai UUID** dari `expo-crypto` (`randomUUID()`), sesuai kontrak idempotensi offline.
+- **Paket dan add-on diturunkan dari data**, bukan disinkronkan lewat effect: paket selalu cocok dengan tipe kendaraan aktif; add-on yang tidak berlaku tidak dihitung/dikirim.
+- Saat server tidak terjangkau, transaksi disimpan ke **outbox offline** dan struk menampilkan catatan bahwa data akan disinkronkan.
 
 ## 4. Laporan dan Login
 
-- Nilai `Animated.Value` yang stabil sekarang dibuat dengan `useMemo`, bukan `useRef(...).current` yang diakses saat render (`LaporanScreen`, `LoginScreen`). Perilaku animasi tidak berubah.
-- `LaporanScreen` memuat data lewat `useFocusEffect`; state loading/refreshing dipindah ke event handler, bukan body effect.
-- Tipe `Dashboard` yang tidak terpakai dihapus.
+- `Animated.Value` stabil dibuat dengan `useMemo`, bukan `useRef(...).current` saat render.
+- `LaporanScreen` memuat data lewat `useFocusEffect`; tipe `Dashboard` yang tidak terpakai dihapus.
+- Laporan menampilkan peringatan bila daftar transaksi mencapai batas 500 dari API, agar pengguna tahu data mungkin terpotong dan bisa mempersempit periode.
 
-## 5. Pembersihan lint
+## 5. Antrean offline (outbox)
 
-Hasil `npx eslint mobile`: **36 error → 0 error, 0 warning**. Yang diperbaiki:
+Implementasi: [`mobile/src/lib/offline.ts`](../../mobile/src/lib/offline.ts) dan [`mobile/src/lib/sync.ts`](../../mobile/src/lib/sync.ts).
 
-- `react-hooks/refs` di Login/Laporan (lihat bagian 4).
-- `react-hooks/set-state-in-effect` di PaymentModal, QueueCard, Antrean, Kasir, Laporan, dan lima section Pengaturan. Pola perbaikannya: data diturunkan saat render, timer memakai tick di callback interval, dan pemuatan layar memakai `useFocusEffect`.
-- `@typescript-eslint/no-require-imports` di `KyaneLogo`: aset PNG diimpor statis, dengan deklarasi `*.png` di [`mobile/assets.d.ts`](../../mobile/assets.d.ts).
-- `jsx-a11y/alt-text` pada `Image` dekoratif dan pratinjau bukti bayar.
+### Alur
+
+1. Kasir membuat order → request normal ke `POST /api/orders`.
+2. Jika gagal karena **jaringan** (bukan validasi/auth), order disimpan lokal sebagai `PendingOrder` dan operasi `order.create` masuk outbox.
+3. Order lokal tampil di Antrean dengan badge **Belum sinkron**; status, pembayaran, dan proses cuci bisa dilakukan.
+4. Outbox dikirim lewat `POST /api/sync/batch` saat tab Antrean fokus atau setelah aksi.
+5. Create dikirim lebih dulu. Setelah server mengembalikan `orderId`, operasi status/pembayaran yang menunjuk `clientId` dipetakan ke id server.
+6. Order lokal dihapus setelah create dan aksi turunannya tersinkron, lalu order server tampil normal.
+
+### Aturan
+
+- `clientId` (UUID) menjadi kunci idempotensi; create ulang tidak menggandakan transaksi.
+- Aksi untuk order yang belum punya id server ditahan.
+- Error permanen (`VALIDATION_ERROR`, `OUTLET_REQUIRED`, `NOT_FOUND`, `UNAUTHENTICATED`) menghentikan item dan mencatat `syncError`.
+- `ALREADY_PAID` / `INVALID_STATUS` dianggap selesai agar antrean tidak macet.
+- Batal untuk order yang belum tersinkron membuang order dan operasinya; order yang sudah tersinkron dibatalkan lewat API biasa.
+- Outbox dipertahankan saat jaringan gagal dan dicoba lagi nanti.
+
+### Batasan
+
+- Sinkronisasi berjalan di foreground (fokus tab/aksi), belum ada background task.
+- Belum ada resolusi konflik antar-perangkat; satu perangkat diasumsikan sebagai sumber transaksi.
+- Order offline memakai nomor antrean/invoice sementara (`OFF`); nomor asli diberikan server saat sinkron.
+- Aplikasi harus tetap punya sesi login yang valid untuk mengirim outbox.
+
+## 6. Validasi bukti transfer
+
+[`mobile/src/lib/proof.ts`](../../mobile/src/lib/proof.ts) memvalidasi sebelum kirim:
+
+- MIME hanya `image/jpeg`, `image/png`, `image/webp`.
+- Ukuran maksimal **2 MB** (backend mengizinkan 8 MB; klien lebih ketat agar database tidak membengkak).
+- Gambar diambil dengan `quality: 0.5`.
+- Pesan error ditampilkan di modal pembayaran, bukan dikirim ke server.
+
+## 7. Error boundary
+
+[`mobile/src/components/ErrorBoundary.tsx`](../../mobile/src/components/ErrorBoundary.tsx) membungkus navigator di `App.tsx`. Error render menampilkan layar fallback dengan pesan dan tombol **Coba lagi**, bukan red screen.
+
+## 8. Konfigurasi alamat API
+
+- Tidak ada lagi URL produksi atau IP LAN yang di-hardcode.
+- `EXPO_PUBLIC_API_BASE_URL` dipakai untuk semua mode; `EXPO_PUBLIC_DEV_API_URL` menjadi fallback dev.
+- Tanpa env saat build produksi, request berhenti dengan pesan `CONFIG_ERROR` yang jelas, bukan diam-diam menembak server lain.
+- Di dev, alamat tetap diturunkan dari `hostUri` Expo bila tersedia.
+- Contoh env: [`mobile/.env.sample`](../../mobile/.env.sample).
+
+## 9. Pembersihan lint
+
+`npx eslint mobile`: **36 error → 0 error, 0 warning**.
+
+- `react-hooks/refs` di Login/Laporan → `useMemo`.
+- `react-hooks/set-state-in-effect` → data diturunkan saat render, `useFocusEffect` untuk pemuatan layar, timer di callback interval.
+- `@typescript-eslint/no-require-imports` → aset PNG diimpor statis dengan deklarasi di [`mobile/assets.d.ts`](../../mobile/assets.d.ts).
+- `jsx-a11y/alt-text` pada gambar dekoratif/pratinjau bukti.
 - `react-hooks/exhaustive-deps` di `useStyles`.
-- Variabel/parameter yang tidak terpakai di `SettingsScreenShell` dan `SettingsSections`.
+- Variabel/parameter tidak terpakai dibersihkan.
 
-Lint root tetap menyisakan **2 warning lama di test backend** (`src/app/api/users/route.test.ts`, `src/lib/db/seed.test.ts`). Sesuai batas kerja frontend, file backend tidak disentuh.
+Lint root menyisakan **2 warning lama di test backend**; file backend tidak disentuh.
 
-## 6. Test mobile
+## 10. Struktur Pengaturan
 
-Infrastruktur baru: **Jest 30 + `jest-expo` + `@testing-library/react-native` 14** (resep resmi Expo SDK 58; `react-test-renderer` tidak dipakai karena sudah deprecated untuk React 19).
+`SettingsSections.tsx` (1.006 baris) dipecah:
 
-- Konfigurasi: `package.json` (`"test": "jest"`, preset `jest-expo`, `setupFilesAfterEnv`).
-- [`mobile/jest.setup.ts`](../../mobile/jest.setup.ts) menyediakan mock AsyncStorage dan SecureStore in-memory.
-- [`mobile/src/lib/__tests__/storage-test.ts`](../../mobile/src/lib/__tests__/storage-test.ts): membuktikan token/cookie tidak lagi tertulis di AsyncStorage dan `getSession` mengembalikannya dengan benar; logout membersihkan semuanya.
-- [`mobile/src/components/__tests__/QueueCard-test.tsx`](../../mobile/src/components/__tests__/QueueCard-test.tsx): membuktikan tombol Batal hilang untuk order lunas dan callback `onCancel` tetap bekerja untuk order belum dibayar.
+| File | Isi |
+|---|---|
+| [`shared.tsx`](../../mobile/src/screens/settings/shared.tsx) | Helper format, `CrudModal`, tab kendaraan, `Field`, style bersama |
+| [`PaketSections.tsx`](../../mobile/src/screens/settings/PaketSections.tsx) | Paket layanan, ROYALTY, OJOL |
+| [`AddonBankSections.tsx`](../../mobile/src/screens/settings/AddonBankSections.tsx) | Add-on dan rekening bank |
+| [`PenggunaSection.tsx`](../../mobile/src/screens/settings/PenggunaSection.tsx) | Manajemen pengguna dan reset PIN |
+| [`SettingsSections.tsx`](../../mobile/src/screens/settings/SettingsSections.tsx) | Barrel re-export agar import lama tetap valid |
 
-Perintah:
+## 11. Test mobile
+
+Infrastruktur: **Jest 30 + `jest-expo` + `@testing-library/react-native` 14** (resep resmi Expo SDK 58; `react-test-renderer` tidak dipakai).
 
 ```bash
 cd mobile
-npm test          # jest --runInBand saat debugging
+npm test
 ```
 
-## 7. Konfigurasi EAS
+Suite saat ini (6 suite, 18 test):
 
-[`mobile/eas.json`](../../mobile/eas.json) menambahkan profil:
-
-| Profil | Kegunaan |
+| File | Cakupan |
 |---|---|
-| `development` | Development client, distribusi internal |
-| `preview` | Build internal, APK Android |
-| `production` | Build rilis, `autoIncrement` versi |
+| `storage-test.ts` | Token/cookie tidak ditulis ke AsyncStorage; logout membersihkan semua |
+| `QueueCard-test.tsx` | Batal hilang saat lunas; callback batal saat belum bayar |
+| `proof-test.ts` | Validasi MIME, ukuran, base64 kosong, data URL |
+| `api-test.ts` | Handler 401, pengecualian login, error jaringan |
+| `ErrorBoundary-test.tsx` | Fallback saat child error dan render normal |
+| `sync-test.ts` | Pemetaan `clientId` → id server, retry setelah jaringan gagal, aksi menunggu create |
 
-`cli.appVersionSource` diset `remote` agar versi dikelola EAS. File ini belum dijalankan ke layanan EAS; hanya konfigurasinya yang disiapkan.
+## 12. EAS, CI, dan E2E
 
-## 8. Verifikasi
+- [`mobile/eas.json`](../../mobile/eas.json): profil `development`, `preview` (APK), `production` (`autoIncrement`).
+- `extra.eas.projectId` dan `expo-updates` **belum dikonfigurasi** karena membutuhkan akun EAS; jalankan `eas init` lalu tambahkan project id.
+- [`.github/workflows/mobile.yml`](../../.github/workflows/mobile.yml): job typecheck + test dan job lint mobile.
+- [`mobile/.maestro/`](../../mobile/.maestro/): flow smoke dan login. Belum dijalankan di CI karena butuh emulator dan build native; lihat README di folder tersebut.
+
+## 13. Verifikasi
 
 | Perintah | Hasil |
 |---|---|
 | `cd mobile && npx tsc --noEmit` | Bersih |
-| `cd mobile && npm test` | 2 suite, 4 test lulus |
+| `cd mobile && npm test` | 6 suite, 18 test lulus |
 | `npx eslint mobile` | 0 error, 0 warning |
 | `npm run lint` (root) | Exit 0; 2 warning lama di test backend |
-| `npx expo-doctor` | Patch mismatch lama `expo-file-system`/`expo-sharing` (di luar perubahan ini) |
+| `cd mobile && npx expo-doctor` | **20/20 checks passed** |
+| Modul Expo | `expo` 58.1.2, `expo-file-system`, `expo-sharing`, `expo-secure-store`, `expo-status-bar`, `react-native-screens` diselaraskan dengan SDK 58 |
 
-## 9. Yang belum dikerjakan
+## 14. Yang belum dikerjakan
 
-- **Antrean offline di client** masih belum ada; endpoint sync di backend belum dipakai aplikasi.
-- **Bukti transfer** masih dikirim sebagai data URL base64 ke `proofUrl` (belum ada validasi MIME/ukuran di client).
-- **Fallback IP LAN hardcoded** (`192.168.101.4`) dan fallback URL produksi masih ada di `storage.ts`.
-- **E2E di perangkat** (Expo Go/Android/iOS) belum dijalankan untuk perubahan ini; verifikasi di atas bersifat statis dan unit test.
+- `eas init` + konfigurasi `expo-updates` (butuh akun EAS).
+- E2E di perangkat/emulator belum dijalankan.
+- Background sync offline (mis. `expo-background-task`) belum ada.
+- Fallback sesi di Expo Web tetap memakai AsyncStorage (batasan platform).
 - Perbaikan kritis backend (autentikasi, state machine pembayaran, seed) tidak termasuk dan tidak diubah.

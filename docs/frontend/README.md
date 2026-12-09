@@ -12,7 +12,8 @@ Dokumentasi perilaku sisi klien (aplikasi `mobile/`). Backend dan kontrak API ad
 | Tema | Light mode saja |
 | Penyimpanan | SecureStore (token/cookie sesi) + AsyncStorage (profil pengguna aktif) |
 | Test | Jest 30 + `jest-expo` + React Native Testing Library |
-| Base URL API | `EXPO_PUBLIC_API_BASE_URL` untuk produksi; development memakai `localhost:3001` (web) / `hostUri` Expo (native) |
+| Base URL API | `EXPO_PUBLIC_API_BASE_URL` untuk produksi; `EXPO_PUBLIC_DEV_API_URL` opsional; development memakai `localhost:3001` (web) / `hostUri` Expo (native) |
+| Offline | Outbox di AsyncStorage, disinkronkan lewat `/api/sync/batch` |
 | Tab utama | **Kasir, Antrean, Laporan, Pengaturan** |
 
 Dokumen ini menjelaskan perilaku yang dapat dilihat pengguna dan keputusan implementasi di klien. Perubahan kontrak API tetap terdokumentasi di `docs/backend/README.md`.
@@ -22,12 +23,12 @@ Dokumen ini menjelaskan perilaku yang dapat dilihat pengguna dan keputusan imple
 | Dokumen | Isi |
 |---|---|
 | [`perbaikan-bug.md`](./perbaikan-bug.md) | Sumber data Papan Antrean, perilaku filter status — termasuk penanganan order dibatalkan (QA-MOB-001) |
-| [`perbaikan-desember-2026.md`](./perbaikan-desember-2026.md) | Sesi SecureStore, polling antrean, aksi setelah bayar, `clientId` UUID, pembersihan lint, test Jest, dan konfigurasi EAS |
+| [`perbaikan-desember-2026.md`](./perbaikan-desember-2026.md) | Sesi SecureStore & 401 global, polling antrean, aksi setelah bayar, `clientId` UUID, antrean offline (outbox), pembersihan lint, pemecahan Pengaturan, test Jest, CI/E2E, dan konfigurasi EAS |
 
 ## Alur utama yang didukung klien
 
 1. **Kasir** — pilih jenis kendaraan, isi **Plat Nomor \*** dan **Nama Kendaraan \*** (wajib), pilih paket/add-on, toggle ROYALTY/OJOL, lalu **Buat antrean**. (`clientId` dibuat sebagai UUID lewat `expo-crypto`.)
-2. **Antrean** — lihat antrean aktif; **Mulai Cuci** memicu pembayaran bila total > 0 (dilewati bila order sudah dibayar); **Selesai Cuci** mengubah status menjadi lunas; **Batal** hanya tersedia untuk order yang belum dibayar dan membutuhkan alasan; filter status dan jenis kendaraan tersedia. Polling 5 detik hanya berjalan saat tab ini fokus.
+2. **Antrean** — lihat antrean aktif; **Mulai Cuci** memicu pembayaran bila total > 0 (dilewati bila order sudah dibayar); **Selesai Cuci** mengubah status menjadi lunas; **Batal** hanya tersedia untuk order yang belum dibayar dan membutuhkan alasan; filter status dan jenis kendaraan tersedia. Polling 15 detik hanya berjalan saat tab ini fokus. Order yang dibuat saat offline tampil dengan badge **Belum sinkron** dan diproses lewat outbox lokal.
 3. **Laporan** — siklus kartu omzet **Hari Ini → Minggu Ini → Bulan Ini**, export Excel dengan pemilihan tanggal manual, lalu popup hasil dengan **Bagikan file** (tombol **Buka file** hanya muncul di native).
 4. **Pengaturan** — enam sub-halaman: Paket Layanan, ROYALTY, OJOL, Add-on, Rekening Bank, Pengguna; penghapusan memakai modal konfirmasi.
 
@@ -45,8 +46,10 @@ Dokumen ini menjelaskan perilaku yang dapat dilihat pengguna dan keputusan imple
 - **Safe area**: semua layar dan dialog (Konfirmasi, Notice, Pembayaran, struk, filter Laporan, form Pengaturan, reset PIN, batal antrean) menambahkan `insets.bottom` dari `react-native-safe-area-context` agar konten tidak tertutup navigation bar Android/iOS. Tab bar juga mengikuti inset tersebut.
 - **Keyboard**: `KeyboardAvoidingView` memakai `behavior="padding"` di iOS dan Android, sehingga form naik saat keyboard muncul.
 - **Struk digital**: kartu struk saat antrean berhasil dibuat kini diringkas (tanpa logo) dan dibagikan sebagai **gambar PNG** (`react-native-view-shot` + `expo-sharing`). Di web tetap fallback ke teks ringkas karena `captureRef` tidak tersedia. Gambar hasil capture hanya berisi area struk (tanpa tombol aksi). Contoh tampilannya: [`examples/contoh-struk.png`](./examples/contoh-struk.png).
-- **Bukti transfer**: pembayaran transfer tidak meminta nomor referensi. Di native, tombol **Ambil foto bukti** membuka kamera (`expo-image-picker`, izin `CAMERA`); di web fallback ke pemilih file. Foto dikompresi (`quality: 0.6`) dan dikirim sebagai data URL ke `proofUrl`.
+- **Bukti transfer**: pembayaran transfer tidak meminta nomor referensi. Di native, tombol **Ambil foto bukti** membuka kamera (`expo-image-picker`, izin `CAMERA`); di web fallback ke pemilih file. Foto dikompresi (`quality: 0.5`), divalidasi JPG/PNG/WEBP maksimal 2 MB, lalu dikirim sebagai data URL ke `proofUrl`.
 - **Startup**: profil pengguna diambil dari AsyncStorage dan token/cookie sesi dari SecureStore lebih dulu agar UI tampil sebelum request jaringan selesai; refresh session, outlet, dan tulisan storage dilakukan paralel di background. Detail dan fallback ada di [`perbaikan-desember-2026.md`](./perbaikan-desember-2026.md).
+- **Sesi kedaluwarsa**: respons 401 dari request terautentikasi langsung menghapus sesi dan kembali ke layar login lewat handler di `AuthContext`.
+- **Error render**: `ErrorBoundary` menampilkan layar pemulihan dengan tombol **Coba lagi**, bukan red screen.
 
 ## Ikon aplikasi
 
