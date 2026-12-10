@@ -44,11 +44,17 @@ export function KasirScreen() {
   const [shareBusy, setShareBusy] = useState(false);
   const receiptCardRef = useRef<ElementRef<typeof View>>(null);
 
-  const loadMasterData = useCallback(async () => {
+  const lastMasterLoadRef = useRef(0);
+  const loadMasterData = useCallback(async (force = false) => {
+    // Data master jarang berubah; hindari spinner + dua request setiap fokus.
+    if (!force && lastMasterLoadRef.current > 0 && Date.now() - lastMasterLoadRef.current < 60_000) {
+      return;
+    }
     setLoading(true); setError('');
     try {
       const [packageData, addonData] = await Promise.all([api.packages.list(), api.addons.list()]);
       setPackages(packageData); setAddons(addonData);
+      lastMasterLoadRef.current = Date.now();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal memuat paket dan add-on.'); }
     finally { setLoading(false); }
   }, []);
@@ -222,7 +228,7 @@ export function KasirScreen() {
       </View>
       <View style={styles.section}><Text style={styles.sectionTitle}>Paket & add-on</Text>
         {fieldError?.field === 'package' && <Text accessibilityRole="alert" style={styles.fieldError}>{fieldError.message}</Text>}
-        {loading ? <ActivityIndicator color={colors.brand} /> : error && !packages.length ? <View style={styles.notice}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={() => void loadMasterData()} style={styles.retry}><Text style={styles.retryText}>Coba lagi</Text></Pressable></View> : <PackageList vehicleType={vehicleType} packages={packages} addons={addons} packageId={selectedPackage?.id ?? ''} addonIds={validAddonIds} onPackageChange={setPackageId} onAddonToggle={(id) => setAddonIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])} />}
+        {loading ? <ActivityIndicator color={colors.brand} /> : error && !packages.length ? <View style={styles.notice}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={() => void loadMasterData(true)} style={styles.retry}><Text style={styles.retryText}>Coba lagi</Text></Pressable></View> : <PackageList vehicleType={vehicleType} packages={packages} addons={addons} packageId={selectedPackage?.id ?? ''} addonIds={validAddonIds} onPackageChange={setPackageId} onAddonToggle={(id) => setAddonIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])} />}
       </View>
       {!!error && packages.length > 0 && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     </ScrollView>
@@ -264,7 +270,50 @@ export function KasirScreen() {
     </View>
     </View>
     <Modal visible={Boolean(receipt)} transparent animationType="fade" onRequestClose={() => setReceipt(null)}>
-      <View style={[styles.modalBackdrop, { paddingBottom: 20 + insets.bottom }]}><View style={styles.receiptCard}><View ref={receiptCardRef} collapsable={false} style={styles.receiptPaper}><Text style={styles.receiptKicker}>STRUK ANTREAN</Text><Text style={styles.receiptTitle}>{receipt?.order.invoiceNo}</Text><Text style={styles.queue}>{receipt?.order.queueNo} · {receipt?.order.vehicleType === 'motor' ? 'Motor' : 'Mobil'}</Text>{receipt?.order.offline && <Text style={styles.offlineNote}>Tersimpan di perangkat · disinkronkan otomatis saat online</Text>}<View style={styles.divider} /><Text style={styles.receiptLine}>{receipt?.order.packageName}</Text><Text style={styles.receiptLine}>{receipt?.order.plate || 'Tanpa plat'}</Text><View style={styles.receiptTotalRow}><Text style={styles.totalLabel}>Total</Text><Text style={styles.receiptTotal}>{formatIDR(receipt?.order.grandTotal ?? 0)}</Text></View></View>
+      <View style={[styles.modalBackdrop, { paddingBottom: 20 + insets.bottom }]}>
+        <View style={styles.receiptCard}>
+          <View ref={receiptCardRef} collapsable={false} style={styles.receiptPaper}>
+            <Text style={styles.receiptStore}>{(activeOutlet?.name ?? 'KYANE POS').toUpperCase()}</Text>
+            {!!activeOutlet?.address && <Text style={styles.receiptCenter}>{activeOutlet.address}</Text>}
+            {!!activeOutlet?.phone && <Text style={styles.receiptCenter}>{activeOutlet.phone}</Text>}
+            <View style={styles.receiptDash} />
+            <View style={styles.receiptRow}><Text style={styles.receiptText}>Invoice</Text><Text style={styles.receiptText}>{receipt?.order.invoiceNo}</Text></View>
+            <View style={styles.receiptRow}><Text style={styles.receiptText}>Tanggal</Text><Text style={styles.receiptText}>{receipt ? new Date(receipt.order.createdAt).toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'}</Text></View>
+            <View style={styles.receiptRow}><Text style={styles.receiptText}>Antrean</Text><Text style={styles.receiptText}>{receipt?.order.queueNo} ({receipt?.order.vehicleType === 'motor' ? 'Motor' : 'Mobil'})</Text></View>
+            <View style={styles.receiptRow}><Text style={styles.receiptText}>Plat Nomor</Text><Text style={styles.receiptText}>{receipt?.order.plate || '-'}</Text></View>
+            <View style={styles.receiptRow}><Text style={styles.receiptText}>Kasir</Text><Text style={styles.receiptText}>{receipt?.order.createdByName}</Text></View>
+            <View style={styles.receiptDash} />
+            <View style={styles.receiptRow}><Text style={styles.receiptText}>{receipt?.order.packageName}</Text><Text style={styles.receiptText}>{formatIDR(receipt?.order.packagePrice ?? 0)}</Text></View>
+            {receipt?.order.addons.map((addon) => (
+              <View key={addon.id} style={styles.receiptRow}>
+                <Text style={styles.receiptText}>{addon.qty} x {addon.name}</Text>
+                <Text style={styles.receiptText}>{formatIDR(addon.subtotal)}</Text>
+              </View>
+            ))}
+            <View style={styles.receiptDash} />
+            <View style={styles.receiptRow}><Text style={styles.receiptText}>Subtotal</Text><Text style={styles.receiptText}>{formatIDR((receipt?.order.total ?? 0) + (receipt?.order.discount ?? 0))}</Text></View>
+            {!!receipt?.order.discount && receipt.order.discount > 0 && (
+              <View style={styles.receiptRow}><Text style={styles.receiptText}>Diskon</Text><Text style={styles.receiptText}>-{formatIDR(receipt.order.discount)}</Text></View>
+            )}
+            {!!receipt?.order.tax && receipt.order.tax > 0 && (
+              <View style={styles.receiptRow}><Text style={styles.receiptText}>Pajak</Text><Text style={styles.receiptText}>{formatIDR(receipt.order.tax)}</Text></View>
+            )}
+            <View style={styles.receiptRow}><Text style={styles.receiptTotalLabel}>TOTAL</Text><Text style={styles.receiptTotalValue}>{formatIDR(receipt?.order.grandTotal ?? 0)}</Text></View>
+            {!!receipt?.order.payment && (
+              <>
+                <View style={styles.receiptRow}><Text style={styles.receiptText}>Pembayaran</Text><Text style={styles.receiptText}>{receipt.order.payment.method === 'transfer' ? 'Transfer' : 'Tunai'}</Text></View>
+                {receipt.order.payment.tender != null && (
+                  <View style={styles.receiptRow}><Text style={styles.receiptText}>Uang diterima</Text><Text style={styles.receiptText}>{formatIDR(receipt.order.payment.tender)}</Text></View>
+                )}
+                {receipt.order.payment.changeAmount != null && (
+                  <View style={styles.receiptRow}><Text style={styles.receiptText}>Kembalian</Text><Text style={styles.receiptText}>{formatIDR(receipt.order.payment.changeAmount)}</Text></View>
+                )}
+              </>
+            )}
+            {receipt?.order.offline && <Text style={styles.receiptCenter}>(Tersimpan offline, disinkronkan otomatis)</Text>}
+            <View style={styles.receiptDash} />
+            <Text style={styles.receiptCenter}>{activeOutlet?.receiptFooter || 'Terima kasih atas kunjungan Anda.'}</Text>
+          </View>
         <Pressable accessibilityRole="button" disabled={shareBusy} onPress={() => void shareReceipt()} style={styles.submit}>{shareBusy ? <ActivityIndicator color={colors.night} /> : <Text style={styles.submitText}>Bagikan struk</Text>}</Pressable>
         <Pressable accessibilityRole="button" onPress={() => { setReceipt(null); setVehicleType('motor'); setPlate(''); setVehicleName(''); setRoyalty(false); setOjol(false); setAddonIds([]); }} style={styles.done}><Text style={styles.doneText}>Selesai</Text></Pressable>
       </View></View>
@@ -337,16 +386,20 @@ function buildStyles(colors: Palette) {
     shadowRadius: 24,
     elevation: 12,
   },
-  receiptPaper: { gap: 8, paddingVertical: 2 },
-  receiptKicker: { color: colors.brand, fontSize: 11, fontWeight: '800', letterSpacing: 1.2, textAlign: 'center' },
-  receiptTotalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  receiptTitle: { color: colors.ink, fontSize: 20, fontWeight: '800', textAlign: 'center' },
-  queue: { color: colors.muted, textAlign: 'center' },
-  // (satu definisi saja)
-  divider: { borderTopWidth: 1, borderColor: colors.line, marginVertical: 3 },
-  receiptLine: { color: colors.ink, fontSize: 14 },
-  offlineNote: { color: colors.warningDark, backgroundColor: colors.warningSoft, borderRadius: 8, padding: 8, fontSize: 12, textAlign: 'center' },
-  receiptTotal: { color: colors.brand, fontWeight: '800', fontSize: 22, textAlign: 'right' },
+  // Struk thermal ritel standar: putih, hitam, monospace, pemisah putus-putus.
+  receiptPaper: {
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 16,
+    paddingVertical: 18,
+    fontFamily: Platform.select({ ios: 'Courier', android: 'monospace', default: 'monospace' }),
+  },
+  receiptStore: { color: '#000000', fontSize: 17, fontWeight: '700', textAlign: 'center', marginBottom: 4 },
+  receiptCenter: { color: '#000000', fontSize: 11, textAlign: 'center' },
+  receiptDash: { borderTopWidth: 1, borderColor: '#000000', borderStyle: 'dashed', marginVertical: 10 },
+  receiptRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+  receiptText: { color: '#000000', fontSize: 12 },
+  receiptTotalLabel: { color: '#000000', fontSize: 13, fontWeight: '700' },
+  receiptTotalValue: { color: '#000000', fontSize: 13, fontWeight: '700' },
   done: { alignItems: 'center', padding: 12 },
   doneText: { color: colors.brand, fontWeight: '700' }
   });
