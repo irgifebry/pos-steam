@@ -170,7 +170,17 @@ Suite saat ini (6 suite, 18 test):
 | `cd mobile && npx expo-doctor` | **20/20 checks passed** |
 | Modul Expo | `expo` 58.1.2, `expo-file-system`, `expo-sharing`, `expo-secure-store`, `expo-status-bar`, `react-native-screens` diselaraskan dengan SDK 58 |
 
-## 14. Yang belum dikerjakan
+## 14. Perbaikan lanjutan dari pengujian di perangkat
+
+| Gejala di perangkat | Penyebab | Perbaikan |
+|---|---|---|
+| **Bagikan struk gagal**: `No view found with reactTag` | View yang di-capture di Android terhapus optimasi tampilan (`collapsable`) | Tambahkan `collapsable={false}` pada view struk di `KasirScreen` |
+| **Pembayaran transfer gagal**: "Nomor referensi transfer wajib diisi" | Backend produksi mewajibkan `referenceNo`, tetapi form tidak menyediakannya | Tambahkan field **Nomor referensi transfer** di `PaymentModal`; divalidasi wajib isi dan dikirim sebagai `referenceNo` |
+| **Lokasi Excel** menampilkan path cache internal | File ekspor ditulis ke `Paths.cache` | File ditulis ke `Paths.document/KyanePOS/`; label lokasi menjadi `Dokumen/KyanePOS/<file>` |
+
+Plugin `expo-file-system` juga ditambahkan ke `app.json` dengan `supportsOpeningDocumentsInPlace` dan `enableFileSharing` agar folder Documents aplikasi terlihat di Files app iOS. Perubahan plugin ini berlaku saat native project di-prebuild ulang (EAS/`expo run:android`); perubahan JS di atas langsung berlaku di build berikutnya.
+
+## 15. Yang belum dikerjakan
 
 - `eas init` + konfigurasi `expo-updates` (butuh akun EAS).
 - E2E di perangkat/emulator belum dijalankan.

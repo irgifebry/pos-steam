@@ -15,6 +15,14 @@ export type ExportResult = {
 
 const EXCEL_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
+/** Folder ekspor di direktori Documents bawaan aplikasi (Android/iOS). */
+export const EXPORT_FOLDER_NAME = 'KyanePOS';
+
+/** Label lokasi yang ramah pengguna, bukan URI mentah file://. */
+export function reportLocationLabel(fileName: string): string {
+  return `Dokumen/${EXPORT_FOLDER_NAME}/${fileName}`;
+}
+
 function fileNameFor(type: ReportExportType, from: string, to: string): string {
   const suffix = to !== from ? `_${to}` : '';
   return `laporan-${type}-${from}${suffix}.xlsx`;
@@ -65,10 +73,14 @@ export async function downloadReportExcel(type: ReportExportType, from: string, 
   }
 
   const bytes = new Uint8Array(await response.arrayBuffer());
-  const { File, Paths } = await import('expo-file-system');
-  const file = new File(Paths.cache, fileName);
+  const { Directory, File, Paths } = await import('expo-file-system');
+  // Simpan di folder Documents/KyanePOS agar mudah ditemukan pengguna lewat
+  // file manager / Files app, bukan cache internal yang bisa terhapus sistem.
+  const folder = new Directory(Paths.document, EXPORT_FOLDER_NAME);
+  if (!folder.exists) folder.create({ intermediates: true, overwrite: false });
+  const file = new File(folder, fileName);
   await file.write(bytes);
-  return { fileName, uri: file.uri, location: file.uri };
+  return { fileName, uri: file.uri, location: reportLocationLabel(fileName) };
 }
 
 function webFile(result: ExportResult): File {
