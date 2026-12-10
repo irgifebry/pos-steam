@@ -7,6 +7,7 @@ Dokumen pengujian untuk proyek POS Cuci Steam. QA bertanggung jawab memastikan a
 | Dokumen | Isi |
 |---|---|
 | [`test-plan.md`](./test-plan.md) | Strategi, ruang lingkup, environment, data uji, prioritas, alur bug, roadmap QA, dan pertanyaan terbuka |
+| [`tugas-desember-2026.md`](./tugas-desember-2026.md) | Tugas QA aktif Desember 2026: regresi frontend (struk thermal, offline, bukti transfer, ekspor Documents/KyanePOS, kecepatan antrean) dan verifikasi setelah perbaikan backend |
 | [`test-cases/f1-fondasi.md`](./test-cases/f1-fondasi.md) | Test case F1 historis (sebagian butir UI web tidak lagi relevan; baca sebagai kontrak API) |
 | [`test-cases/f2-kasir-inti.md`](./test-cases/f2-kasir-inti.md) | Test case F2 — Kasir Inti: order, antrean, ROYALTY/OJOL, pembayaran, struk, laporan, mobile E2E |
 | [`regression-checklist.md`](./regression-checklist.md) | Smoke test PR, regresi backend API, invariant lintas fase, regresi mobile (Expo), release checklist |

@@ -1,0 +1,152 @@
+# Tugas Backend — Desember 2026
+
+Dokumen ini adalah daftar pekerjaan **backend** hasil audit frontend Desember 2026. Ditujukan untuk PIC backend (Najwan) dan agent AI yang mengerjakan backend. Konteks: seluruh perbaikan frontend (`mobile/`) sudah selesai dan **tidak mengubah kontrak API**; daftar di bawah adalah hal-hal yang hanya bisa diperbaiki di sisi `src/` dan tidak boleh dikerjakan dari frontend.
+
+Baca juga kontrak yang berlaku di [`README.md`](./README.md) dokumen ini dan [`prd.md`](../../prd.md).
+
+## Prinsip
+
+1. Jangan mengubah bentuk response yang sudah dipakai mobile tanpa koordinasi: sukses `{ data }`, error `{ error: { code, message } }`.
+2. Kode error yang dipakai mobile offline: `ALREADY_PAID`, `INVALID_STATUS`, `VALIDATION_ERROR`, `OUTLET_REQUIRED`, `UNAUTHENTICATED`, `NETWORK_ERROR` (client-side).
+3. `POST /api/sync/batch` sekarang dipakai client sungguhan (outbox offline). Hasil per item harus **berurutan sama dengan urutan item**, create sukses mengembalikan `orderId`, dan `clientId` tetap idempoten.
+4. Setiap perbaikan wajib disertai test backend (`npm test` harus hijau) dan, bila skema berubah, migrasi lewat `drizzle-kit generate` (bukan edit SQL manual).
+
+---
+
+## P0 — Keamanan dan uang
+
+### B1. Sign-up publik menghasilkan admin aktif
+
+- Bukti: `src/lib/auth/config.ts:47-58` (`emailAndPassword.enabled`, `role` default `admin`, `active` default `true`), `src/lib/db/schema.ts:49,52`, handler publik di `src/app/api/auth/[...all]/route.ts`. Test `src/lib/auth/config.test.ts:25-31` bahkan mengunci perilaku ini.
+- Risiko: siapa pun bisa `POST /api/auth/sign-up/email` dan langsung menjadi admin aktif dengan sesi valid.
+- Minta:
+  - Nonaktifkan sign-up publik (mis. `emailAndPassword.disableSignUp` bila didukung versi Better Auth ini, atau tolak path `/sign-up/*`).
+  - Buat akun hanya lewat endpoint admin terautentikasi yang sudah ada (`POST /api/users` → `createUser`).
+  - Default user baru: role non-privileged dan `active = false` sampai diaktifkan admin.
+  - Tambahkan `requireAdmin()` untuk endpoint manajemen pengguna.
+  - Audit tabel `user`: hapus/nonaktifkan akun tak dikenal.
+- Acceptance: sign-up publik ditolak; test baru membuktikan penolakan; akun lama yang sah tetap bisa login.
+
+### B2. Sesi dengan `outletId` NULL melewati filter tenant
+
+- Bukti: route memakai `user.outletId ?? undefined` (`src/app/api/users/[id]/pin/route.ts`, `[id]/route.ts`, `users/route.ts`, `outlets/route.ts`, `packages/[id]/route.ts`, `addons/[id]/route.ts`); service melewati predicate outlet bila `undefined` (`src/lib/services/users.ts:73-89,177-188,249-257`, `outlets.ts:31-35`, `service-packages.ts`, `addons.ts`). Kolom `user.outlet_id` nullable dengan `onDelete: set null` (`schema.ts:51`).
+- Risiko: akun tanpa outlet (termasuk hasil B1) bisa membaca semua user/outlet dan me-reset PIN user mana pun.
+- Minta:
+  - Helper `requireOutlet(user)` yang mengembalikan outlet non-null atau 403.
+  - Jangan pernah meneruskan `undefined` dari route ke service.
+  - Jadikan `outletId` wajib untuk akun admin (migrasi data + constraint).
+- Acceptance: test route dengan sesi `outletId = null` menerima 403/400 di semua endpoint bertenant.
+
+### B3. State machine pembayaran bocor (uang vs order bisa tidak sinkron)
+
+- Bukti: `addOrderPayment` tidak mengubah status (`src/lib/services/orders.ts:930-945`); `cancelOrder` hanya menolak `paid`/`dibatalkan` (`orders.ts:967-978`) sehingga order yang sudah dibayar saat `menunggu`/`proses` masih bisa dibatalkan; `updateOrder` saat `menunggu` menghitung ulang dari `pkg.price` tanpa rekonsiliasi payment dan meninggalkan `discount` lama (`orders.ts:668-835`); `payments_order_unique` mencegah penagihan selisih.
+- Risiko: kas diterima tetapi order batal/diedit; rekonsiliasi shift kas (`cash-shifts.ts:167-180`, berbasis jendela waktu) tidak akan cocok dengan laporan pendapatan.
+- Minta:
+  - Blokir cancel/edit bila payment sudah ada, **atau** buat record refund/void eksplisit.
+  - Sediakan transisi bayar + mulai proses dalam satu transaksi (mobile saat ini memanggil dua request berurutan).
+  - Simpan `paid_at`/status pembayaran pada order; hitung ulang `discount` saat edit atau bekukan harga setelah bayar.
+- Acceptance: test pay→cancel dan pay→edit ditolak atau tercatat refund-nya; tidak ada state di mana `payment.amount ≠ grandTotal` tanpa jejak.
+
+### B4. Seed destruktif
+
+- Bukti: `src/lib/db/seed.ts:18-38` me-reset nama/alamat/telepon/footer/pajak outlet lewat `onConflictDoUpdate`; `:61-75` me-reset PIN admin demo menjadi `123456` dan menghapus sesinya. `README.md` root menyuruh menjalankan seed saat deploy.
+- Minta:
+  - Seed insert-only untuk data yang sudah ada.
+  - Jangan pernah me-reset kredensial pada seed biasa.
+  - Tolak berjalan saat `NODE_ENV=production` kecuali flag eksplisit; pisahkan seed demo.
+- Acceptance: menjalankan seed dua kali tidak mengubah setting outlet maupun PIN.
+
+---
+
+## P1 — Akurasi laporan dan performa
+
+### B5. Nomor invoice mentok di 999 per hari
+
+- Bukti: `orders.ts:539-551` memakai `max(invoice_no)` leksikografis + `slice(-3)`; pola sama di `sync.ts:30-37`. Setelah 999, nilai berikutnya (`...-1000`) terurut lebih kecil sehingga tabrakan terus dan request gagal setelah 3 retry.
+- Minta: counter row per outlet/tanggal (`UPDATE … RETURNING` dalam transaksi) atau parsing numerik `split_part(... )::int`. Terapkan juga pada jalur sync.
+- Acceptance: test batas 999 → 1000 menghasilkan invoice unik tanpa error.
+
+### B6. Laporan terpotong diam-diam
+
+- Bukti: `reports.ts:52-58` memanggil `listOrders` limit 1000 (`orders.ts:313-318`); `GET /api/orders` limit 500 (`src/app/api/orders/route.ts`). Frontend sudah menampilkan peringatan di batas 500, tetapi angka server tetap salah di atas batas.
+- Minta: agregasi di SQL (`SUM`/`GROUP BY`) untuk omzet, paket, add-on, metode pembayaran, kas; pagination dengan `total` untuk daftar transaksi. Jangan mengubah nama field yang dipakai mobile tanpa koordinasi.
+- Acceptance: dataset > 1.000 transaksi menghasilkan total laporan yang sama dengan jumlah manual; test regresi ditambahkan.
+
+### B7. Index database hilang di jalur panas
+
+- Bukti: tidak ada `index()` di `schema.ts`; `order_items` tanpa index `order_id` (`schema.ts:217-229`), `audit_logs` tanpa index (`:268-278`). Dipakai `hydrateOrders` (`orders.ts:333-337`) dan `listAuditLogs` (`audit.ts:27-33`). Postgres tidak mengindeks FK otomatis.
+- Minta migrasi index:
+  - `order_items(order_id)`
+  - `audit_logs(outlet_id, created_at desc)`
+  - `audit_logs(entity, entity_id)`
+  - pertimbangkan `orders(outlet_id, business_date, status)`
+- Acceptance: `EXPLAIN` pada query hydrate/audit memakai index.
+
+### B8. Race shift kas
+
+- Bukti: `openCashShift` check-then-insert tanpa unique index (`cash-shifts.ts:111-121`); `expectedCash` dihitung dari pembayaran tunai sejak `createdAt` shift (`:167-180`).
+- Minta: partial unique index "satu shift terbuka per outlet"; hubungkan payment ke `shift_id` agar rekonsiliasi tidak bergantung jendela waktu.
+- Acceptance: dua request buka shift bersamaan menghasilkan satu sukses dan satu 409.
+
+### B9. Nomor referensi transfer tidak diperlukan (keputusan produk)
+
+- Bukti lapangan: deployment produksi menolak transfer dengan "Nomor referensi transfer wajib diisi". Di kode repo, `referenceNo` sudah opsional (`schemas.ts` `orderPaymentInputSchema`; `resolvePayment` di `orders.ts` tidak mewajibkannya), jadi deployment kemungkinan menjalankan versi lama.
+- Minta: deploy ulang backend terbaru dan pastikan transfer hanya membutuhkan `bankId` + `proofUrl`. Frontend sudah tidak mengirim `referenceNo`.
+- Acceptance: pembayaran transfer tanpa `referenceNo` berhasil di produksi.
+
+### B10. Bukti transfer harus muncul di API dan Excel
+
+- Bukti: `payments.proof_url` tersimpan (`schema.ts:242`, ditulis `orders.ts:193`, divalidasi maks 8.000.000 karakter di `schemas.ts:119`), tetapi tidak pernah dikirim: `OrderPaymentView`/`hydrateOrders` membuangnya dan `listReportTransactions` (`reports.ts`) tidak menyertakan payment. Frontend sudah siap: tipe `OrderPayment.proofUrl` dan pratinjau bukti di riwayat Laporan menunggu field ini.
+- Minta:
+  1. Sertakan `proofUrl` pada payment view order dan pada transaksi laporan.
+  2. Sematkan gambar bukti ke Excel (`src/lib/services/report-export.ts`, exceljs `addImage` per baris transaksi transfer) atau — bila gambar terlalu besar — sertakan kolom URL bukti. Bukti dari client dibatasi maks 2 MB, format JPG/PNG/WEBP.
+- Acceptance: transaksi transfer dari mobile menampilkan bukti di riwayat dan di file Excel hasil export.
+
+### B11. Pengerasan lain (kerjakan bila menyentuh area yang sama)
+
+- CORS/origin: origin localhost dan IP privat selalu diizinkan termasuk credentials (`src/proxy.ts:5,22-29,41`; `src/lib/auth/config.ts:26-33`). Batasi origin dev ke `NODE_ENV=development`.
+- `WEB_ORIGIN` didokumentasikan comma-separated, tetapi `src/lib/env.ts:9` hanya menerima satu URL → terima daftar atau perbaiki dokumentasi + env.
+- TLS database dimatikan (`src/lib/db/client.ts:15`, `rejectUnauthorized: false`) → verifikasi sertifikat.
+- CSV export rentan formula injection (`src/app/api/reports/export.csv/route.ts`, `escapeCsv` hanya mengutip koma/quote/newline) → netralkan sel yang diawali `=`, `+`, `-`, `@`.
+- `settingsUpdateSchema` kosong dan `updateSettings` no-op (`schemas.ts:164`, `settings.ts:25-32`) → implementasikan atau hapus endpoint-nya dengan koordinasi.
+- `discount` pada `orderCreateSchema` diabaikan server (`schemas.ts:131`) → tolak atau dokumentasikan.
+- `orders.client_id` unik global (`schema.ts:178`) → sebaiknya unik per outlet.
+- Migrasi role lama: `drizzle/0003` hanya mengubah default; user dengan role lama bisa terkunci (`session.ts:24-25`) → migrasi data.
+- `reportRangeSchema` hanya regex tanggal (`schemas.ts:105-107`) → tanggal tidak valid harus 400, bukan 500.
+- Race pembayaran (check-then-insert) menghasilkan 500, harusnya 409 (`orders.ts:919-931`).
+- `updateOrderStatus`/`cancelOrder` menulis audit di luar transaksi (`orders.ts:874-891,971-988`); CRUD paket/addon/bank/outlet belum diaudit.
+- `GET /api/health` selalu 200 tanpa mengecek database (`src/app/api/health/route.ts`).
+- Kolom status/metode/role berupa text tanpa CHECK constraint (`schema.ts:49,105,168,185,236`).
+
+## Kontrak sync offline (sudah dipakai mobile)
+
+Mobile sekarang mengirim outbox lewat `POST /api/sync/batch`:
+
+- Item create dikirim lebih dulu; aksi status pembayaran untuk `clientId` yang sama ditahan client sampai server mengembalikan `orderId`.
+- Urutan `results` harus sama dengan urutan `items`.
+- Error yang dianggap terminal oleh client untuk aksi: `ALREADY_PAID`, `INVALID_STATUS`. Error permanen create: `VALIDATION_ERROR`, `OUTLET_REQUIRED`, `NOT_FOUND`, `UNAUTHENTICATED`.
+- Bila menambah operasi baru (mis. `order.cancel` pada sync), koordinasikan dulu dengan PIC frontend.
+
+## Cara verifikasi perubahan backend
+
+```bash
+npm test
+npx tsc --noEmit
+npm run build
+```
+
+Catat hasil dan keputusan perubahan kontrak di dokumen ini (bagian "Status").
+
+## Status
+
+- [ ] B1 sign-up publik
+- [ ] B2 guard outlet
+- [ ] B3 state machine pembayaran
+- [ ] B4 seed aman
+- [ ] B5 invoice > 999
+- [ ] B6 laporan tanpa potongan
+- [ ] B7 index database
+- [ ] B8 race shift kas
+- [ ] B9 deploy backend terbaru (referensi transfer opsional)
+- [ ] B10 proofUrl di API dan Excel
+- [ ] B11 pengerasan lain

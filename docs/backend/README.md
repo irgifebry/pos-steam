@@ -2,6 +2,8 @@
 
 Dokumen ini khusus untuk **backend**: apa yang sudah dibangun, kontrak API, cara menjalankan, batasan, dan jobdesk backend developer. Untuk spesifikasi produk, tetap mengacu ke [`prd.md`](../../prd.md). Untuk aturan kontribusi umum, lihat [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
 
+> **Tugas terbuka backend (Desember 2026):** lihat [`tugas-desember-2026.md`](./tugas-desember-2026.md) — sign-up publik, guard outlet, state machine pembayaran, seed aman, invoice > 999, laporan tanpa potongan, index database, bukti transfer di API/Excel, dan pengerasan lain. Agent AI yang mengerjakan backend wajib membaca dokumen itu.
+
 | | |
 |---|---|
 | **Fase** | F1–F2 — Fondasi backend + sinkronisasi transaksi (kasir, antrean, laporan, kas, struk publik) + dukungan klien Expo (harga ROYALTY & OJOL, CORS Expo Web & origin produksi) |
