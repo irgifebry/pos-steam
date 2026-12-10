@@ -180,6 +180,19 @@ Suite saat ini (6 suite, 18 test):
 
 Plugin `expo-file-system` juga ditambahkan ke `app.json` dengan `supportsOpeningDocumentsInPlace` dan `enableFileSharing` agar folder Documents aplikasi terlihat di Files app iOS. Perubahan plugin ini berlaku saat native project di-prebuild ulang (EAS/`expo run:android`); perubahan JS di atas langsung berlaku di build berikutnya.
 
+### Desain struk thermal ritel
+
+Struk dirombak dari desain bermerek (aksen biru, judul besar) menjadi format thermal printer ritel pada umumnya: kertas putih, teks hitam monospace, nama outlet dan kontak rata tengah, pemisah garis putus-putus, baris label–nilai rata kiri-kanan (invoice, tanggal, antrean, plat, kasir), daftar paket/add-on, subtotal, diskon dan pajak bila ada, **TOTAL** tebal, metode pembayaran beserta uang diterima/kembalian untuk tunai, lalu footer outlet. Area capture PNG tetap hanya kertas struk.
+
+### Percepatan update data antrean
+
+Awalnya setiap refresh memuat papan antrean **dan** seluruh daftar order (sampai 500 terhidrasi), lalu UI menunggu reload selesai. Sekarang:
+
+- Jalur utama hanya memuat `/api/board`; daftar lengkap hanya dimuat saat tab **Selesai/Dibatalkan** dibuka atau board gagal.
+- Perubahan status dan pembayaran bersifat **optimistis**: kartu langsung berubah, reload berjalan di latar.
+- Polling papan 10 detik (hanya saat tab fokus).
+- Data master Kasir (paket/add-on) di-cache 60 detik agar pindah tab tidak memicu spinner dan request ulang; tombol **Coba lagi** tetap memaksa muat ulang.
+
 ## 15. Yang belum dikerjakan
 
 - `eas init` + konfigurasi `expo-updates` (butuh akun EAS).

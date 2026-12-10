@@ -78,18 +78,18 @@ export function AntreanScreen() {
     return () => clearTimeout(timer);
   }, [doneNotice]);
 
+  const historyRef = useRef(false);
+
+  // Jalur cepat: hanya papan antrean aktif. Daftar lengkap (sampai 500 order
+  // terhidrasi) hanya dimuat saat tab Selesai/Dibatalkan dibuka (loadHistory)
+  // atau saat board gagal.
   const loadOrders = useCallback(async () => {
     // Cegah request bertumpuk saat polling lebih lambat dari intervalnya.
     if (loadingRef.current) return;
     loadingRef.current = true;
     try {
-      const [board, allOrders] = await Promise.all([
-        api.board(),
-        api.orders.list({ includePaid: true }).catch(() => [] as Order[]),
-      ]);
+      const board = await api.board();
       setOrders(board.orders);
-      setCancelledOrders(allOrders.filter((order) => order.status === 'dibatalkan'));
-      setFinishedOrders(allOrders.filter((order) => order.status === 'selesai' || order.status === 'paid'));
       setCounts({
         menunggu: board.summary.menunggu,
         proses: board.summary.proses,
@@ -119,14 +119,31 @@ export function AntreanScreen() {
     }
   }, []);
 
+  const loadHistory = useCallback(async () => {
+    if (historyRef.current) return;
+    historyRef.current = true;
+    try {
+      const allOrders = await api.orders.list({ includePaid: true });
+      setCancelledOrders(allOrders.filter((order) => order.status === 'dibatalkan'));
+      setFinishedOrders(allOrders.filter((order) => order.status === 'selesai' || order.status === 'paid'));
+    } catch {
+      // Papan aktif tetap dapat dipakai walau riwayat gagal dimuat.
+    } finally {
+      historyRef.current = false;
+    }
+  }, []);
+
   const refresh = useCallback(async () => {
     setRefreshing(true);
     try {
       await loadOrders();
+      if (activeStatus === 'selesai' || activeStatus === 'dibatalkan') {
+        await loadHistory();
+      }
     } finally {
       setRefreshing(false);
     }
-  }, [loadOrders]);
+  }, [loadOrders, loadHistory, activeStatus]);
 
   const refreshOffline = useCallback(async () => {
     setOfflineOrders(await listOfflineOrders());
@@ -136,7 +153,10 @@ export function AntreanScreen() {
     await flushOutbox();
     await refreshOffline();
     await loadOrders();
-  }, [loadOrders, refreshOffline]);
+    if (activeStatus === 'selesai' || activeStatus === 'dibatalkan') {
+      await loadHistory();
+    }
+  }, [loadOrders, refreshOffline, loadHistory, activeStatus]);
 
   // Polling, daftar bank, dan sinkronisasi outbox hanya saat tab terlihat.
   useFocusEffect(
@@ -145,7 +165,7 @@ export function AntreanScreen() {
       void refreshOffline();
       void syncPending();
       api.banks.list().then(setBanks).catch(() => setBanks([]));
-      const timer = setInterval(() => void loadOrders(), 15_000);
+      const timer = setInterval(() => void loadOrders(), 10_000);
       return () => clearInterval(timer);
     }, [loadOrders, refreshOffline, syncPending]),
   );
@@ -184,10 +204,26 @@ export function AntreanScreen() {
         if (status === 'selesai') setDoneNotice(`Antrean ${order.queueNo} selesai (menunggu sinkron).`);
         return;
       }
+      // Update optimistis: kartu langsung berubah, reload berjalan di latar.
+      const optimisticStatus = status === 'selesai' && order.paid ? 'paid' : status;
+      setOrders((current) =>
+        current.map((item) =>
+          item.id === order.id
+            ? {
+                ...item,
+                status: optimisticStatus,
+                startedAt: status === 'proses' ? item.startedAt ?? new Date().toISOString() : item.startedAt,
+                finishedAt: status === 'selesai' ? new Date().toISOString() : item.finishedAt,
+              }
+            : item,
+        ),
+      );
       await api.orders.setStatus(order.id, status);
-      await loadOrders();
       if (status === 'selesai') setDoneNotice(`Antrean ${order.queueNo} selesai dan lunas.`);
+      void loadOrders();
+      if (activeStatus === 'selesai' || activeStatus === 'dibatalkan') void loadHistory();
     } catch (cause) {
+      void loadOrders();
       notify({ title: 'Gagal memperbarui antrean', message: cause instanceof Error ? cause.message : 'Silakan coba lagi.' });
     }
   };
@@ -203,10 +239,11 @@ export function AntreanScreen() {
         }
         await discardOfflineOrder(cancelTarget.id, local?.serverOrderId);
         await refreshOffline();
-        await loadOrders();
+        void loadOrders();
       } else {
         await api.orders.cancel(cancelTarget.id, { reason: cancelReason.trim() });
-        await loadOrders();
+        void loadOrders();
+        if (activeStatus === 'dibatalkan') void loadHistory();
       }
       setCancelTarget(null);
       setCancelReason('');
@@ -243,10 +280,35 @@ export function AntreanScreen() {
       return;
     }
     let paid = false;
+    const target = payTarget;
     try {
-      await api.orders.pay(payTarget.id, payment);
+      await api.orders.pay(target.id, payment);
       paid = true;
-      if (startAfterPay) await api.orders.setStatus(payTarget.id, 'proses');
+      // Update optimistis segera setelah pembayaran tercatat server.
+      const tender = payment.method === 'tunai' ? payment.cashReceived ?? target.grandTotal : null;
+      setOrders((current) =>
+        current.map((item) =>
+          item.id === target.id
+            ? {
+                ...item,
+                paid: true,
+                payment: item.payment ?? {
+                  id: 'pending',
+                  method: payment.method,
+                  amount: target.grandTotal,
+                  tender,
+                  changeAmount: tender != null ? tender - target.grandTotal : null,
+                  bank: null,
+                  referenceNo: payment.referenceNo ?? null,
+                  verifiedAt: new Date().toISOString(),
+                },
+                status: startAfterPay ? 'proses' : item.status === 'selesai' ? 'paid' : item.status,
+                startedAt: startAfterPay ? item.startedAt ?? new Date().toISOString() : item.startedAt,
+              }
+            : item,
+        ),
+      );
+      if (startAfterPay) await api.orders.setStatus(target.id, 'proses');
       setPayTarget(null);
       setStartAfterPay(false);
     } catch (cause) {
@@ -259,9 +321,14 @@ export function AntreanScreen() {
       if (paid) {
         setPayTarget(null);
         setStartAfterPay(false);
+      } else {
+        void loadOrders();
       }
     } finally {
-      await loadOrders();
+      if (paid) {
+        void loadOrders();
+        if (activeStatus === 'selesai' || activeStatus === 'dibatalkan') void loadHistory();
+      }
     }
   };
 
@@ -336,7 +403,12 @@ export function AntreanScreen() {
               contentContainerStyle={styles.tabRow}
               renderItem={({ item }) => (
                 <Pressable
-                  onPress={() => setActiveStatus(item.status)}
+                  onPress={() => {
+                    setActiveStatus(item.status);
+                    if (item.status === 'selesai' || item.status === 'dibatalkan') {
+                      void loadHistory();
+                    }
+                  }}
                   style={[styles.tab, activeStatus === item.status && styles.tabActive]}
                 >
                   <Text style={[styles.tabText, activeStatus === item.status && styles.tabTextActive]}>
