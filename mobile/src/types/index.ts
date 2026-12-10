@@ -12,7 +12,7 @@ export interface Bank { id: string; name: string; accountNumber: string; account
 export interface ServicePackage { id: string; name: string; vehicleType: VehicleType; price: number; royaltyPrice: number | null; ojolPrice: number | null; description: string; sortOrder: number; active: boolean }
 export interface Addon { id: string; name: string; price: number; unitLabel: string; vehicleTypes: VehicleType[]; active: boolean }
 export interface OrderItem { id: string; kind: string; refId: string | null; name: string; price: number; qty: number; subtotal: number }
-export interface OrderPayment { id: string; method: string; amount: number; tender: number | null; changeAmount: number | null; bank: string | null; referenceNo: string | null; verifiedAt: string | null }
+export interface OrderPayment { id: string; method: string; amount: number; tender: number | null; changeAmount: number | null; bank: string | null; referenceNo: string | null; proofUrl?: string | null; verifiedAt: string | null }
 export interface Order {
   id: string; invoiceNo: string; businessDate: string; queueNo: string; queueSeq: number; queuePrefix: string;
   vehicleType: VehicleType; status: OrderStatus; customerName: string; customerPhone: string; plate: string;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Animated, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Image, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Banknote, CarFront, Clock3, CreditCard, FileSpreadsheet, FolderOpen, Motorbike, ReceiptText, Share2 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -86,6 +86,7 @@ export function LaporanScreen() {
   const [rangeModal, setRangeModal] = useState(false);
   const [resultModal, setResultModal] = useState(false);
   const [exportResult, setExportResult] = useState<ExportResult | null>(null);
+  const [proofPreview, setProofPreview] = useState<{ uri: string; invoiceNo: string } | null>(null);
   const [error, setError] = useState('');
   const today = useMemo(() => dateKey(new Date()), []);
   const exportRanges = useMemo(() => buildExportRanges(today), [today]);
@@ -335,6 +336,7 @@ export function LaporanScreen() {
               {paidTransactions.length ? (
                 paidTransactions.map((order) => {
                   const status = statusStyle[order.status] ?? statusStyle.menunggu;
+                  const proofUrl = order.payment?.proofUrl;
                   return (
                     <View key={order.id} style={styles.transactionRow}>
                       <View style={styles.transactionTop}>
@@ -351,6 +353,16 @@ export function LaporanScreen() {
                         <Text numberOfLines={1} style={styles.packageName}>{order.packageName}</Text>
                         <Text style={styles.transactionTotal}>{rupiah(order.grandTotal)}</Text>
                       </View>
+                      {!!proofUrl && (
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() => setProofPreview({ uri: proofUrl, invoiceNo: order.invoiceNo })}
+                          style={styles.proofButton}
+                        >
+                          <Image alt="" accessibilityIgnoresInvertColors source={{ uri: proofUrl }} style={styles.proofThumb} />
+                          <Text style={styles.proofButtonText}>Lihat bukti transfer</Text>
+                        </Pressable>
+                      )}
                     </View>
                   );
                 })
@@ -456,6 +468,25 @@ export function LaporanScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      <Modal visible={Boolean(proofPreview)} transparent animationType="fade" onRequestClose={() => setProofPreview(null)}>
+        <Pressable style={[styles.modalBackdrop, { paddingBottom: 20 + insets.bottom }]} onPress={() => setProofPreview(null)}>
+          <Pressable style={styles.proofCard} onPress={(event) => event.stopPropagation()}>
+            <Text style={styles.proofTitle}>Bukti transfer · {proofPreview?.invoiceNo}</Text>
+            {!!proofPreview && (
+              <Image
+                alt={`Bukti transfer ${proofPreview.invoiceNo}`}
+                accessibilityLabel={`Bukti transfer ${proofPreview.invoiceNo}`}
+                resizeMode="contain"
+                source={{ uri: proofPreview.uri }}
+                style={styles.proofImage}
+              />
+            )}
+            <Pressable accessibilityRole="button" onPress={() => setProofPreview(null)} style={styles.proofClose}>
+              <Text style={styles.proofCloseText}>Tutup</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
       {dialog}
     </View>
   );
@@ -541,6 +572,14 @@ function buildStyles(colors: Palette) {
   packageCount: { color: colors.lightMuted, fontSize: 11 },
   percent: { width: 33, textAlign: 'right', color: colors.muted, fontSize: 11, fontWeight: '800' },
   transactionRow: { borderTopWidth: 1, borderTopColor: colors.bg, paddingTop: 12, gap: 7 },
+  proofButton: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2 },
+  proofThumb: { width: 44, height: 44, borderRadius: 8, borderWidth: 1, borderColor: colors.line },
+  proofButtonText: { color: colors.brandDark, fontSize: 13, fontWeight: '700' },
+  proofCard: { width: '100%', maxHeight: '88%', borderRadius: 20, padding: 18, gap: 12, backgroundColor: colors.surface },
+  proofTitle: { color: colors.ink, fontSize: 16, fontWeight: '800' },
+  proofImage: { width: '100%', height: 420, borderRadius: 12, backgroundColor: colors.bg },
+  proofClose: { alignItems: 'center', padding: 12 },
+  proofCloseText: { color: colors.brandDark, fontWeight: '800' },
   transactionTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   invoice: { color: colors.ink, fontSize: 13, fontWeight: '800' },
   status: { borderRadius: 20, paddingHorizontal: 8, paddingVertical: 4 },

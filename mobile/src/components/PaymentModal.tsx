@@ -21,7 +21,6 @@ export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props
   const [cash, setCash] = useState(String(total));
   const [selectedNominal, setSelectedNominal] = useState<string | null>('Pas');
   const [bankId, setBankId] = useState('');
-  const [referenceNo, setReferenceNo] = useState('');
   const [proofUrl, setProofUrl] = useState('');
   const [capturing, setCapturing] = useState(false);
   const [error, setError] = useState('');
@@ -41,8 +40,8 @@ export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props
     try {
       const options = {
         mediaTypes: ['images' as const],
-        allowsEditing: true,
-        aspect: [4, 3] as [number, number],
+        // Tanpa cropping: bukti disimpan full frame apa adanya.
+        allowsEditing: false,
         quality: 0.5,
         base64: true,
       };
@@ -69,11 +68,10 @@ export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props
     setError('');
     if (method === 'cash' && amount < total) { setError('Uang diterima kurang dari total.'); return; }
     if (method === 'transfer' && !bankId) { setError('Pilih bank tujuan transfer.'); return; }
-    if (method === 'transfer' && !referenceNo.trim()) { setError('Nomor referensi transfer wajib diisi.'); return; }
     if (method === 'transfer' && !proofUrl) { setError('Foto bukti pembayaran wajib diambil.'); return; }
     setSaving(true);
     try {
-      await onSubmit(method === 'cash' ? { method: 'tunai', cashReceived: amount } : { method: 'transfer', bankId, referenceNo: referenceNo.trim(), proofUrl });
+      await onSubmit(method === 'cash' ? { method: 'tunai', cashReceived: amount } : { method: 'transfer', bankId, proofUrl });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Pembayaran gagal. Silakan coba lagi.');
     } finally {
@@ -159,17 +157,6 @@ export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props
                 {!banks.some((bank) => bank.active) && (
                   <Text style={styles.hint}>Belum ada bank aktif. Tambahkan bank melalui Pengaturan.</Text>
                 )}
-                <Text style={styles.label}>Nomor referensi transfer</Text>
-                <TextInput
-                  accessibilityLabel="Nomor referensi transfer"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  onChangeText={(value) => { setReferenceNo(value); setError(''); }}
-                  placeholder="Dari aplikasi bank Anda"
-                  placeholderTextColor={colors.lightMuted}
-                  style={styles.input}
-                  value={referenceNo}
-                />
                 <Text style={styles.label}>Bukti pembayaran</Text>
                 {!!proofUrl && <Image alt="Pratinjau bukti pembayaran" source={{ uri: proofUrl }} style={styles.proofPreview} resizeMode="cover" />}
                 <Pressable
