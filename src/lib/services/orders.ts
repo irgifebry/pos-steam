@@ -126,6 +126,20 @@ export function jakartaDate(date: Date = new Date()): string {
   }).format(date);
 }
 
+export async function getMaxInvoiceSeq(
+  db: AppDatabase | Tx,
+  outletId: string,
+  businessDate: string,
+): Promise<number> {
+  const [row] = await db
+    .select({
+      maxSeq: sql<number>`coalesce(max(case when split_part(${orders.invoiceNo}, '-', 3) ~ '^[0-9]+$' then split_part(${orders.invoiceNo}, '-', 3)::int else 0 end), 0)`,
+    })
+    .from(orders)
+    .where(and(eq(orders.outletId, outletId), eq(orders.businessDate, businessDate)));
+  return Number(row?.maxSeq ?? 0);
+}
+
 function normalizePlate(value: string): string {
   return value.trim().replace(/\s+/g, " ").toUpperCase();
 }
@@ -567,18 +581,7 @@ export async function createOrder(
           );
         const queueSeq = Number(queueRow?.maxQueue ?? 0) + 1;
 
-        const [invoiceRow] = await tx
-          .select({ maxInvoice: sql<string | null>`max(${orders.invoiceNo})` })
-          .from(orders)
-          .where(
-            and(
-              eq(orders.outletId, outletId),
-              eq(orders.businessDate, businessDate),
-            ),
-          );
-        const invoiceSeq = invoiceRow?.maxInvoice
-          ? Number(invoiceRow.maxInvoice.slice(-3)) + 1
-          : 1;
+        const invoiceSeq = (await getMaxInvoiceSeq(tx, outletId, businessDate)) + 1;
         const invoiceNo = `S-${businessDate.replaceAll("-", "")}-${String(invoiceSeq).padStart(3, "0")}`;
 
         const customer = await saveCustomerAndVehicle(tx, data);

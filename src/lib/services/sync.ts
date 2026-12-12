@@ -12,6 +12,7 @@ import { listUserSummaries } from "./users";
 import {
   addOrderPayment,
   createOrder,
+  getMaxInvoiceSeq,
   jakartaDate,
   updateOrderStatus,
 } from "./orders";
@@ -27,14 +28,7 @@ export async function getSyncBootstrap(db: AppDatabase, outletId: string) {
 
   const businessDate = jakartaDate();
 
-  const [invoiceRow] = await db
-    .select({ maxInvoice: sql<string | null>`max(${orders.invoiceNo})` })
-    .from(orders)
-    .where(and(eq(orders.outletId, outletId), eq(orders.businessDate, businessDate)));
-
-  const lastInvoiceSeq = invoiceRow?.maxInvoice
-    ? Number(invoiceRow.maxInvoice.slice(-3)) || 0
-    : 0;
+  const lastInvoiceSeq = await getMaxInvoiceSeq(db, outletId, businessDate);
 
   const [queueMotor] = await db
     .select({ maxQueue: sql<number | null>`max(${orders.queueSeq})` })

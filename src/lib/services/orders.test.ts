@@ -8,6 +8,7 @@ import {
   user as userTable,
   banks,
   orderItems,
+  orders,
   payments,
 } from "@/lib/db/schema";
 import { createOrder, updateOrderStatus, addOrderPayment, cancelOrder, getReceipt, listOrders, updateOrder } from "./orders";
@@ -580,6 +581,55 @@ describe("order service", () => {
     expect(fulfilled).toHaveLength(1);
     expect(rejected).toHaveLength(1);
     expect(rejected[0].reason).toMatchObject({ status: 409, code: "ALREADY_PAID" });
+  });
+
+  it("menghasilkan nomor invoice unik melewati batas 999 ke 1000 dan 1001", async () => {
+    const [overflowOutlet] = await db
+      .insert(outlets)
+      .values({ name: "Outlet Overflow", taxPercent: "0" })
+      .returning({ id: outlets.id });
+
+    const [pkg] = await db
+      .insert(servicePackages)
+      .values({
+        outletId: overflowOutlet.id,
+        name: "Paket Overflow Motor",
+        vehicleType: "motor",
+        price: 20000,
+        durationMin: 15,
+        active: true,
+      })
+      .returning({ id: servicePackages.id });
+
+    const today = jakartaDate();
+    const dateStamp = today.replaceAll("-", "");
+
+    await db.insert(orders).values({
+      outletId: overflowOutlet.id,
+      invoiceNo: `S-${dateStamp}-999`,
+      businessDate: today,
+      vehicleType: "motor",
+      status: "menunggu",
+      queueSeq: 999,
+      queuePrefix: "M",
+      createdBy: actorId,
+    });
+
+    const inv1000 = await createOrder(
+      db,
+      overflowOutlet.id,
+      actor,
+      orderInput({ packageId: pkg.id, customerName: "Seribu" }),
+    );
+    expect(inv1000.invoiceNo).toBe(`S-${dateStamp}-1000`);
+
+    const inv1001 = await createOrder(
+      db,
+      overflowOutlet.id,
+      actor,
+      orderInput({ packageId: pkg.id, customerName: "Seribu Satu" }),
+    );
+    expect(inv1001.invoiceNo).toBe(`S-${dateStamp}-1001`);
   });
 
   // type references keep imports used

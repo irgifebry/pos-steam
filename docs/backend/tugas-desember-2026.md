@@ -143,7 +143,7 @@ Catat hasil dan keputusan perubahan kontrak di dokumen ini (bagian "Status").
 - [x] B2 guard outlet (`requireOutlet` melempar `400 OUTLET_REQUIRED` pada route bertenant; constraint `NOT NULL` DB menyusul)
 - [x] B3 state machine pembayaran (tolak edit/cancel setelah bayar `409 ALREADY_PAID`, tambah `orders.paid_at`, hitung ulang `discount` saat edit, dukung `startProcess` atomik di `/payments`)
 - [x] B4 seed aman (insert-only, tidak mereset PIN/outlet, menolak `NODE_ENV=production` tanpa `SEED_ALLOW_PRODUCTION=1`)
-- [ ] B5 invoice > 999
+- [x] B5 invoice > 999 (parsing numerik `split_part` lewat `getMaxInvoiceSeq` di `orders` dan `sync`)
 - [ ] B6 laporan tanpa potongan
 - [ ] B7 index database
 - [ ] B8 race shift kas

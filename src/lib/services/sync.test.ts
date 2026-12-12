@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { createTestDatabase } from "@/lib/db/test-db";
 import type { AppDatabase } from "@/lib/db/schema";
-import { outlets, servicePackages, user as userTable } from "@/lib/db/schema";
+import { orders, outlets, servicePackages, user as userTable } from "@/lib/db/schema";
+import { jakartaDate } from "./orders";
 import { getSyncBootstrap, processSyncBatch } from "./sync";
 import type { SessionUser } from "@/lib/auth/session";
 
@@ -96,5 +97,36 @@ describe("sync service", () => {
     expect(result2.results[0].success).toBe(true);
     const orderId2 = (result2.results[0].data as { id: string }).id;
     expect(orderId2).toBe(orderId1);
+  });
+
+  it("getSyncBootstrap membaca lastInvoiceSeq >= 1000 dengan benar", async () => {
+    const today = jakartaDate();
+    const dateStamp = today.replaceAll("-", "");
+
+    await db.insert(orders).values([
+      {
+        outletId,
+        invoiceNo: `S-${dateStamp}-999`,
+        businessDate: today,
+        vehicleType: "motor",
+        status: "menunggu",
+        queueSeq: 999,
+        queuePrefix: "M",
+        createdBy: actor.id,
+      },
+      {
+        outletId,
+        invoiceNo: `S-${dateStamp}-1000`,
+        businessDate: today,
+        vehicleType: "motor",
+        status: "menunggu",
+        queueSeq: 1000,
+        queuePrefix: "M",
+        createdBy: actor.id,
+      },
+    ]);
+
+    const data = await getSyncBootstrap(db, outletId);
+    expect(data.todayCounters.lastInvoiceSeq).toBe(1000);
   });
 });
