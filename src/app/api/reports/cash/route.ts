@@ -31,7 +31,7 @@ export async function GET(request: Request) {
     let selisih: number | null = null;
 
     if (open) {
-      const cashIn = await getCurrentShiftCash(db, user.outletId, open.openedAt);
+      const cashIn = await getCurrentShiftCash(db, user.outletId, open.id);
       expectedCash = open.openingCash + cashIn;
       selisih = 0; // shift masih berjalan
     } else {

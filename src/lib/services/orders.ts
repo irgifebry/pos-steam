@@ -1,8 +1,9 @@
-import { and, asc, desc, eq, gte, inArray, lte, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, notInArray, sql } from "drizzle-orm";
 import {
   addons,
   auditLogs,
   banks,
+  cashShifts,
   customers,
   orderItems,
   orders,
@@ -185,6 +186,12 @@ async function resolvePayment(
   userId: string,
 ) {
   const data = orderPaymentInputSchema.parse(input);
+  const [openShift] = await db
+    .select({ id: cashShifts.id })
+    .from(cashShifts)
+    .where(and(eq(cashShifts.outletId, outletId), isNull(cashShifts.closedBy)))
+    .limit(1);
+  const shiftId = openShift?.id ?? null;
 
   if (data.method === "tunai") {
     const tender = data.cashReceived ?? grandTotal;
@@ -192,6 +199,7 @@ async function resolvePayment(
       throw new HttpError(400, "VALIDATION_ERROR", "Uang diterima kurang dari total");
     }
     return {
+      shiftId,
       method: "tunai",
       amount: grandTotal,
       tender,
@@ -228,6 +236,7 @@ async function resolvePayment(
   }
 
   return {
+    shiftId,
     method: "transfer",
     amount: grandTotal,
     tender: null,

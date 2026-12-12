@@ -57,6 +57,13 @@
       "when": 1797098377903,
       "tag": "0007_eager_colossus",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797098917193,
+      "tag": "0008_condemned_flatman",
+      "breakpoints": true
     }
   ]
 }

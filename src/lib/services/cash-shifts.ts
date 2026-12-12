@@ -1,7 +1,7 @@
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { auditLogs, cashShifts, orders, payments, user as userTable } from "@/lib/db/schema";
 import type { AppDatabase } from "@/lib/db/schema";
-import { HttpError } from "@/lib/http";
+import { HttpError, isUniqueViolation } from "@/lib/http";
 import { cashShiftCloseSchema, cashShiftOpenSchema } from "@/lib/schemas";
 import type { CashShiftClose, CashShiftOpen } from "@/lib/types";
 import { jakartaDate } from "./orders";
@@ -64,10 +64,12 @@ async function hydrate(
   }));
 }
 
-export async function getCurrentShiftCash(
-  db: AppDatabase,
+type Tx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+
+async function sumShiftCash(
+  db: AppDatabase | Tx,
   outletId: string,
-  openedAt: Date,
+  shiftId: string,
 ): Promise<number> {
   const [cashRow] = await db
     .select({ total: sql<number>`coalesce(sum(${payments.amount}), 0)` })
@@ -76,11 +78,20 @@ export async function getCurrentShiftCash(
     .where(
       and(
         eq(orders.outletId, outletId),
+        eq(payments.shiftId, shiftId),
         eq(payments.method, "tunai"),
-        gte(payments.createdAt, openedAt),
+        ne(orders.status, "dibatalkan"),
       ),
     );
   return Number(cashRow?.total ?? 0);
+}
+
+export async function getCurrentShiftCash(
+  db: AppDatabase,
+  outletId: string,
+  shiftId: string,
+): Promise<number> {
+  return sumShiftCash(db, outletId, shiftId);
 }
 
 export async function getCashShiftState(
@@ -108,37 +119,45 @@ export async function openCashShift(
   input: CashShiftOpen,
 ): Promise<CashShiftState> {
   const data = cashShiftOpenSchema.parse(input);
-  const [existing] = await db
-    .select({ id: cashShifts.id })
-    .from(cashShifts)
-    .where(and(eq(cashShifts.outletId, outletId), sql`${cashShifts.closedBy} is null`))
-    .limit(1);
 
-  if (existing) {
-    throw new HttpError(409, "SHIFT_OPEN", "Masih ada shift kas yang terbuka");
-  }
+  try {
+    await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({ id: cashShifts.id })
+        .from(cashShifts)
+        .where(and(eq(cashShifts.outletId, outletId), isNull(cashShifts.closedBy)))
+        .limit(1);
 
-  await db.transaction(async (tx) => {
-    const [shift] = await tx
-      .insert(cashShifts)
-      .values({
+      if (existing) {
+        throw new HttpError(409, "SHIFT_OPEN", "Masih ada shift kas yang terbuka");
+      }
+
+      const [shift] = await tx
+        .insert(cashShifts)
+        .values({
+          outletId,
+          date: jakartaDate(),
+          openedBy: actorId,
+          openingCash: data.openingCash,
+          note: data.note,
+        })
+        .returning({ id: cashShifts.id });
+
+      await tx.insert(auditLogs).values({
         outletId,
-        date: jakartaDate(),
-        openedBy: actorId,
-        openingCash: data.openingCash,
-        note: data.note,
-      })
-      .returning({ id: cashShifts.id });
-
-    await tx.insert(auditLogs).values({
-      outletId,
-      userId: actorId,
-      action: "cash_shift.open",
-      entity: "cash_shift",
-      entityId: shift.id,
-      after: { openingCash: data.openingCash },
+        userId: actorId,
+        action: "cash_shift.open",
+        entity: "cash_shift",
+        entityId: shift.id,
+        after: { openingCash: data.openingCash },
+      });
     });
-  });
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw new HttpError(409, "SHIFT_OPEN", "Masih ada shift kas yang terbuka");
+    }
+    throw error;
+  }
 
   return getCashShiftState(db, outletId);
 }
@@ -151,35 +170,25 @@ export async function closeCashShift(
   input: CashShiftClose,
 ): Promise<CashShiftState> {
   const data = cashShiftCloseSchema.parse(input);
-  const [shift] = await db
-    .select()
-    .from(cashShifts)
-    .where(and(eq(cashShifts.id, shiftId), eq(cashShifts.outletId, outletId)))
-    .limit(1);
-
-  if (!shift) {
-    throw new HttpError(404, "NOT_FOUND", "Shift kas tidak ditemukan");
-  }
-  if (shift.closedBy) {
-    throw new HttpError(409, "SHIFT_CLOSED", "Shift kas sudah ditutup");
-  }
-
-  const [cashRow] = await db
-    .select({ total: sql<number>`coalesce(sum(${payments.amount}), 0)` })
-    .from(payments)
-    .innerJoin(orders, eq(payments.orderId, orders.id))
-    .where(
-      and(
-        eq(orders.outletId, outletId),
-        eq(payments.method, "tunai"),
-        gte(payments.createdAt, shift.createdAt),
-      ),
-    );
-
-  const expectedCash = shift.openingCash + Number(cashRow?.total ?? 0);
-  const difference = data.closingCash - expectedCash;
 
   await db.transaction(async (tx) => {
+    const [shift] = await tx
+      .select()
+      .from(cashShifts)
+      .where(and(eq(cashShifts.id, shiftId), eq(cashShifts.outletId, outletId)))
+      .limit(1);
+
+    if (!shift) {
+      throw new HttpError(404, "NOT_FOUND", "Shift kas tidak ditemukan");
+    }
+    if (shift.closedBy) {
+      throw new HttpError(409, "SHIFT_CLOSED", "Shift kas sudah ditutup");
+    }
+
+    const cashIn = await sumShiftCash(tx, outletId, shift.id);
+    const expectedCash = shift.openingCash + cashIn;
+    const difference = data.closingCash - expectedCash;
+
     await tx
       .update(cashShifts)
       .set({

@@ -13,6 +13,7 @@ import {
 import { eq } from "drizzle-orm";
 import {
   getCashShiftState,
+  getCurrentShiftCash,
   openCashShift,
   closeCashShift,
 } from "./cash-shifts";
@@ -179,6 +180,82 @@ describe("cash shift service", () => {
 
     const closed = await closeCashShift(db, outletId, shift.id, actorId, { closingCash: 50000 });
     expect(closed.history[0].expectedCash).toBe(50000);
+    expect(closed.history[0].difference).toBe(0);
+  });
+
+  it("dua request openCashShift paralel menghasilkan satu sukses dan satu 409 SHIFT_OPEN", async () => {
+    const raceOutletId = "outlet-kas-race";
+    await db.insert(outlets).values({ id: raceOutletId, name: "Outlet Race" });
+
+    const results = await Promise.allSettled([
+      openCashShift(db, raceOutletId, actorId, cashInput({ openingCash: 10000 })),
+      openCashShift(db, raceOutletId, actorId, cashInput({ openingCash: 20000 })),
+    ]);
+
+    const fulfilled = results.filter((r) => r.status === "fulfilled");
+    const rejected = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].reason).toMatchObject({ status: 409, code: "SHIFT_OPEN" });
+  });
+
+  it("menghubungkan payment ke shift_id dan menghitung kas per shift bukan jendela waktu", async () => {
+    const linkOutletId = "outlet-kas-link";
+    await db.insert(outlets).values({ id: linkOutletId, name: "Outlet Shift Link" });
+    const [linkPkg] = await db
+      .insert(servicePackages)
+      .values({
+        outletId: linkOutletId,
+        name: "Paket Link",
+        vehicleType: "motor",
+        price: 15000,
+        durationMin: 15,
+        active: true,
+      })
+      .returning({ id: servicePackages.id });
+
+    const beforeShiftOrder = await createOrder(db, linkOutletId, actor, {
+      addons: [],
+      customerName: "Sebelum Shift",
+      customerPhone: "",
+      plate: "",
+      vehicleType: "motor",
+      packageId: linkPkg.id,
+      payment: { method: "tunai", cashReceived: 15000 },
+    });
+
+    const [beforePayment] = await db
+      .select()
+      .from(payments)
+      .where(eq(payments.orderId, beforeShiftOrder.id))
+      .limit(1);
+    expect(beforePayment.shiftId).toBeNull();
+
+    const opened = await openCashShift(db, linkOutletId, actorId, cashInput({ openingCash: 50000 }));
+    const shiftId = opened.open!.id;
+
+    const inShiftOrder = await createOrder(db, linkOutletId, actor, {
+      addons: [],
+      customerName: "Dalam Shift",
+      customerPhone: "",
+      plate: "",
+      vehicleType: "motor",
+      packageId: linkPkg.id,
+      payment: { method: "tunai", cashReceived: 20000 },
+    });
+
+    const [inShiftPayment] = await db
+      .select()
+      .from(payments)
+      .where(eq(payments.orderId, inShiftOrder.id))
+      .limit(1);
+    expect(inShiftPayment.shiftId).toBe(shiftId);
+
+    const currentCash = await getCurrentShiftCash(db, linkOutletId, shiftId);
+    expect(currentCash).toBe(15000);
+
+    const closed = await closeCashShift(db, linkOutletId, shiftId, actorId, { closingCash: 65000 });
+    expect(closed.history[0].expectedCash).toBe(65000);
     expect(closed.history[0].difference).toBe(0);
   });
 

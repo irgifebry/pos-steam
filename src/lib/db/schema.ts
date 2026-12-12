@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
 import {
   boolean,
   date,
@@ -10,6 +11,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { VehicleType } from "@/lib/types";
@@ -244,6 +246,7 @@ export const payments = pgTable("payments", {
   orderId: text("order_id")
     .notNull()
     .references(() => orders.id, { onDelete: "cascade" }),
+  shiftId: text("shift_id").references(() => cashShifts.id, { onDelete: "set null" }),
   method: text("method").notNull(),
   amount: integer("amount").notNull(),
   tender: integer("tender"),
@@ -256,25 +259,34 @@ export const payments = pgTable("payments", {
   ...timestamps(),
 }, (table) => [
   unique("payments_order_unique").on(table.orderId),
+  index("payments_shift_idx").on(table.shiftId),
 ]);
 
-export const cashShifts = pgTable("cash_shifts", {
-  id: id(),
-  outletId: text("outlet_id")
-    .notNull()
-    .references(() => outlets.id, { onDelete: "cascade" }),
-  date: date("date").notNull(),
-  openedBy: text("opened_by")
-    .notNull()
-    .references(() => user.id),
-  openingCash: integer("opening_cash").notNull().default(0),
-  closedBy: text("closed_by").references(() => user.id, { onDelete: "set null" }),
-  closingCash: integer("closing_cash"),
-  expectedCash: integer("expected_cash"),
-  difference: integer("difference"),
-  note: text("note"),
-  ...timestamps(),
-});
+export const cashShifts = pgTable(
+  "cash_shifts",
+  {
+    id: id(),
+    outletId: text("outlet_id")
+      .notNull()
+      .references(() => outlets.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    openedBy: text("opened_by")
+      .notNull()
+      .references(() => user.id),
+    openingCash: integer("opening_cash").notNull().default(0),
+    closedBy: text("closed_by").references(() => user.id, { onDelete: "set null" }),
+    closingCash: integer("closing_cash"),
+    expectedCash: integer("expected_cash"),
+    difference: integer("difference"),
+    note: text("note"),
+    ...timestamps(),
+  },
+  (table) => [
+    uniqueIndex("cash_shifts_outlet_open_unique")
+      .on(table.outletId)
+      .where(sql`${table.closedBy} is null`),
+  ],
+);
 
 export const auditLogs = pgTable(
   "audit_logs",
