@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/auth/session";
+import { requireOutlet, requireUser } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db/provider";
 import { HttpError, jsonError } from "@/lib/http";
 import { addonUpdateSchema } from "@/lib/schemas";
@@ -11,13 +11,14 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   try {
     await initializeServer();
     const user = await requireUser();
+    const outletId = requireOutlet(user);
     const { id } = await params;
 
     const body = await request.json().catch(() => {
       throw new HttpError(400, "INVALID_JSON", "Body permintaan tidak valid");
     });
     const input = addonUpdateSchema.parse(body);
-    const data = await updateAddon(getDatabase(), id, user.outletId ?? undefined, input);
+    const data = await updateAddon(getDatabase(), id, outletId, input);
 
     return Response.json({ data });
   } catch (error) {
@@ -29,9 +30,10 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
   try {
     await initializeServer();
     const user = await requireUser();
+    const outletId = requireOutlet(user);
     const { id } = await params;
 
-    await deactivateAddon(getDatabase(), id, user.outletId ?? undefined);
+    await deactivateAddon(getDatabase(), id, outletId);
 
     return Response.json({ data: { id } });
   } catch (error) {

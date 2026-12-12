@@ -7,7 +7,7 @@ import type { AppDatabase } from "@/lib/db/schema";
 import { createAuth } from "./config";
 import { createTestUser } from "./test-fixtures";
 import { setAuth } from "./provider";
-import { getSessionUser, requireUser } from "./session";
+import { getSessionUser, requireOutlet, requireUser } from "./session";
 
 const state = vi.hoisted(() => ({ headers: new Headers() }));
 
@@ -66,5 +66,33 @@ describe("session guard", () => {
     await db.update(userTable).set({ active: false }).where(eq(userTable.email, "budi@contoh.id"));
     expect(await getSessionUser()).toBeNull();
     await db.update(userTable).set({ active: true }).where(eq(userTable.email, "budi@contoh.id"));
+  });
+
+  it("requireOutlet melempar 400 OUTLET_REQUIRED bila outletId null", () => {
+    expect(() =>
+      requireOutlet({
+        id: "u1",
+        name: "Budi",
+        email: "budi@contoh.id",
+        role: "admin",
+        outletId: null,
+        phone: "",
+        active: true,
+      }),
+    ).toThrowError(expect.objectContaining({ status: 400, code: "OUTLET_REQUIRED" }));
+  });
+
+  it("requireOutlet mengembalikan outletId bila tersedia", () => {
+    expect(
+      requireOutlet({
+        id: "u1",
+        name: "Budi",
+        email: "budi@contoh.id",
+        role: "admin",
+        outletId: "x",
+        phone: "",
+        active: true,
+      }),
+    ).toBe("x");
   });
 });

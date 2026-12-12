@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/auth/session";
+import { requireOutlet, requireUser } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db/provider";
 import { HttpError, jsonError } from "@/lib/http";
 import { userUpdateSchema } from "@/lib/schemas";
@@ -11,13 +11,14 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   try {
     await initializeServer();
     const actor = await requireUser();
+    const outletId = requireOutlet(actor);
     const { id } = await params;
 
     const body = await request.json().catch(() => {
       throw new HttpError(400, "INVALID_JSON", "Body permintaan tidak valid");
     });
     const input = userUpdateSchema.parse(body);
-    const data = await updateUser(getDatabase(), id, input, actor.id, actor.outletId ?? undefined);
+    const data = await updateUser(getDatabase(), id, input, actor.id, outletId);
 
     return Response.json({ data });
   } catch (error) {

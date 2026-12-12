@@ -4,6 +4,7 @@ import { setDatabase } from "@/lib/db/provider";
 import { outlets } from "@/lib/db/schema";
 import type { AppDatabase } from "@/lib/db/schema";
 import { createAuth } from "@/lib/auth/config";
+import { createTestUser } from "@/lib/auth/test-fixtures";
 import { setAuth } from "@/lib/auth/provider";
 import { createUser } from "@/lib/services/users";
 import { GET, POST } from "./route";
@@ -19,6 +20,7 @@ describe("/api/users", () => {
   let auth: ReturnType<typeof createAuth>;
   let adminCookie: string;
   let kasirCookie: string;
+  let noOutletCookie: string;
 
   async function login(email: string, password: string): Promise<string> {
     const result = await auth.api.signInEmail({
@@ -67,6 +69,13 @@ describe("/api/users", () => {
 
     adminCookie = await login("admin-users@contoh.id", "123456");
     kasirCookie = await login("kasir-users@contoh.id", "123456");
+    noOutletCookie = (
+      await createTestUser(db, auth, {
+        email: "tanpa-outlet-users@contoh.id",
+        name: "Tanpa Outlet",
+        outletId: null,
+      })
+    ).cookie;
   });
 
   afterAll(async () => {
@@ -128,5 +137,31 @@ describe("/api/users", () => {
 
     expect(response.status).toBe(400);
     expect((await response.json()).error.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("menolak GET dan POST dengan 400 OUTLET_REQUIRED bila user tanpa outlet", async () => {
+    state.headers = new Headers({ cookie: noOutletCookie });
+
+    const getRes = await GET(new Request("http://localhost/api/users"));
+    expect(getRes.status).toBe(400);
+    expect((await getRes.json()).error.code).toBe("OUTLET_REQUIRED");
+
+    const lightRes = await GET(new Request("http://localhost/api/users?light=1"));
+    expect(lightRes.status).toBe(400);
+    expect((await lightRes.json()).error.code).toBe("OUTLET_REQUIRED");
+
+    const postRes = await POST(
+      new Request("http://localhost/api/users", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Baru",
+          email: "baru-no-outlet@contoh.id",
+          password: "123456",
+        }),
+      }),
+    );
+    expect(postRes.status).toBe(400);
+    expect((await postRes.json()).error.code).toBe("OUTLET_REQUIRED");
   });
 });

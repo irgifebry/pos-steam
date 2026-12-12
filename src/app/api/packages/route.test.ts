@@ -19,6 +19,7 @@ describe("/api/packages", () => {
   let outletId: string;
   let adminCookie: string;
   let kasirCookie: string;
+  let noOutletCookie: string;
 
   beforeAll(async () => {
     process.env.DATABASE_URL = "postgresql://user:pass@localhost:5432/postgres";
@@ -51,6 +52,13 @@ describe("/api/packages", () => {
         email: "kasir-route@contoh.id",
         name: "Kasir",
         outletId,
+      })
+    ).cookie;
+    noOutletCookie = (
+      await createTestUser(db, auth, {
+        email: "tanpa-outlet-pkg@contoh.id",
+        name: "Tanpa Outlet",
+        outletId: null,
       })
     ).cookie;
   });
@@ -124,5 +132,24 @@ describe("/api/packages", () => {
       new Request("http://localhost/api/packages?vehicleType=truk"),
     );
     expect(response.status).toBe(400);
+  });
+
+  it("menolak GET dan POST dengan 400 OUTLET_REQUIRED bila user tanpa outlet", async () => {
+    state.headers = new Headers({ cookie: noOutletCookie });
+
+    const getRes = await GET(new Request("http://localhost/api/packages"));
+    expect(getRes.status).toBe(400);
+    expect((await getRes.json()).error.code).toBe("OUTLET_REQUIRED");
+
+    const postRes = await POST(
+      postRequest({
+        name: "Paket Tanpa Outlet",
+        vehicleType: "motor",
+        price: 25000,
+        durationMin: 20,
+      }),
+    );
+    expect(postRes.status).toBe(400);
+    expect((await postRes.json()).error.code).toBe("OUTLET_REQUIRED");
   });
 });

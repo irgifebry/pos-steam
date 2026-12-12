@@ -1,5 +1,5 @@
 import { getAuth } from "@/lib/auth/provider";
-import { requireUser } from "@/lib/auth/session";
+import { requireOutlet, requireUser } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db/provider";
 import { HttpError, jsonError } from "@/lib/http";
 import { userCreateSchema } from "@/lib/schemas";
@@ -12,17 +12,18 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const light = url.searchParams.get("light") === "1";
 
+    const user = await requireUser();
+    const outletId = requireOutlet(user);
+
     if (light) {
-      const user = await requireUser();
-      const data = await listUserSummaries(getDatabase(), user.outletId ?? undefined);
+      const data = await listUserSummaries(getDatabase(), outletId);
       return Response.json({ data });
     }
 
-    const user = await requireUser();
     const includeInactive = url.searchParams.get("includeInactive") !== "false";
     const data = await listUsers(getDatabase(), {
       includeInactive,
-      outletId: user.outletId ?? undefined,
+      outletId,
     });
     return Response.json({ data });
   } catch (error) {
@@ -34,6 +35,7 @@ export async function POST(request: Request) {
   try {
     await initializeServer();
     const user = await requireUser();
+    const outletId = requireOutlet(user);
 
     const body = await request.json().catch(() => {
       throw new HttpError(400, "INVALID_JSON", "Body permintaan tidak valid");
@@ -42,7 +44,7 @@ export async function POST(request: Request) {
     const data = await createUser(
       getDatabase(),
       getAuth(),
-      { ...input, outletId: user.outletId },
+      { ...input, outletId },
       user.id,
     );
 

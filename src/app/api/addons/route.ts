@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/auth/session";
+import { requireOutlet, requireUser } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db/provider";
 import { HttpError, jsonError } from "@/lib/http";
 import { addonInputSchema } from "@/lib/schemas";
@@ -16,10 +16,11 @@ export async function GET(request: Request) {
   try {
     await initializeServer();
     const user = await requireUser();
+    const outletId = requireOutlet(user);
     const url = new URL(request.url);
 
     const data = await listAddons(getDatabase(), {
-      outletId: user.outletId ?? undefined,
+      outletId,
       vehicleType: parseVehicleType(url.searchParams.get("vehicleType")),
       includeInactive: url.searchParams.get("includeInactive") === "true",
     });
@@ -34,12 +35,13 @@ export async function POST(request: Request) {
   try {
     await initializeServer();
     const user = await requireUser();
+    const outletId = requireOutlet(user);
 
     const body = await request.json().catch(() => {
       throw new HttpError(400, "INVALID_JSON", "Body permintaan tidak valid");
     });
     const input = addonInputSchema.parse(body);
-    const data = await createAddon(getDatabase(), user.outletId ?? "", input);
+    const data = await createAddon(getDatabase(), outletId, input);
 
     return Response.json({ data }, { status: 201 });
   } catch (error) {

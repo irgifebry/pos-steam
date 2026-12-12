@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/auth/session";
+import { requireOutlet, requireUser } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db/provider";
 import { HttpError, jsonError } from "@/lib/http";
 import { bankInputSchema } from "@/lib/schemas";
@@ -9,11 +9,10 @@ export async function GET(request: Request) {
   try {
     await initializeServer();
     const user = await requireUser();
+    const outletId = requireOutlet(user);
     const includeInactive =
       new URL(request.url).searchParams.get("includeInactive") === "true";
-    const data = user.outletId
-      ? await listBanks(getDatabase(), user.outletId, { includeInactive })
-      : [];
+    const data = await listBanks(getDatabase(), outletId, { includeInactive });
     return Response.json({ data });
   } catch (error) {
     return jsonError(error);
@@ -24,12 +23,13 @@ export async function POST(request: Request) {
   try {
     await initializeServer();
     const user = await requireUser();
+    const outletId = requireOutlet(user);
 
     const body = await request.json().catch(() => {
       throw new HttpError(400, "INVALID_JSON", "Body permintaan tidak valid");
     });
     const input = bankInputSchema.parse(body);
-    const data = await createBank(getDatabase(), user.outletId ?? "", input);
+    const data = await createBank(getDatabase(), outletId, input);
 
     return Response.json({ data }, { status: 201 });
   } catch (error) {

@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/auth/session";
+import { requireOutlet, requireUser } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db/provider";
 import { HttpError, jsonError } from "@/lib/http";
 import { outletUpdateSchema } from "@/lib/schemas";
@@ -9,7 +9,8 @@ export async function GET() {
   try {
     await initializeServer();
     const user = await requireUser();
-    const data = await listOutlets(getDatabase(), user.outletId ?? undefined);
+    const outletId = requireOutlet(user);
+    const data = await listOutlets(getDatabase(), outletId);
     return Response.json({ data });
   } catch (error) {
     return jsonError(error);
@@ -20,15 +21,13 @@ export async function PATCH(request: Request) {
   try {
     await initializeServer();
     const user = await requireUser();
-    if (!user.outletId) {
-      throw new HttpError(400, "OUTLET_REQUIRED", "Pengguna belum terhubung ke outlet");
-    }
+    const outletId = requireOutlet(user);
 
     const body = await request.json().catch(() => {
       throw new HttpError(400, "INVALID_JSON", "Body permintaan tidak valid");
     });
     const input = outletUpdateSchema.parse(body);
-    const data = await updateOutlet(getDatabase(), user.outletId, input);
+    const data = await updateOutlet(getDatabase(), outletId, input);
 
     return Response.json({ data });
   } catch (error) {

@@ -41,3 +41,10 @@ export async function requireUser(): Promise<SessionUser> {
   }
   return user;
 }
+
+export function requireOutlet(user: SessionUser): string {
+  if (!user.outletId) {
+    throw new HttpError(400, "OUTLET_REQUIRED", "Pengguna belum terhubung ke outlet");
+  }
+  return user.outletId;
+}
