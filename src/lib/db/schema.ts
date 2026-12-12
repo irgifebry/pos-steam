@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   boolean,
   date,
+  index,
   integer,
   jsonb,
   numeric,
@@ -212,22 +213,31 @@ export const orders = pgTable(
       table.vehicleType,
       table.queueSeq,
     ),
+    index("orders_outlet_date_status_idx").on(
+      table.outletId,
+      table.businessDate,
+      table.status,
+    ),
   ],
 );
 
-export const orderItems = pgTable("order_items", {
-  id: id(),
-  orderId: text("order_id")
-    .notNull()
-    .references(() => orders.id, { onDelete: "cascade" }),
-  kind: text("kind").notNull(),
-  refId: text("ref_id"),
-  nameSnapshot: text("name_snapshot").notNull(),
-  priceSnapshot: integer("price_snapshot").notNull(),
-  qty: integer("qty").notNull().default(1),
-  subtotal: integer("subtotal").notNull(),
-  ...timestamps(),
-});
+export const orderItems = pgTable(
+  "order_items",
+  {
+    id: id(),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    refId: text("ref_id"),
+    nameSnapshot: text("name_snapshot").notNull(),
+    priceSnapshot: integer("price_snapshot").notNull(),
+    qty: integer("qty").notNull().default(1),
+    subtotal: integer("subtotal").notNull(),
+    ...timestamps(),
+  },
+  (table) => [index("order_items_order_idx").on(table.orderId)],
+);
 
 export const payments = pgTable("payments", {
   id: id(),
@@ -266,16 +276,23 @@ export const cashShifts = pgTable("cash_shifts", {
   ...timestamps(),
 });
 
-export const auditLogs = pgTable("audit_logs", {
-  id: id(),
-  outletId: text("outlet_id").references(() => outlets.id, { onDelete: "set null" }),
-  userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
-  action: text("action").notNull(),
-  entity: text("entity").notNull(),
-  entityId: text("entity_id"),
-  before: jsonb("before"),
-  after: jsonb("after"),
-  ...timestamps(),
-});
+export const auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: id(),
+    outletId: text("outlet_id").references(() => outlets.id, { onDelete: "set null" }),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    action: text("action").notNull(),
+    entity: text("entity").notNull(),
+    entityId: text("entity_id"),
+    before: jsonb("before"),
+    after: jsonb("after"),
+    ...timestamps(),
+  },
+  (table) => [
+    index("audit_logs_outlet_created_idx").on(table.outletId, table.createdAt.desc()),
+    index("audit_logs_entity_idx").on(table.entity, table.entityId),
+  ],
+);
 
 export type AppDatabase = NodePgDatabase<typeof import("./schema")>;

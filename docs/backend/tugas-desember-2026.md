@@ -145,7 +145,7 @@ Catat hasil dan keputusan perubahan kontrak di dokumen ini (bagian "Status").
 - [x] B4 seed aman (insert-only, tidak mereset PIN/outlet, menolak `NODE_ENV=production` tanpa `SEED_ALLOW_PRODUCTION=1`)
 - [x] B5 invoice > 999 (parsing numerik `split_part` lewat `getMaxInvoiceSeq` di `orders` dan `sync`)
 - [x] B6 laporan tanpa potongan (agregasi SQL untuk omzet, dashboard, paket, add-on, metode pembayaran, kas; pagination + `meta.total` di `/api/orders` dan `/api/reports/transactions`)
-- [ ] B7 index database
+- [x] B7 index database (migrasi `0007`: `order_items_order_idx`, `audit_logs_outlet_created_idx`, `audit_logs_entity_idx`, `orders_outlet_date_status_idx`)
 - [ ] B8 race shift kas
 - [ ] B9 deploy backend terbaru (referensi transfer opsional)
 - [ ] B10 proofUrl di API dan Excel

@@ -46,4 +46,47 @@ describe("migrasi skema", () => {
     );
     expect(result.rows.length).toBeGreaterThan(0);
   });
+
+  it("membuat index jalur panas dan EXPLAIN memakainya", async () => {
+    const idxResult = await db.execute<{ indexname: string }>(
+      sql`select indexname from pg_indexes where schemaname = 'public'`,
+    );
+    const names = idxResult.rows.map((row) => row.indexname);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "order_items_order_idx",
+        "audit_logs_outlet_created_idx",
+        "audit_logs_entity_idx",
+        "orders_outlet_date_status_idx",
+      ]),
+    );
+
+    const plans = await db.transaction(async (tx) => {
+      await tx.execute(sql`set local enable_seqscan = off`);
+      const itemPlan = await tx.execute<{ "QUERY PLAN": string }>(
+        sql`explain select * from order_items where order_id = 'ord-1'`,
+      );
+      const auditOutletPlan = await tx.execute<{ "QUERY PLAN": string }>(
+        sql`explain select * from audit_logs where outlet_id = 'out-1' order by created_at desc limit 50`,
+      );
+      const auditEntityPlan = await tx.execute<{ "QUERY PLAN": string }>(
+        sql`explain select * from audit_logs where entity = 'order' and entity_id = 'ord-1'`,
+      );
+      const ordersPlan = await tx.execute<{ "QUERY PLAN": string }>(
+        sql`explain select * from orders where outlet_id = 'out-1' and business_date = '2026-12-13' and status = 'menunggu'`,
+      );
+
+      return {
+        item: itemPlan.rows.map((r) => r["QUERY PLAN"]).join("\n"),
+        auditOutlet: auditOutletPlan.rows.map((r) => r["QUERY PLAN"]).join("\n"),
+        auditEntity: auditEntityPlan.rows.map((r) => r["QUERY PLAN"]).join("\n"),
+        orders: ordersPlan.rows.map((r) => r["QUERY PLAN"]).join("\n"),
+      };
+    });
+
+    expect(plans.item).toContain("order_items_order_idx");
+    expect(plans.auditOutlet).toContain("audit_logs_outlet_created_idx");
+    expect(plans.auditEntity).toContain("audit_logs_entity_idx");
+    expect(plans.orders).toContain("orders_outlet_date_status_idx");
+  });
 });
