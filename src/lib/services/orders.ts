@@ -71,6 +71,7 @@ export type OrderView = {
   createdAt: Date;
   startedAt: Date | null;
   finishedAt: Date | null;
+  paidAt: Date | null;
   cancelledReason: string | null;
   packageName: string;
   packagePrice: number;
@@ -131,6 +132,35 @@ function normalizePlate(value: string): string {
 
 function toQueuePrefix(vehicleType: string): string {
   return vehicleType === "mobil" ? "C" : "M";
+}
+
+function resolvePackagePrice(
+  pkg: {
+    name: string;
+    price: number;
+    royaltyPrice: number | null;
+    ojolPrice: number | null;
+  },
+  opts: { royalty?: boolean; ojol?: boolean },
+): number {
+  const isReguler = /reguler/i.test(pkg.name);
+  if (opts.royalty) {
+    return isReguler ? 0 : (pkg.royaltyPrice ?? pkg.price);
+  }
+  if (opts.ojol) {
+    return pkg.ojolPrice ?? pkg.price;
+  }
+  return pkg.price;
+}
+
+async function hasOrderPayment(tx: Tx, orderId: string, paidAt: Date | null): Promise<boolean> {
+  if (paidAt) return true;
+  const [payment] = await tx
+    .select({ id: payments.id })
+    .from(payments)
+    .where(eq(payments.orderId, orderId))
+    .limit(1);
+  return Boolean(payment);
 }
 
 async function resolvePayment(
@@ -392,6 +422,7 @@ async function hydrateOrders(
       createdAt: row.createdAt,
       startedAt: row.startedAt,
       finishedAt: row.finishedAt,
+      paidAt: row.paidAt ?? payment?.verifiedAt ?? null,
       cancelledReason: row.cancelledReason,
       packageName: packageItem?.nameSnapshot ?? "Paket",
       packagePrice: packageItem?.priceSnapshot ?? 0,
@@ -419,7 +450,7 @@ async function hydrateOrders(
             verifiedAt: payment.verifiedAt,
           }
         : null,
-      paid: Boolean(payment),
+      paid: Boolean(payment || row.paidAt),
       createdBy: row.createdBy,
       createdByName: nameById.get(row.createdBy) ?? "Kasir",
     };
@@ -556,22 +587,10 @@ export async function createOrder(
           const addon = addonById.get(line.addonId);
           return sum + (addon ? addon.price * line.qty : 0);
         }, 0);
-        // ROYALTY: paket Reguler gratis; paket lain pakai harga ROYALTY yang
-        // diatur admin per paket. Add-on tetap harga normal. ROYALTY menang
-        // bila kedua flag aktif.
-        // OJOL: pakai harga OJOL yang diatur admin per paket (boleh 0).
-        // Tidak ada aturan gratis-Reguler otomatis; fallback ke harga normal.
-        const isReguler = /reguler/i.test(pkg.name);
-        const packagePrice = data.royalty
-          ? isReguler
-            ? 0
-            : (pkg.royaltyPrice ?? pkg.price)
-          : data.ojol
-            ? (pkg.ojolPrice ?? pkg.price)
-            : pkg.price;
+        const packagePrice = resolvePackagePrice(pkg, data);
         const subtotal = packagePrice + addonSubtotal;
         const tax = Math.round((subtotal * Number(outlet.taxPercent)) / 100);
-        const discount = pkg.price - packagePrice;
+        const discount = Math.max(0, pkg.price - packagePrice);
         const grandTotal = subtotal + tax;
 
         const payment = data.payment
@@ -598,6 +617,7 @@ export async function createOrder(
             tax,
             discount,
             grandTotal,
+            paidAt: payment ? payment.verifiedAt : null,
             createdBy: actor.id,
           })
           .returning();
@@ -674,25 +694,29 @@ export async function updateOrder(
 ): Promise<OrderView> {
   const data = orderUpdateSchema.parse(input);
 
-  const [order] = await db
-    .select()
-    .from(orders)
-    .where(and(eq(orders.id, orderId), eq(orders.outletId, outletId)))
-    .limit(1);
-
-  if (!order) {
-    throw new HttpError(404, "NOT_FOUND", "Transaksi tidak ditemukan");
-  }
-
-  if (order.status !== "menunggu") {
-    throw new HttpError(
-      409,
-      "INVALID_STATUS",
-      "Perubahan pesanan hanya bisa dilakukan saat status menunggu",
-    );
-  }
-
   await db.transaction(async (tx) => {
+    const [order] = await tx
+      .select()
+      .from(orders)
+      .where(and(eq(orders.id, orderId), eq(orders.outletId, outletId)))
+      .limit(1);
+
+    if (!order) {
+      throw new HttpError(404, "NOT_FOUND", "Transaksi tidak ditemukan");
+    }
+
+    if (order.status !== "menunggu") {
+      throw new HttpError(
+        409,
+        "INVALID_STATUS",
+        "Perubahan pesanan hanya bisa dilakukan saat status menunggu",
+      );
+    }
+
+    if (await hasOrderPayment(tx, orderId, order.paidAt)) {
+      throw new HttpError(409, "ALREADY_PAID", "Pesanan yang sudah dibayar tidak dapat diubah");
+    }
+
     const [outlet] = await tx
       .select()
       .from(outlets)
@@ -773,8 +797,20 @@ export async function updateOrder(
       return sum + (addon ? addon.price * line.qty : 0);
     }, 0);
 
-    const subtotal = pkg.price + addonSubtotal;
+    const hasPricingOverride = data.royalty !== undefined || data.ojol !== undefined;
+    const samePackageWithDiscount =
+      targetPackageId === currentPackageItem?.refId &&
+      currentPackageItem !== undefined &&
+      order.discount > 0;
+    const packagePrice = hasPricingOverride
+      ? resolvePackagePrice(pkg, { royalty: data.royalty, ojol: data.ojol })
+      : samePackageWithDiscount
+        ? currentPackageItem.priceSnapshot
+        : pkg.price;
+
+    const subtotal = packagePrice + addonSubtotal;
     const tax = Math.round((subtotal * Number(outlet?.taxPercent ?? 0)) / 100);
+    const discount = Math.max(0, pkg.price - packagePrice);
     const grandTotal = subtotal + tax;
 
     await tx.delete(orderItems).where(eq(orderItems.orderId, orderId));
@@ -785,9 +821,9 @@ export async function updateOrder(
         kind: "package",
         refId: pkg.id,
         nameSnapshot: pkg.name,
-        priceSnapshot: pkg.price,
+        priceSnapshot: packagePrice,
         qty: 1,
-        subtotal: pkg.price,
+        subtotal: packagePrice,
       },
       ...targetAddons.map((line) => {
         const addon = addonById.get(line.addonId)!;
@@ -806,6 +842,7 @@ export async function updateOrder(
     const updateFields: Partial<typeof orders.$inferInsert> = {
       total: subtotal,
       tax,
+      discount,
       grandTotal,
     };
     if (data.customerName !== undefined) updateFields.customerName = data.customerName.trim();
@@ -822,10 +859,12 @@ export async function updateOrder(
       entityId: orderId,
       before: {
         total: order.total,
+        discount: order.discount,
         grandTotal: order.grandTotal,
       },
       after: {
         total: subtotal,
+        discount,
         grandTotal,
       },
     });
@@ -842,52 +881,49 @@ export async function updateOrderStatus(
   input: OrderStatusUpdate,
 ): Promise<OrderView> {
   const data = orderStatusSchema.parse(input);
-  const [order] = await db
-    .select()
-    .from(orders)
-    .where(and(eq(orders.id, orderId), eq(orders.outletId, outletId)))
-    .limit(1);
 
-  if (!order) {
-    throw new HttpError(404, "NOT_FOUND", "Transaksi tidak ditemukan");
-  }
-  if (order.status === "paid" || order.status === "dibatalkan") {
-    throw new HttpError(409, "INVALID_STATUS", "Transaksi ini sudah selesai");
-  }
+  await db.transaction(async (tx) => {
+    const [order] = await tx
+      .select()
+      .from(orders)
+      .where(and(eq(orders.id, orderId), eq(orders.outletId, outletId)))
+      .limit(1);
 
-  const allowed =
-    (order.status === "menunggu" && data.status === "proses") ||
-    (order.status === "proses" && data.status === "selesai");
-  if (!allowed) {
-    throw new HttpError(409, "INVALID_STATUS", "Perubahan status tidak valid");
-  }
+    if (!order) {
+      throw new HttpError(404, "NOT_FOUND", "Transaksi tidak ditemukan");
+    }
+    if (order.status === "paid" || order.status === "dibatalkan") {
+      throw new HttpError(409, "INVALID_STATUS", "Transaksi ini sudah selesai");
+    }
 
-  const [payment] = await db
-    .select({ id: payments.id })
-    .from(payments)
-    .where(eq(payments.orderId, orderId))
-    .limit(1);
+    const allowed =
+      (order.status === "menunggu" && data.status === "proses") ||
+      (order.status === "proses" && data.status === "selesai");
+    if (!allowed) {
+      throw new HttpError(409, "INVALID_STATUS", "Perubahan status tidak valid");
+    }
 
-  const nextStatus =
-    data.status === "selesai" && payment ? "paid" : data.status;
+    const paid = await hasOrderPayment(tx, orderId, order.paidAt);
+    const nextStatus = data.status === "selesai" && paid ? "paid" : data.status;
 
-  await db
-    .update(orders)
-    .set({
-      status: nextStatus,
-      startedAt: data.status === "proses" ? new Date() : order.startedAt,
-      finishedAt: data.status === "selesai" ? new Date() : order.finishedAt,
-    })
-    .where(eq(orders.id, orderId));
+    await tx
+      .update(orders)
+      .set({
+        status: nextStatus,
+        startedAt: data.status === "proses" ? new Date() : order.startedAt,
+        finishedAt: data.status === "selesai" ? new Date() : order.finishedAt,
+      })
+      .where(eq(orders.id, orderId));
 
-  await db.insert(auditLogs).values({
-    outletId,
-    userId: actor.id,
-    action: "order.status",
-    entity: "order",
-    entityId: orderId,
-    before: { status: order.status },
-    after: { status: nextStatus },
+    await tx.insert(auditLogs).values({
+      outletId,
+      userId: actor.id,
+      action: "order.status",
+      entity: "order",
+      entityId: orderId,
+      before: { status: order.status },
+      after: { status: nextStatus },
+    });
   });
 
   return getOrder(db, orderId, outletId);
@@ -900,49 +936,74 @@ export async function addOrderPayment(
   actor: SessionUser,
   input: OrderPaymentInput,
 ): Promise<OrderView> {
-  const [order] = await db
-    .select()
-    .from(orders)
-    .where(and(eq(orders.id, orderId), eq(orders.outletId, outletId)))
-    .limit(1);
+  const parsed = orderPaymentInputSchema.parse(input);
 
-  if (!order) {
-    throw new HttpError(404, "NOT_FOUND", "Transaksi tidak ditemukan");
-  }
-  if (order.status === "dibatalkan") {
-    throw new HttpError(409, "INVALID_STATUS", "Transaksi sudah dibatalkan");
-  }
-  if (order.status === "paid") {
-    throw new HttpError(409, "ALREADY_PAID", "Transaksi sudah dibayar");
-  }
+  try {
+    await db.transaction(async (tx) => {
+      const [order] = await tx
+        .select()
+        .from(orders)
+        .where(and(eq(orders.id, orderId), eq(orders.outletId, outletId)))
+        .limit(1);
 
-  const [existing] = await db
-    .select({ id: payments.id })
-    .from(payments)
-    .where(eq(payments.orderId, orderId))
-    .limit(1);
-  if (existing) {
-    throw new HttpError(409, "ALREADY_PAID", "Transaksi sudah dibayar");
-  }
+      if (!order) {
+        throw new HttpError(404, "NOT_FOUND", "Transaksi tidak ditemukan");
+      }
+      if (order.status === "dibatalkan") {
+        throw new HttpError(409, "INVALID_STATUS", "Transaksi sudah dibatalkan");
+      }
+      if (order.status === "paid") {
+        throw new HttpError(409, "ALREADY_PAID", "Transaksi sudah dibayar");
+      }
+      if (await hasOrderPayment(tx, orderId, order.paidAt)) {
+        throw new HttpError(409, "ALREADY_PAID", "Transaksi sudah dibayar");
+      }
+      if (parsed.startProcess && order.status !== "menunggu") {
+        throw new HttpError(
+          409,
+          "INVALID_STATUS",
+          "Transaksi harus berstatus menunggu untuk mulai diproses",
+        );
+      }
 
-  const payment = await resolvePayment(db, outletId, order.grandTotal, input, actor.id);
+      const payment = await resolvePayment(tx, outletId, order.grandTotal, parsed, actor.id);
+      await tx.insert(payments).values({ orderId, ...payment });
 
-  await db.transaction(async (tx) => {
-    await tx.insert(payments).values({ orderId, ...payment });
-    // Pembayaran saat "Mulai Cuci" (status menunggu/proses) tidak mengubah status,
-    // agar alur menunggu → proses → selesai tetap berjalan. Status otomatis menjadi
-    // "paid" saat order mencapai "selesai" (lihat updateOrderStatus).
-    const nextStatus = order.status === "selesai" ? "paid" : order.status;
-    await tx.update(orders).set({ status: nextStatus }).where(eq(orders.id, orderId));
-    await tx.insert(auditLogs).values({
-      outletId,
-      userId: actor.id,
-      action: "order.payment",
-      entity: "order",
-      entityId: orderId,
-      after: { method: payment.method, amount: payment.amount },
+      const nextStatus = parsed.startProcess
+        ? "proses"
+        : order.status === "selesai"
+          ? "paid"
+          : order.status;
+
+      await tx
+        .update(orders)
+        .set({
+          status: nextStatus,
+          paidAt: payment.verifiedAt,
+          startedAt: parsed.startProcess ? new Date() : order.startedAt,
+        })
+        .where(eq(orders.id, orderId));
+
+      await tx.insert(auditLogs).values({
+        outletId,
+        userId: actor.id,
+        action: "order.payment",
+        entity: "order",
+        entityId: orderId,
+        after: {
+          method: payment.method,
+          amount: payment.amount,
+          status: nextStatus,
+          started: Boolean(parsed.startProcess),
+        },
+      });
     });
-  });
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw new HttpError(409, "ALREADY_PAID", "Transaksi sudah dibayar");
+    }
+    throw error;
+  }
 
   return getOrder(db, orderId, outletId);
 }
@@ -955,36 +1016,46 @@ export async function cancelOrder(
   input: OrderCancel,
 ): Promise<OrderView> {
   const data = orderCancelSchema.parse(input);
-  const [order] = await db
-    .select()
-    .from(orders)
-    .where(and(eq(orders.id, orderId), eq(orders.outletId, outletId)))
-    .limit(1);
 
-  if (!order) {
-    throw new HttpError(404, "NOT_FOUND", "Transaksi tidak ditemukan");
-  }
-  if (order.status === "paid" || order.status === "dibatalkan") {
-    throw new HttpError(409, "INVALID_STATUS", "Transaksi tidak dapat dibatalkan");
-  }
+  await db.transaction(async (tx) => {
+    const [order] = await tx
+      .select()
+      .from(orders)
+      .where(and(eq(orders.id, orderId), eq(orders.outletId, outletId)))
+      .limit(1);
 
-  await db
-    .update(orders)
-    .set({
-      status: "dibatalkan",
-      cancelledReason: data.reason,
-      cancelledBy: actor.id,
-    })
-    .where(eq(orders.id, orderId));
+    if (!order) {
+      throw new HttpError(404, "NOT_FOUND", "Transaksi tidak ditemukan");
+    }
+    if (order.status === "paid" || order.status === "dibatalkan") {
+      throw new HttpError(409, "INVALID_STATUS", "Transaksi tidak dapat dibatalkan");
+    }
+    if (await hasOrderPayment(tx, orderId, order.paidAt)) {
+      throw new HttpError(
+        409,
+        "ALREADY_PAID",
+        "Transaksi yang sudah dibayar tidak dapat dibatalkan",
+      );
+    }
 
-  await db.insert(auditLogs).values({
-    outletId,
-    userId: actor.id,
-    action: "order.cancel",
-    entity: "order",
-    entityId: orderId,
-    before: { status: order.status },
-    after: { status: "dibatalkan", reason: data.reason },
+    await tx
+      .update(orders)
+      .set({
+        status: "dibatalkan",
+        cancelledReason: data.reason,
+        cancelledBy: actor.id,
+      })
+      .where(eq(orders.id, orderId));
+
+    await tx.insert(auditLogs).values({
+      outletId,
+      userId: actor.id,
+      action: "order.cancel",
+      entity: "order",
+      entityId: orderId,
+      before: { status: order.status },
+      after: { status: "dibatalkan", reason: data.reason },
+    });
   });
 
   return getOrder(db, orderId, outletId);

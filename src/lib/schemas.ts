@@ -117,6 +117,7 @@ export const orderPaymentInputSchema = z.object({
   bankId: z.string().min(1).optional(),
   referenceNo: z.string().trim().max(100).optional(),
   proofUrl: z.string().max(8_000_000).optional(),
+  startProcess: z.boolean().optional(),
 });
 
 export const orderCreateSchema = z.object({
@@ -140,6 +141,8 @@ export const orderUpdateSchema = z.object({
   customerName: z.string().trim().max(80).optional(),
   customerPhone: z.string().trim().max(30).optional(),
   plate: z.string().trim().max(20).optional(),
+  royalty: z.boolean().optional(),
+  ojol: z.boolean().optional(),
 });
 
 export const orderStatusSchema = z.object({

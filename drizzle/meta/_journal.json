@@ -43,6 +43,13 @@
       "when": 1795392063918,
       "tag": "0005_chief_lester",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797096445464,
+      "tag": "0006_powerful_absorbing_man",
+      "breakpoints": true
     }
   ]
 }

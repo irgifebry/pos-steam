@@ -141,7 +141,7 @@ Catat hasil dan keputusan perubahan kontrak di dokumen ini (bagian "Status").
 
 - [x] B1 sign-up publik (sign-up publik dimatikan, akun dibuat lewat `POST /api/users` dengan default `active: false`; tanpa role baru / `requireAdmin` di irisan ini)
 - [x] B2 guard outlet (`requireOutlet` melempar `400 OUTLET_REQUIRED` pada route bertenant; constraint `NOT NULL` DB menyusul)
-- [ ] B3 state machine pembayaran
+- [x] B3 state machine pembayaran (tolak edit/cancel setelah bayar `409 ALREADY_PAID`, tambah `orders.paid_at`, hitung ulang `discount` saat edit, dukung `startProcess` atomik di `/payments`)
 - [x] B4 seed aman (insert-only, tidak mereset PIN/outlet, menolak `NODE_ENV=production` tanpa `SEED_ALLOW_PRODUCTION=1`)
 - [ ] B5 invoice > 999
 - [ ] B6 laporan tanpa potongan

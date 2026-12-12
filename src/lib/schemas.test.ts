@@ -3,6 +3,8 @@ import {
   addonInputSchema,
   bankInputSchema,
   orderCreateSchema,
+  orderPaymentInputSchema,
+  orderUpdateSchema,
   outletInputSchema,
   servicePackageInputSchema,
   userInputSchema,
@@ -139,5 +141,20 @@ describe("bankInputSchema", () => {
   it("mewajibkan nomor rekening dan nama pemilik", () => {
     const result = bankInputSchema.safeParse({ name: "BCA" });
     expect(result.success).toBe(false);
+  });
+});
+
+describe("orderPaymentInputSchema", () => {
+  it("menerima startProcess opsional", () => {
+    const parsed = orderPaymentInputSchema.parse({ method: "tunai", startProcess: true });
+    expect(parsed.startProcess).toBe(true);
+  });
+});
+
+describe("orderUpdateSchema", () => {
+  it("menerima royalty dan ojol opsional", () => {
+    const parsed = orderUpdateSchema.parse({ royalty: true, ojol: false });
+    expect(parsed.royalty).toBe(true);
+    expect(parsed.ojol).toBe(false);
   });
 });

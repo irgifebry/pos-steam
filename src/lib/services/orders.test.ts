@@ -453,6 +453,135 @@ describe("order service", () => {
     expect(order.discount).toBe(20000);
   });
 
+  it("menolak cancelOrder saat order sudah dibayar di status menunggu atau proses", async () => {
+    const waitingPaid = await createOrder(
+      db,
+      outletId,
+      actor,
+      orderInput({
+        customerName: "Batal Setelah Bayar",
+        payment: { method: "tunai", cashReceived: 30000 },
+      }),
+    );
+
+    await expect(
+      cancelOrder(db, waitingPaid.id, outletId, actor, { reason: "Salah pencet" }),
+    ).rejects.toMatchObject({ status: 409, code: "ALREADY_PAID" });
+
+    await updateOrderStatus(db, waitingPaid.id, outletId, actor, { status: "proses" });
+    await expect(
+      cancelOrder(db, waitingPaid.id, outletId, actor, { reason: "Batal pas cuci" }),
+    ).rejects.toMatchObject({ status: 409, code: "ALREADY_PAID" });
+  });
+
+  it("menolak updateOrder saat order sudah dibayar di status menunggu", async () => {
+    const paidOrder = await createOrder(
+      db,
+      outletId,
+      actor,
+      orderInput({
+        customerName: "Edit Setelah Bayar",
+        payment: { method: "tunai", cashReceived: 30000 },
+      }),
+    );
+
+    await expect(
+      updateOrder(db, paidOrder.id, outletId, actor, {
+        addons: [{ addonId, qty: 1 }],
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "ALREADY_PAID" });
+  });
+
+  it("menghitung ulang discount saat updateOrder pada order belum dibayar", async () => {
+    const [royaltyPkg] = await db
+      .insert(servicePackages)
+      .values({
+        outletId,
+        name: "Paket Royalty Update",
+        vehicleType: "motor",
+        price: 40000,
+        royaltyPrice: 20000,
+        durationMin: 20,
+        active: true,
+      })
+      .returning({ id: servicePackages.id });
+
+    const created = await createOrder(
+      db,
+      outletId,
+      actor,
+      orderInput({
+        packageId: royaltyPkg.id,
+        royalty: true,
+        customerName: "Update Royalty",
+      }),
+    );
+    expect(created.discount).toBe(20000);
+
+    const withAddon = await updateOrder(db, created.id, outletId, actor, {
+      addons: [{ addonId, qty: 1 }],
+    });
+    expect(withAddon.packagePrice).toBe(20000);
+    expect(withAddon.discount).toBe(20000);
+    expect(withAddon.total).toBe(25000);
+    expect(withAddon.grandTotal).toBe(27500);
+
+    const switchedNormal = await updateOrder(db, created.id, outletId, actor, {
+      packageId: pkgMotorId,
+      addons: [],
+    });
+    expect(switchedNormal.packagePrice).toBe(25000);
+    expect(switchedNormal.discount).toBe(0);
+    expect(switchedNormal.total).toBe(25000);
+    expect(switchedNormal.grandTotal).toBe(27500);
+  });
+
+  it("addOrderPayment dengan startProcess langsung mengubah status ke proses dan mengisi paidAt", async () => {
+    const order = await createOrder(db, outletId, actor, orderInput({ customerName: "Bayar + Mulai" }));
+    expect(order.paidAt).toBeNull();
+
+    const paidAndStarted = await addOrderPayment(db, order.id, outletId, actor, {
+      method: "tunai",
+      cashReceived: order.grandTotal,
+      startProcess: true,
+    });
+
+    expect(paidAndStarted.status).toBe("proses");
+    expect(paidAndStarted.paid).toBe(true);
+    expect(paidAndStarted.startedAt).not.toBeNull();
+    expect(paidAndStarted.paidAt).not.toBeNull();
+
+    const alreadyStarted = await createOrder(db, outletId, actor, orderInput({ customerName: "Sudah Proses" }));
+    await updateOrderStatus(db, alreadyStarted.id, outletId, actor, { status: "proses" });
+    await expect(
+      addOrderPayment(db, alreadyStarted.id, outletId, actor, {
+        method: "tunai",
+        cashReceived: alreadyStarted.grandTotal,
+        startProcess: true,
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "INVALID_STATUS" });
+  });
+
+  it("menolak pembayaran ganda paralel dengan 409 ALREADY_PAID", async () => {
+    const order = await createOrder(db, outletId, actor, orderInput({ customerName: "Race Bayar" }));
+    const results = await Promise.allSettled([
+      addOrderPayment(db, order.id, outletId, actor, {
+        method: "tunai",
+        cashReceived: order.grandTotal,
+      }),
+      addOrderPayment(db, order.id, outletId, actor, {
+        method: "tunai",
+        cashReceived: order.grandTotal,
+      }),
+    ]);
+
+    const fulfilled = results.filter((r) => r.status === "fulfilled");
+    const rejected = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].reason).toMatchObject({ status: 409, code: "ALREADY_PAID" });
+  });
+
   // type references keep imports used
   it("referensi skema tersedia", () => {
     expect(typeof orderItems).toBe("object");

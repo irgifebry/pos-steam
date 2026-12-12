@@ -8,6 +8,8 @@ import { createTestUser } from "@/lib/auth/test-fixtures";
 import { setAuth } from "@/lib/auth/provider";
 import { createOrder } from "@/lib/services/orders";
 import { GET, PATCH } from "./route";
+import { POST as payOrder } from "./payments/route";
+import { POST as cancelOrder } from "./cancel/route";
 
 const state = vi.hoisted(() => ({ headers: new Headers() }));
 
@@ -18,6 +20,8 @@ vi.mock("next/headers", () => ({
 describe("/api/orders/[id]", () => {
   let db: AppDatabase;
   let outletId: string;
+  let pkgId: string;
+  let adminId: string;
   let adminCookie: string;
   let orderId: string;
 
@@ -44,6 +48,7 @@ describe("/api/orders/[id]", () => {
       outletId,
     });
     adminCookie = admin.cookie;
+    adminId = admin.id;
 
     const [pkg] = await db
       .insert(servicePackages)
@@ -56,12 +61,13 @@ describe("/api/orders/[id]", () => {
         active: true,
       })
       .returning();
+    pkgId = pkg.id;
 
     const created = await createOrder(
       db,
       outletId,
       {
-        id: admin.id,
+        id: adminId,
         name: "Admin Order",
         email: "admin-order@contoh.id",
         role: "admin",
@@ -109,5 +115,93 @@ describe("/api/orders/[id]", () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.data.customerName).toBe("Budi Santoso");
+  });
+
+  it("menolak PATCH dan cancel dengan 409 ALREADY_PAID setelah dibayar serta mendukung startProcess", async () => {
+    state.headers = new Headers({ cookie: adminCookie });
+
+    const payResponse = await payOrder(
+      new Request(`http://localhost/api/orders/${orderId}/payments`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ method: "tunai", cashReceived: 20000 }),
+      }),
+      { params: Promise.resolve({ id: orderId }) },
+    );
+    expect(payResponse.status).toBe(201);
+    const payBody = await payResponse.json();
+    expect(payBody.data.status).toBe("menunggu");
+    expect(payBody.data.paid).toBe(true);
+    expect(payBody.data.paidAt).toBeTruthy();
+
+    const patchResponse = await PATCH(
+      new Request(`http://localhost/api/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ customerName: "Ubah Setelah Bayar" }),
+      }),
+      { params: Promise.resolve({ id: orderId }) },
+    );
+    expect(patchResponse.status).toBe(409);
+    expect((await patchResponse.json()).error.code).toBe("ALREADY_PAID");
+
+    const cancelResponse = await cancelOrder(
+      new Request(`http://localhost/api/orders/${orderId}/cancel`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ reason: "Batal setelah bayar" }),
+      }),
+      { params: Promise.resolve({ id: orderId }) },
+    );
+    expect(cancelResponse.status).toBe(409);
+    expect((await cancelResponse.json()).error.code).toBe("ALREADY_PAID");
+
+    const second = await createOrder(
+      db,
+      outletId,
+      {
+        id: adminId,
+        name: "Admin Order",
+        email: "admin-order@contoh.id",
+        role: "admin",
+        outletId,
+        phone: "",
+        active: true,
+      },
+      {
+        vehicleType: "motor",
+        packageId: pkgId,
+        customerName: "Cici",
+        addons: [],
+        customerPhone: "",
+        plate: "",
+      },
+    );
+
+    const startPayResponse = await payOrder(
+      new Request(`http://localhost/api/orders/${second.id}/payments`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ method: "tunai", cashReceived: 20000, startProcess: true }),
+      }),
+      { params: Promise.resolve({ id: second.id }) },
+    );
+    expect(startPayResponse.status).toBe(201);
+    const startPayBody = await startPayResponse.json();
+    expect(startPayBody.data.status).toBe("proses");
+    expect(startPayBody.data.paid).toBe(true);
+    expect(startPayBody.data.startedAt).toBeTruthy();
+    expect(startPayBody.data.paidAt).toBeTruthy();
+
+    const cancelStartedResponse = await cancelOrder(
+      new Request(`http://localhost/api/orders/${second.id}/cancel`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ reason: "Batal setelah mulai" }),
+      }),
+      { params: Promise.resolve({ id: second.id }) },
+    );
+    expect(cancelStartedResponse.status).toBe(409);
+    expect((await cancelStartedResponse.json()).error.code).toBe("ALREADY_PAID");
   });
 });

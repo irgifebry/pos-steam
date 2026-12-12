@@ -199,6 +199,7 @@ export const orders = pgTable(
       .references(() => user.id),
     startedAt: timestamp("started_at", { withTimezone: true }),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
     cancelledReason: text("cancelled_reason"),
     cancelledBy: text("cancelled_by").references(() => user.id, { onDelete: "set null" }),
     ...timestamps(),
