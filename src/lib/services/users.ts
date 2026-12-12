@@ -4,6 +4,7 @@ import { hashPassword } from "better-auth/crypto";
 import { account, auditLogs, session, user as userTable } from "@/lib/db/schema";
 import type { AppDatabase } from "@/lib/db/schema";
 import type { Auth } from "@/lib/auth/config";
+import { createCredentialUser } from "@/lib/auth/credential-user";
 import { HttpError, isUniqueViolation } from "@/lib/http";
 import {
   userCreateSchema,
@@ -111,7 +112,7 @@ export async function listUserSummaries(
 
 export async function createUser(
   db: AppDatabase,
-  auth: Auth,
+  _auth: Auth,
   input: UserCreate & { outletId?: string | null },
   actorId?: string,
 ): Promise<AppUser> {
@@ -127,28 +128,22 @@ export async function createUser(
     throw new HttpError(409, "DUPLICATE", "Email sudah terdaftar");
   }
 
-  const result = await auth.api.signUpEmail({
-    body: { name: data.name, email, password: data.password },
-    returnHeaders: true,
+  const passwordHash = await hashPassword(data.password);
+  const created = await createCredentialUser(db, {
+    name: data.name,
+    email,
+    passwordHash,
+    role: data.role,
+    outletId: input.outletId ?? null,
+    active: data.active,
   });
 
-  const created = result.response?.user;
-  if (!created) {
-    throw new HttpError(500, "AUTH_FAILED", "Gagal membuat akun pengguna");
-  }
-
-  // signUpEmail otomatis membuat sesi untuk admin yang sedang login;
-  // sesi itu tidak boleh dipakai, jadi langsung dihapus.
+  // Akun yang dibuat admin tidak boleh membawa sesi.
   await db.delete(session).where(eq(session.userId, created.id));
 
   const [row] = await db
     .update(userTable)
-    .set({
-      role: data.role,
-      phone: data.phone,
-      outletId: input.outletId ?? null,
-      active: data.active,
-    })
+    .set({ phone: data.phone })
     .where(eq(userTable.id, created.id))
     .returning();
 

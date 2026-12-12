@@ -5,6 +5,7 @@ import { setDatabase } from "@/lib/db/provider";
 import { user as userTable } from "@/lib/db/schema";
 import type { AppDatabase } from "@/lib/db/schema";
 import { createAuth } from "./config";
+import { createTestUser } from "./test-fixtures";
 import { setAuth } from "./provider";
 import { getSessionUser, requireUser } from "./session";
 
@@ -13,19 +14,6 @@ const state = vi.hoisted(() => ({ headers: new Headers() }));
 vi.mock("next/headers", () => ({
   headers: async () => state.headers,
 }));
-
-async function signInCookie(
-  auth: ReturnType<typeof createAuth>,
-  email: string,
-  password: string,
-): Promise<string> {
-  const result = await auth.api.signInEmail({
-    body: { email, password },
-    returnHeaders: true,
-  });
-  const setCookie = result.headers.get("set-cookie") ?? "";
-  return setCookie.split(";")[0];
-}
 
 describe("session guard", () => {
   let db: AppDatabase;
@@ -44,10 +32,11 @@ describe("session guard", () => {
     setDatabase(db);
     setAuth(auth);
 
-    await auth.api.signUpEmail({
-      body: { email: "budi@contoh.id", password: "123456", name: "Budi" },
+    const created = await createTestUser(db, auth, {
+      email: "budi@contoh.id",
+      name: "Budi",
     });
-    kasirCookie = await signInCookie(auth, "budi@contoh.id", "123456");
+    kasirCookie = created.cookie;
   });
 
   afterAll(async () => {

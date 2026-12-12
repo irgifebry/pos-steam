@@ -100,6 +100,25 @@ describe("users", () => {
     ).rejects.toMatchObject({ status: 409, code: "DUPLICATE" });
   });
 
+  it("menolak PIN kurang dari 6 karakter saat createUser", async () => {
+    await expect(
+      createUser(db, auth, {
+        name: "Pendek",
+        email: "pendek@contoh.id",
+        password: "12345",
+        role: "admin",
+        phone: "",
+        active: true,
+      }),
+    ).rejects.toBeDefined();
+
+    const rows = await db
+      .select({ id: userTable.id })
+      .from(userTable)
+      .where(eq(userTable.email, "pendek@contoh.id"));
+    expect(rows).toHaveLength(0);
+  });
+
   it("menonaktifkan user sehingga sesi lama tidak berlaku", async () => {
     const cookie = await signIn(auth, "siti@contoh.id", "112233");
     const [row] = await db

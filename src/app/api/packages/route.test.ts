@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { eq } from "drizzle-orm";
 import { createTestDatabase } from "@/lib/db/test-db";
 import { setDatabase } from "@/lib/db/provider";
-import { outlets, user as userTable } from "@/lib/db/schema";
+import { outlets } from "@/lib/db/schema";
 import type { AppDatabase } from "@/lib/db/schema";
 import { createAuth } from "@/lib/auth/config";
+import { createTestUser } from "@/lib/auth/test-fixtures";
 import { setAuth } from "@/lib/auth/provider";
 import { GET, POST } from "./route";
 
@@ -19,15 +19,6 @@ describe("/api/packages", () => {
   let outletId: string;
   let adminCookie: string;
   let kasirCookie: string;
-
-  async function signUp(email: string, name: string): Promise<string> {
-    const auth = createAuth(db, { nextCookies: false });
-    const result = await auth.api.signUpEmail({
-      body: { email, password: "123456", name },
-      returnHeaders: true,
-    });
-    return (result.headers.get("set-cookie") ?? "").split(";")[0];
-  }
 
   beforeAll(async () => {
     process.env.DATABASE_URL = "postgresql://user:pass@localhost:5432/postgres";
@@ -48,17 +39,20 @@ describe("/api/packages", () => {
       .returning({ id: outlets.id });
     outletId = outlet.id;
 
-    adminCookie = await signUp("admin-route@contoh.id", "Admin");
-    kasirCookie = await signUp("kasir-route@contoh.id", "Kasir");
-
-    await db
-      .update(userTable)
-      .set({ role: "admin", outletId })
-      .where(eq(userTable.email, "admin-route@contoh.id"));
-    await db
-      .update(userTable)
-      .set({ role: "admin", outletId })
-      .where(eq(userTable.email, "kasir-route@contoh.id"));
+    adminCookie = (
+      await createTestUser(db, auth, {
+        email: "admin-route@contoh.id",
+        name: "Admin",
+        outletId,
+      })
+    ).cookie;
+    kasirCookie = (
+      await createTestUser(db, auth, {
+        email: "kasir-route@contoh.id",
+        name: "Kasir",
+        outletId,
+      })
+    ).cookie;
   });
 
   afterAll(async () => {

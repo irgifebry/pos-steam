@@ -46,6 +46,7 @@ export function createAuth(
     ),
     emailAndPassword: {
       enabled: true,
+      disableSignUp: true,
       minPasswordLength: 6,
       requireEmailVerification: false,
     },

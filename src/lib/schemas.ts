@@ -46,7 +46,7 @@ export const userInputSchema = z.object({
   email: z.string().email("Format email tidak valid").max(160),
   role: roleSchema.default("admin"),
   phone: z.string().trim().max(30).default(""),
-  active: z.boolean().default(true),
+  active: z.boolean().default(false),
 });
 
 export const servicePackageUpdateSchema = z.object({

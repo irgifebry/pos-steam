@@ -104,10 +104,10 @@ describe("userInputSchema", () => {
     expect(result.success).toBe(false);
   });
 
-  it("default role adalah admin", () => {
+  it("default role admin dan active false", () => {
     const result = userInputSchema.parse({ name: "Siti", email: "siti@contoh.id" });
     expect(result.role).toBe("admin");
-    expect(result.active).toBe(true);
+    expect(result.active).toBe(false);
   });
 
   it("menolak role di luar admin", () => {

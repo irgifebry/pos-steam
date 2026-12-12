@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { eq } from "drizzle-orm";
 import { createTestDatabase } from "@/lib/db/test-db";
 import { setDatabase } from "@/lib/db/provider";
-import { outlets, servicePackages, user as userTable } from "@/lib/db/schema";
+import { outlets, servicePackages } from "@/lib/db/schema";
 import type { AppDatabase } from "@/lib/db/schema";
 import { createAuth } from "@/lib/auth/config";
+import { createTestUser } from "@/lib/auth/test-fixtures";
 import { setAuth } from "@/lib/auth/provider";
 import { createOrder } from "@/lib/services/orders";
 import { GET, PATCH } from "./route";
@@ -20,15 +20,6 @@ describe("/api/orders/[id]", () => {
   let outletId: string;
   let adminCookie: string;
   let orderId: string;
-
-  async function signUp(email: string, name: string): Promise<string> {
-    const auth = createAuth(db, { nextCookies: false });
-    const result = await auth.api.signUpEmail({
-      body: { email, password: "123456", name },
-      returnHeaders: true,
-    });
-    return (result.headers.get("set-cookie") ?? "").split(";")[0];
-  }
 
   beforeAll(async () => {
     process.env.DATABASE_URL = "postgresql://user:pass@localhost:5432/postgres";
@@ -47,13 +38,12 @@ describe("/api/orders/[id]", () => {
       .returning({ id: outlets.id });
     outletId = outlet.id;
 
-    adminCookie = await signUp("admin-order@contoh.id", "Admin Order");
-
-    const [adminUser] = await db
-      .update(userTable)
-      .set({ role: "admin", outletId })
-      .where(eq(userTable.email, "admin-order@contoh.id"))
-      .returning();
+    const admin = await createTestUser(db, auth, {
+      email: "admin-order@contoh.id",
+      name: "Admin Order",
+      outletId,
+    });
+    adminCookie = admin.cookie;
 
     const [pkg] = await db
       .insert(servicePackages)
@@ -71,9 +61,9 @@ describe("/api/orders/[id]", () => {
       db,
       outletId,
       {
-        id: adminUser.id,
-        name: adminUser.name,
-        email: adminUser.email,
+        id: admin.id,
+        name: "Admin Order",
+        email: "admin-order@contoh.id",
         role: "admin",
         outletId,
         phone: "",

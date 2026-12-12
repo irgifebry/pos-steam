@@ -1,8 +1,10 @@
 import { eq } from "drizzle-orm";
 import { pathToFileURL } from "node:url";
+import { hashPassword } from "better-auth/crypto";
 import { outlets, user as userTable } from "./schema";
 import type { AppDatabase } from "./schema";
 import type { Auth } from "@/lib/auth/config";
+import { createCredentialUser } from "@/lib/auth/credential-user";
 
 const OUTLET_ID = "00000000-4000-8000-000000000001";
 
@@ -44,20 +46,14 @@ export async function seed(db: AppDatabase, auth: Auth): Promise<void> {
     .limit(1);
 
   if (!existingAdmin) {
-    const result = await auth.api.signUpEmail({
-      body: { name: "testing", email: ADMIN_EMAIL, password: ADMIN_PIN },
-      returnHeaders: true,
+    await createCredentialUser(db, {
+      name: "testing",
+      email: ADMIN_EMAIL,
+      passwordHash: await hashPassword(ADMIN_PIN),
+      role: "admin",
+      outletId: OUTLET_ID,
+      active: true,
     });
-
-    const created = result.response?.user;
-    if (!created) {
-      throw new Error("Gagal membuat akun admin seed");
-    }
-
-    await db
-      .update(userTable)
-      .set({ name: "testing", role: "admin", outletId: OUTLET_ID, active: true })
-      .where(eq(userTable.id, created.id));
   } else {
     const ctx = await auth.$context;
     const hash = await ctx.password.hash(ADMIN_PIN);

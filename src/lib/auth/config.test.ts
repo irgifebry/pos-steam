@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import { createTestDatabase } from "@/lib/db/test-db";
+import { user as userTable } from "@/lib/db/schema";
 import type { AppDatabase } from "@/lib/db/schema";
 import { createAuth } from "./config";
+import { createTestUser } from "./test-fixtures";
 
 describe("Better Auth", () => {
   let db: AppDatabase;
@@ -22,20 +25,33 @@ describe("Better Auth", () => {
     await (db as unknown as { $client: { close: () => Promise<void> } }).$client.close();
   });
 
-  it("membuat user baru dengan role default admin dan active true", async () => {
-    const result = await auth.api.signUpEmail({
-      body: { email: "budi@contoh.id", password: "123456", name: "Budi" },
+  it("membuat user lewat fixture dengan role admin dan active true", async () => {
+    const created = await createTestUser(db, auth, {
+      email: "budi@contoh.id",
+      name: "Budi",
     });
-    expect(result.user.role).toBe("admin");
-    expect(result.user.active).toBe(true);
+
+    const [row] = await db
+      .select()
+      .from(userTable)
+      .where(eq(userTable.email, "budi@contoh.id"));
+    expect(created.id).toBe(row.id);
+    expect(row.role).toBe("admin");
+    expect(row.active).toBe(true);
   });
 
-  it("menolak password yang lebih pendek dari 6 karakter", async () => {
+  it("menolak sign-up publik", async () => {
     await expect(
       auth.api.signUpEmail({
-        body: { email: "kecil@contoh.id", password: "12345", name: "Kecil" },
+        body: { email: "publik@contoh.id", password: "123456", name: "Publik" },
       }),
     ).rejects.toBeDefined();
+
+    const rows = await db
+      .select()
+      .from(userTable)
+      .where(eq(userTable.email, "publik@contoh.id"));
+    expect(rows).toHaveLength(0);
   });
 
   it("membuat sesi yang bisa dibaca ulang lewat getSession", async () => {

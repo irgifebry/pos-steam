@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { eq } from "drizzle-orm";
 import { createTestDatabase } from "@/lib/db/test-db";
 import { setDatabase } from "@/lib/db/provider";
-import { outlets, user as userTable } from "@/lib/db/schema";
+import { outlets } from "@/lib/db/schema";
 import type { AppDatabase } from "@/lib/db/schema";
 import { createAuth } from "@/lib/auth/config";
+import { createTestUser } from "@/lib/auth/test-fixtures";
 import { setAuth } from "@/lib/auth/provider";
 import { GET } from "./route";
 
@@ -18,15 +18,6 @@ describe("GET /api/dashboard/today", () => {
   let db: AppDatabase;
   let outletId: string;
   let adminCookie: string;
-
-  async function signUp(email: string, name: string): Promise<string> {
-    const auth = createAuth(db, { nextCookies: false });
-    const result = await auth.api.signUpEmail({
-      body: { email, password: "123456", name },
-      returnHeaders: true,
-    });
-    return (result.headers.get("set-cookie") ?? "").split(";")[0];
-  }
 
   beforeAll(async () => {
     process.env.DATABASE_URL = "postgresql://user:pass@localhost:5432/postgres";
@@ -45,12 +36,13 @@ describe("GET /api/dashboard/today", () => {
       .returning({ id: outlets.id });
     outletId = outlet.id;
 
-    adminCookie = await signUp("admin-dash@contoh.id", "Admin Dash");
-
-    await db
-      .update(userTable)
-      .set({ role: "admin", outletId })
-      .where(eq(userTable.email, "admin-dash@contoh.id"));
+    adminCookie = (
+      await createTestUser(db, auth, {
+        email: "admin-dash@contoh.id",
+        name: "Admin Dash",
+        outletId,
+      })
+    ).cookie;
   });
 
   afterAll(async () => {
