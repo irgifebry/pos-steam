@@ -38,10 +38,10 @@ Menutup tiga lubang keamanan P0 dari `docs/backend/tugas-desember-2026.md` sekal
 
 ### B1 — Matikan sign-up publik
 
+- Tambah helper produksi `src/lib/auth/credential-user.ts` dengan `createCredentialUser(db, input)` yang menginsert baris `user` dan `account` (`providerId: "credential"`, password sudah di-hash). Helper ini dipakai `createUser`, `seed`, dan fixture test.
 - Tambah `emailAndPassword.disableSignUp: true` di `src/lib/auth/config.ts`.
-- `src/lib/services/users.ts::createUser` ditulis ulang: buat baris `user` langsung via Drizzle, buat baris `account` dengan `providerId: "credential"` dan `password` dari `hashPassword()` (pola yang sama dengan `resetPin`), hapus sesi yang mungkin terbentuk, tulis audit `user.create`. Tidak lagi memanggil `auth.api.signUpEmail()`.
-- Akun baru default `active = false` sampai admin mengaktifkan lewat `POST /api/users/:id/active`.
-- Peran tetap `admin` karena `roleSchema` hanya mengenal `admin`; status nonaktif berfungsi sebagai pembatas hak. (Lihat Open Question 1.)
+- `src/lib/services/users.ts::createUser` ditulis ulang memakai `createCredentialUser`, bukan `auth.api.signUpEmail()`.
+- `userInputSchema.active` default diubah menjadi `false`; endpoint admin tetap boleh mengirim `active: true` secara eksplisit (mobile sudah mengirimnya).
 - Test `src/lib/auth/config.test.ts` diganti: sign-up publik ditolak; sign-in user yang sudah ada tetap berhasil. Test `users.test.ts` diverifikasi ulang untuk jalur `createUser` baru.
 
 ### B4 — Seed aman
@@ -68,7 +68,7 @@ Menutup tiga lubang keamanan P0 dari `docs/backend/tugas-desember-2026.md` sekal
 ## Resolved Decisions
 
 1. **Bootstrap admin produksi:** seed produksi diizinkan sekali lewat `SEED_ALLOW_PRODUCTION=1`; dokumentasi deploy diperbarui. Setelah admin dibuat, flag tidak diperlukan.
-2. **User baru:** role tetap `admin`, `active = false` sampai diaktifkan admin. Kontrak mobile tidak berubah; tidak ada role baru.
+2. **User baru:** role tetap `admin`, `active = false` default bila tidak dikirim; endpoint admin boleh mengirim `active: true` secara eksplisit (mobile sudah demikian). Kontrak mobile tidak berubah; tidak ada role baru. `requireAdmin()` tidak ditambahkan karena satu-satunya role yang bisa login sudah `admin` dan pembuatan user hanya lewat endpoint terautentikasi; penambahannya akan menjadi no-op.
 3. **Akun lama:** irisan ini hanya menutup sign-up publik. Akun existing tidak dinonaktifkan/dihapus; audit akun menyusul terpisah.
 4. **Constraint outlet:** `user.outlet_id NOT NULL` dan backfill menyusul sebagai migrasi terpisah. Irisan ini hanya guard aplikasi `400 OUTLET_REQUIRED`.
 
