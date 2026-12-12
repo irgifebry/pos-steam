@@ -4,6 +4,7 @@ import { createTestDatabase } from "./test-db";
 import { addons, banks, outlets, servicePackages, user as userTable } from "./schema";
 import type { AppDatabase } from "./schema";
 import { createAuth } from "@/lib/auth/config";
+import { resetPin } from "@/lib/services/users";
 import { seed } from "./seed";
 
 describe("seed", () => {
@@ -50,5 +51,86 @@ describe("seed", () => {
       body: { email: "admin@pos.test", password: "123456" },
     });
     expect(result.token).toBeTruthy();
+  });
+
+  it("seed ulang tidak menimpa setting outlet atau PIN admin yang sudah diubah", async () => {
+    const [outlet] = await db.select().from(outlets).limit(1);
+    await db
+      .update(outlets)
+      .set({ name: "Outlet Produksi", taxPercent: "11" })
+      .where(eq(outlets.id, outlet.id));
+
+    const [admin] = await db
+      .select()
+      .from(userTable)
+      .where(eq(userTable.email, "admin@pos.test"))
+      .limit(1);
+    await resetPin(db, auth, admin.id, "654321", admin.id, outlet.id);
+
+    await seed(db, auth);
+
+    const [afterOutlet] = await db
+      .select()
+      .from(outlets)
+      .where(eq(outlets.id, outlet.id))
+      .limit(1);
+    expect(afterOutlet.name).toBe("Outlet Produksi");
+    expect(Number(afterOutlet.taxPercent)).toBe(11);
+
+    await expect(
+      auth.api.signInEmail({
+        body: { email: "admin@pos.test", password: "123456" },
+      }),
+    ).rejects.toBeDefined();
+
+    const loginNew = await auth.api.signInEmail({
+      body: { email: "admin@pos.test", password: "654321" },
+    });
+    expect(loginNew.token).toBeTruthy();
+  });
+
+  async function withProductionEnv(
+    allowProduction: boolean,
+    run: (prodDb: AppDatabase, prodAuth: ReturnType<typeof createAuth>) => Promise<void>,
+  ): Promise<void> {
+    const prodDb = await createTestDatabase();
+    const prodAuth = createAuth(prodDb, { nextCookies: false });
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevAllow = process.env.SEED_ALLOW_PRODUCTION;
+
+    try {
+      (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+      if (allowProduction) {
+        process.env.SEED_ALLOW_PRODUCTION = "1";
+      } else {
+        delete process.env.SEED_ALLOW_PRODUCTION;
+      }
+
+      await run(prodDb, prodAuth);
+    } finally {
+      (process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv;
+      if (prevAllow === undefined) {
+        delete process.env.SEED_ALLOW_PRODUCTION;
+      } else {
+        process.env.SEED_ALLOW_PRODUCTION = prevAllow;
+      }
+      await (prodDb as unknown as { $client: { close: () => Promise<void> } }).$client.close();
+    }
+  }
+
+  it("menolak seed di NODE_ENV=production tanpa SEED_ALLOW_PRODUCTION", async () => {
+    await withProductionEnv(false, async (prodDb, prodAuth) => {
+      await expect(seed(prodDb, prodAuth)).rejects.toThrow();
+      expect(await prodDb.select().from(outlets)).toHaveLength(0);
+      expect(await prodDb.select().from(userTable)).toHaveLength(0);
+    });
+  });
+
+  it("mengizinkan seed di NODE_ENV=production bila SEED_ALLOW_PRODUCTION=1", async () => {
+    await withProductionEnv(true, async (prodDb, prodAuth) => {
+      await seed(prodDb, prodAuth);
+      expect(await prodDb.select().from(outlets)).toHaveLength(1);
+      expect(await prodDb.select().from(userTable)).toHaveLength(1);
+    });
   });
 });

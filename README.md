@@ -181,7 +181,7 @@ npx expo start       # Expo Go / web preview http://localhost:8081
 
 1. Buat project Supabase; isi `DATABASE_URL` (transaction pooler) dan `DIRECT_URL` (direct connection) di Vercel **Environment Variables**.
 2. Isi juga `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL=https://<backend>.vercel.app`, `WEB_ORIGIN=https://<backend>.vercel.app`, dan `NODE_ENV=production`. Tambahkan origin Expo lain ke `WEB_ORIGIN` bila perlu (comma-separated).
-3. Jalankan migrasi dengan koneksi **direct**: `set -a; source .env.local; set +a; npm run db:migrate`, lalu `npm run db:seed` dan ganti PIN demo `123456` sebelum produksi.
+3. Jalankan migrasi dengan koneksi **direct**: `set -a; source .env.local; set +a; npm run db:migrate`, lalu jalankan seed bootstrap sekali dengan `SEED_ALLOW_PRODUCTION=1 npm run db:seed` dan ganti PIN demo `123456` sebelum produksi. Seed menolak berjalan di `NODE_ENV=production` tanpa `SEED_ALLOW_PRODUCTION=1`.
 4. Deploy backend ke Vercel; verifikasi `GET /` mengembalikan JSON status dan `GET /api/health` → 200.
 5. Build Expo dengan `EXPO_PUBLIC_API_BASE_URL=https://<backend>.vercel.app`, lalu distribusikan via EAS build/update.
 

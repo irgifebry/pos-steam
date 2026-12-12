@@ -15,7 +15,11 @@ const ADMIN_PIN = "123456";
 // Nama outlet bisa diisi lewat env; hanya placeholder netral, bukan data contoh.
 const OUTLET_NAME = process.env.SEED_OUTLET_NAME?.trim() || "KYANE POS";
 
-export async function seed(db: AppDatabase, auth: Auth): Promise<void> {
+export async function seed(db: AppDatabase, _auth?: Auth): Promise<void> {
+  if (process.env.NODE_ENV === "production" && process.env.SEED_ALLOW_PRODUCTION !== "1") {
+    throw new Error("Seed diblokir pada NODE_ENV=production tanpa SEED_ALLOW_PRODUCTION=1");
+  }
+
   // Outlet kosong: admin mengisi nama/alamat/telepon dan master data lewat UI.
   await db
     .insert(outlets)
@@ -27,17 +31,7 @@ export async function seed(db: AppDatabase, auth: Auth): Promise<void> {
       receiptFooter: "",
       taxPercent: "0",
     })
-    .onConflictDoUpdate({
-      target: outlets.id,
-      set: {
-        name: OUTLET_NAME,
-        address: "",
-        phone: "",
-        receiptFooter: "",
-        taxPercent: "0",
-        updatedAt: new Date(),
-      },
-    });
+    .onConflictDoNothing({ target: outlets.id });
 
   const [existingAdmin] = await db
     .select({ id: userTable.id })
@@ -54,20 +48,6 @@ export async function seed(db: AppDatabase, auth: Auth): Promise<void> {
       outletId: OUTLET_ID,
       active: true,
     });
-  } else {
-    const ctx = await auth.$context;
-    const hash = await ctx.password.hash(ADMIN_PIN);
-    const accounts = await ctx.internalAdapter.findAccountByUserId(existingAdmin.id);
-    const account = accounts[0];
-    if (account) {
-      await ctx.internalAdapter.updateAccount(account.id, { password: hash });
-    }
-    await ctx.internalAdapter.deleteUserSessions(existingAdmin.id);
-
-    await db
-      .update(userTable)
-      .set({ name: "testing", role: "admin", outletId: OUTLET_ID, active: true })
-      .where(eq(userTable.id, existingAdmin.id));
   }
 }
 

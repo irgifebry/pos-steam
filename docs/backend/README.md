@@ -632,11 +632,11 @@ npm run db:seed
 | Add-on | 0 | Diisi admin lewat Pengaturan → Add-on |
 | Bank | 0 | Diisi admin lewat Pengaturan → Rekening Bank |
 
-- Seed **idempotent**: aman dijalankan berulang, memakai `onConflictDoUpdate` untuk outlet dan update langsung untuk admin.
+- Seed **insert-only**: aman dijalankan berulang, memakai `onConflictDoNothing` untuk outlet dan hanya membuat admin bila email seed belum ada.
 - **Tidak ada data dummy**: tidak ada paket, add-on, rekening, transaksi, ataupun harga contoh. Seluruh master data diisi pengguna setelah login pertama.
-- `SEED_OUTLET_NAME` (opsional) mengganti nama outlet saat seed; gunakan nama usaha sebenarnya di lingkungan non-lokal.
-- PIN `123456` adalah PIN demo untuk akun admin. **Wajib diganti** sebelum produksi.
-- Seed selalu mereset PIN dan menghapus sesi admin yang sudah ada, lalu menimpa role dan `outletId` admin sesuai seed.
+- `SEED_OUTLET_NAME` (opsional) mengganti nama outlet saat seed awal; gunakan nama usaha sebenarnya di lingkungan non-lokal.
+- PIN `123456` adalah PIN demo untuk akun admin awal. **Wajib diganti** sebelum produksi.
+- Seed tidak menimpa setting outlet, PIN, maupun sesi admin yang sudah ada, dan menolak berjalan saat `NODE_ENV=production` kecuali `SEED_ALLOW_PRODUCTION=1` diset untuk bootstrap awal.
 
 ---
 
@@ -713,7 +713,8 @@ Root `/` mengembalikan JSON status dan `GET /api/health` mengembalikan 200; **ti
 | `BETTER_AUTH_URL` | Ya | Base URL backend, mis. `http://localhost:3001` (produksi: `https://<backend>.vercel.app`); juga jadi origin CORS yang diizinkan |
 | `WEB_ORIGIN` | Ya | Origin yang diizinkan untuk CORS/trusted origin; comma-separated didukung |
 | `NODE_ENV` | Tidak | `development` / `test` / `production` |
-| `SEED_OUTLET_NAME` | Tidak | Nama outlet saat `db:seed`; default `KYANE POS`. Seed tidak membuat data contoh lain |
+| `SEED_OUTLET_NAME` | Tidak | Nama outlet saat `db:seed` awal; default `KYANE POS`. Seed tidak membuat data contoh lain |
+| `SEED_ALLOW_PRODUCTION` | Tidak (wajib `1` saat seed produksi) | Mengizinkan `db:seed` berjalan sekali saat `NODE_ENV=production` untuk bootstrap admin awal |
 | `EXPO_PUBLIC_API_BASE_URL` | Ya, untuk build mobile | Base URL backend yang dipakai Expo, mis. `https://<backend>.vercel.app`; dibaca saat build/EAS update |
 
 ### 12.4 Script npm
@@ -759,7 +760,7 @@ Catatan klien mobile (Expo): `mobile/app.json` memakai `android.package` dan `io
 
 - [ ] Project Supabase aktif; `DATABASE_URL` (transaction pooler) dan `DIRECT_URL` (direct) tersedia.
 - [ ] Environment variables Vercel terisi: `DATABASE_URL`, `DIRECT_URL`, `BETTER_AUTH_SECRET` (≥32 karakter), `BETTER_AUTH_URL=https://<backend>.vercel.app`, `WEB_ORIGIN=https://<backend>.vercel.app` (tambahkan origin lain dengan koma bila perlu), `NODE_ENV=production`.
-- [ ] Migrasi dijalankan dengan koneksi **direct**: export `DIRECT_URL` ke shell, lalu `npm run db:migrate`; dilanjutkan `npm run db:seed`.
+- [ ] Migrasi dijalankan dengan koneksi **direct**: export `DIRECT_URL` ke shell, lalu `npm run db:migrate`; dilanjutkan bootstrap seed sekali via `SEED_ALLOW_PRODUCTION=1 npm run db:seed`.
 - [ ] PIN demo `123456` diganti di lingkungan produksi.
 - [ ] Deploy backend; verifikasi `GET /` → JSON status dan `GET /api/health` → 200.
 - [ ] Build/refresh Expo dengan `EXPO_PUBLIC_API_BASE_URL=https://<backend>.vercel.app`, lalu uji login dan satu transaksi dari aplikasi.
