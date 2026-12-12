@@ -2,15 +2,15 @@
 
 Dokumen ini khusus untuk **backend**: apa yang sudah dibangun, kontrak API, cara menjalankan, batasan, dan jobdesk backend developer. Untuk spesifikasi produk, tetap mengacu ke [`prd.md`](../../prd.md). Untuk aturan kontribusi umum, lihat [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
 
-> **Tugas terbuka backend (Desember 2026):** lihat [`tugas-desember-2026.md`](./tugas-desember-2026.md) — sign-up publik, guard outlet, state machine pembayaran, seed aman, invoice > 999, laporan tanpa potongan, index database, bukti transfer di API/Excel, dan pengerasan lain. Agent AI yang mengerjakan backend wajib membaca dokumen itu.
+> **Tugas terbuka backend (Desember 2026):** lihat [`tugas-desember-2026.md`](./tugas-desember-2026.md) — **B1–B8 selesai** (sign-up publik, guard outlet, state machine pembayaran, seed aman, invoice > 999, laporan tanpa potongan, index database, race shift kas); tersisa **B9–B11** (deploy backend terbaru, `proofUrl` di API/Excel, dan pengerasan lain). Agent AI yang mengerjakan backend wajib membaca dokumen itu.
 
 | | |
 |---|---|
-| **Fase** | F1–F2 — Fondasi backend + sinkronisasi transaksi (kasir, antrean, laporan, kas, struk publik) + dukungan klien Expo (harga ROYALTY & OJOL, CORS Expo Web & origin produksi) |
-| **Status** | Selesai dan terverifikasi; repo berisi **backend API saja** (tanpa UI web) |
+| **Fase** | F1–F6 + Penguatan P0/P1 (B1–B8) — Fondasi backend, kasir inti, papan antrean, laporan SQL, offline sync, dan penguatan keamanan/transaksi |
+| **Status** | Selesai dan terverifikasi untuk B1–B8; repo berisi **backend API saja** (tanpa UI web) |
 | **PIC Backend** | [Najwan48](https://github.com/Najwan48) |
 | **Branch** | `main` |
-| **Terakhir diperbarui** | 30 November 2026 |
+| **Terakhir diperbarui** | 13 Desember 2026 |
 
 ---
 
@@ -18,31 +18,29 @@ Dokumen ini khusus untuk **backend**: apa yang sudah dibangun, kontrak API, cara
 
 Backend menyediakan fondasi aplikasi Next.js 16 sebagai **backend API saja** — frontend web sudah dihapus, satu-satunya klien adalah aplikasi Expo di `mobile/`:
 
-- Database PostgreSQL via Drizzle ORM: **15 tabel**, 6 migrasi (`0000`–`0005`).
-- Autentikasi **Better Auth**: email/PIN.
-- Otorisasi berbasis sesi di Route Handler. Satu-satunya peran: `admin` (`roleSchema = z.enum(["admin"])`).
+- Database PostgreSQL via Drizzle ORM: **15 tabel**, 9 migrasi (`0000`–`0008`), lengkap dengan index jalur panas (`order_items`, `audit_logs`, `orders`, `payments`) dan partial unique index shift terbuka.
+- Autentikasi **Better Auth**: email/PIN dengan sign-up publik dimatikan (`disableSignUp: true`); pembuatan akun hanya lewat `POST /api/users`.
+- Otorisasi berbasis sesi di Route Handler (`requireUser` + `requireOutlet` untuk menolak sesi tanpa outlet). Satu-satunya peran: `admin` (`roleSchema = z.enum(["admin"])`).
 - API master data: paket, add-on, outlet, bank, settings.
-- API manajemen pengguna: tambah, ubah, reset PIN, aktif/nonaktif.
-- API transaksi & operasional: order, antrean, pembayaran, pembatalan, struk publik, shift kas, laporan.
+- API manajemen pengguna: tambah, ubah, reset PIN, aktif/nonaktif (default `active: false`).
+- API transaksi & operasional: order (nomor invoice numerik > 999, `paid_at`, blokir edit/batal setelah bayar, `startProcess` atomik), antrean, pembayaran, pembatalan, struk publik, shift kas (tahan race & terhubung ke `payments.shift_id`), laporan agregasi SQL + pagination.
 - Harga ROYALTY per paket (`service_packages.royalty_price`) dan harga OJOL per paket (`service_packages.ojol_price`) dengan aturan khusus di `services/orders.ts`.
 - Route `GET /` mengembalikan JSON status; health check di `GET /api/health`.
 - Dukungan klien Expo: `EXPO_PUBLIC_API_BASE_URL` untuk produksi dan CORS via `src/proxy.ts` (origin dev lokal + origin dari `WEB_ORIGIN`/`BETTER_AUTH_URL`).
 - Validasi Zod sebagai sumber tunggal (`src/lib/schemas.ts`).
 - Format error konsisten `{ error: { code, message } }`.
-- Audit log untuk perubahan pengguna.
-- Seed sengaja **minimal**: satu outlet kosong dan satu akun demo admin. Tidak ada data contoh paket, add-on, maupun bank.
+- Audit log untuk perubahan pengguna, master data, order, dan shift kas.
+- Seed **insert-only** dan minimal: satu outlet kosong dan satu akun demo admin, ditolak saat `NODE_ENV=production` tanpa `SEED_ALLOW_PRODUCTION=1`.
 - Test backend dengan **PGlite** tanpa database eksternal.
 
-**Hasil verifikasi terakhir:**
+**Hasil verifikasi terakhir (13 Desember 2026):**
 
 | Pemeriksaan | Hasil |
 |---|---|
-| `npm test` | 27 file, **120 test lulus** (termasuk test CORS `src/proxy.test.ts`) |
-| `npm run lint` | Bersih pada `src/` |
-| `npx tsc --noEmit` | Bersih |
-| `npm run build` | Sukses, semua route API terdeteksi |
-| `npx expo-doctor` (mobile) | **20/20** |
-| `npx tsc --noEmit` (mobile) | Bersih |
+| `npm test` | 30 file, **148 test lulus** (termasuk CORS `src/proxy.test.ts`, B1–B8) |
+| `npm run lint` | Bersih pada `src/` (0 error, 3 warning unused-vars) |
+| `npx tsc --noEmit` | Bersih (0 error) |
+| `npm run build` | Sukses (`next build --webpack`, semua route API terdeteksi, 24/24 halaman statis) |
 
 > Tidak ada halaman web di repo ini. Klien tunggal adalah aplikasi Expo di `mobile/`; root `/` mengembalikan JSON status dan `GET /api/health` dipakai sebagai health check. Mode demo, dummy data, dan fallback localStorage telah dihapus.
 
@@ -71,33 +69,57 @@ Semua dependency di-`pin` tanpa `^` atau `~` sesuai aturan repo.
 ```text
 src/
   app/
-    route.ts                      # GET / → JSON status (bukan halaman UI)
+    route.ts                           # GET / → JSON status (bukan halaman UI)
     api/
-      auth/[...all]/route.ts      # handler Better Auth
-      health/route.ts             # health check publik
-      board/route.ts              # papan antrean hari ini + ringkasan status
-      packages/route.ts           # GET, POST paket
-      packages/[id]/route.ts      # PATCH, DELETE paket
-      addons/route.ts             # GET, POST add-on
-      addons/[id]/route.ts        # PATCH, DELETE add-on
-      outlets/route.ts            # GET, PATCH outlet
-      banks/route.ts              # GET, POST bank
-      settings/route.ts           # GET settings gabungan
-      users/route.ts              # GET, POST pengguna
-      users/[id]/route.ts         # PATCH pengguna
-      users/[id]/pin/route.ts     # POST reset PIN
-      users/[id]/active/route.ts  # POST aktif/nonaktif
+      auth/[...all]/route.ts           # handler Better Auth (signUp dimatikan)
+      health/route.ts                  # health check publik
+      board/route.ts                   # papan antrean hari ini + ringkasan status
+      packages/route.ts                # GET, POST paket
+      packages/[id]/route.ts           # PATCH, DELETE paket
+      addons/route.ts                  # GET, POST add-on
+      addons/[id]/route.ts             # PATCH, DELETE add-on
+      outlets/route.ts                 # GET, PATCH outlet
+      banks/route.ts                   # GET, POST bank
+      banks/[id]/route.ts              # PATCH, DELETE bank
+      settings/route.ts                # GET, PATCH settings outlet + bank
+      users/route.ts                   # GET, POST pengguna
+      users/[id]/route.ts              # PATCH pengguna
+      users/[id]/pin/route.ts          # POST reset PIN
+      users/[id]/active/route.ts       # POST aktif/nonaktif
+      orders/route.ts                  # GET (pagination + total), POST order
+      orders/[id]/route.ts             # GET, PATCH order
+      orders/[id]/status/route.ts      # PATCH status order
+      orders/[id]/payments/route.ts    # POST pembayaran (+ opsional startProcess)
+      orders/[id]/cancel/route.ts      # POST pembatalan order
+      receipts/[token]/route.ts        # GET struk publik
+      cash-shifts/route.ts             # GET, POST buka shift kas
+      cash-shifts/[id]/close/route.ts  # POST tutup shift kas
+      dashboard/today/route.ts         # GET metrik dashboard hari ini
+      reports/
+        transactions/route.ts          # GET daftar transaksi lunas (pagination + total)
+        omzet/route.ts                 # GET tren omzet (SQL GROUP BY)
+        paket/route.ts                 # GET agregasi paket (SQL GROUP BY)
+        addon/route.ts                 # GET agregasi add-on (SQL GROUP BY)
+        payment-method/route.ts        # GET agregasi metode bayar (SQL GROUP BY)
+        cash/route.ts                  # GET rekonsiliasi kas & shift
+        export.csv/route.ts            # GET ekspor CSV
+        export.xlsx/route.ts           # GET ekspor Excel (.xlsx)
+      audit-logs/route.ts              # GET riwayat audit log
+      sync/bootstrap/route.ts          # GET master data + counter offline
+      sync/batch/route.ts              # POST sinkronisasi batch offline
   lib/
     auth/
-      config.ts                   # konfigurasi Better Auth
-      provider.ts                 # instance auth lazy + setter untuk test
-      session.ts                  # getSessionUser, requireUser
+      config.ts                        # konfigurasi Better Auth (disableSignUp: true)
+      credential-user.ts               # helper insert user + account credential
+      provider.ts                      # instance auth lazy + setter untuk test
+      session.ts                       # getSessionUser, requireUser, requireOutlet
+      test-fixtures.ts                 # helper akun + cookie untuk test
     db/
-      schema.ts                   # sumber tunggal skema (18 tabel)
-      client.ts                   # koneksi pg
-      provider.ts                 # instance db lazy + setter untuk test
-      test-db.ts                  # PGlite + migrasi untuk test
-      seed.ts                     # seed idempotent
+      schema.ts                        # sumber tunggal skema (15 tabel + index)
+      client.ts                        # koneksi pg
+      provider.ts                      # instance db lazy + setter untuk test
+      test-db.ts                       # PGlite + migrasi untuk test
+      seed.ts                          # seed insert-only + guard produksi
     services/
       service-packages.ts
       addons.ts
@@ -105,18 +127,29 @@ src/
       banks.ts
       settings.ts
       users.ts
-    env.ts                        # validasi environment
-    http.ts                       # HttpError, jsonError, isUniqueViolation
-    schemas.ts                    # semua skema Zod
-    types.ts                      # tipe turunan Zod
-    server-init.ts                # inisialisasi db + auth lazy
-  proxy.ts                        # proxy Next.js 16: CORS Expo Web + origin env untuk /api/*
-  proxy.test.ts                   # test allow-origin (dev + WEB_ORIGIN/BETTER_AUTH_URL)
+      orders.ts
+      cash-shifts.ts
+      reports.ts
+      report-export.ts
+      audit.ts
+      sync.ts
+    env.ts                             # validasi environment
+    http.ts                            # HttpError, jsonError, isUniqueViolation, parsePagination
+    schemas.ts                         # semua skema Zod
+    types.ts                           # tipe turunan Zod
+    server-init.ts                     # inisialisasi db + auth lazy
+  proxy.ts                             # proxy Next.js 16: CORS Expo Web + origin env untuk /api/*
+  proxy.test.ts                        # test allow-origin (dev + WEB_ORIGIN/BETTER_AUTH_URL)
 drizzle/
   0000_optimal_morlun.sql
   0001_secret_grim_reaper.sql
   0002_rare_mathemanic.sql
   0003_volatile_maelstrom.sql
+  0004_drop_hr.sql
+  0005_chief_lester.sql
+  0006_powerful_absorbing_man.sql
+  0007_eager_colossus.sql
+  0008_condemned_flatman.sql
   meta/
 ```
 
@@ -156,8 +189,11 @@ Route Handler  ->  Service  ->  Drizzle  ->  PostgreSQL
 - `service_packages.ojol_price`: integer Rupiah **nullable**; `NULL` berarti transaksi OJOL memakai `price` biasa.
 - `updated_at` otomatis lewat `$onUpdate`.
 - `order_items.price_snapshot` menyimpan harga final saat transaksi; perubahan harga master tidak mengubah transaksi lama.
+- `orders.paid_at` mencatat waktu pembayaran dan bersama tabel `payments` mencegah edit/pembatalan order yang sudah dibayar.
+- `payments.shift_id` (nullable FK ke `cash_shifts.id`) menautkan pembayaran ke shift kas yang sedang terbuka, sementara `cash_shifts_outlet_open_unique` membatasi maksimal satu shift terbuka per outlet.
+- Index jalur panas (`order_items_order_idx`, `audit_logs_outlet_created_idx`, `audit_logs_entity_idx`, `orders_outlet_date_status_idx`, `payments_shift_idx`) menghindari full scan pada antrean, hydrate, audit, dan laporan.
 - `orders.client_id` disiapkan unik untuk idempotensi offline (F6).
-- Tabel transaksi dan operasional **sudah punya endpoint** (lihat bagian 6.4–6.8).
+- Tabel transaksi dan operasional **sudah punya endpoint** (lihat bagian 6.2).
 
 ### 4.3 Migrasi
 
@@ -188,6 +224,9 @@ Daftar migrasi saat ini:
 | `0003_volatile_maelstrom.sql` | Menambah `service_packages.royalty_price` (integer nullable) dan menetapkan default `user.role` = `'admin'` |
 | `0004_drop_hr.sql` | Hapus tabel `attendance`, `payroll_items`, `payroll_runs`, serta kolom rate harian karyawan |
 | `0005_chief_lester.sql` | Menambah `service_packages.ojol_price` (integer nullable) |
+| `0006_powerful_absorbing_man.sql` | Menambah `orders.paid_at` (timestamp with time zone nullable) |
+| `0007_eager_colossus.sql` | Menambah index `audit_logs_outlet_created_idx`, `audit_logs_entity_idx`, `order_items_order_idx`, `orders_outlet_date_status_idx` |
+| `0008_condemned_flatman.sql` | Menambah `payments.shift_id` (+ FK + `payments_shift_idx`) dan partial unique index `cash_shifts_outlet_open_unique` (`WHERE closed_by IS NULL`) |
 
 ### 4.4 Tabel `banks`
 
@@ -209,11 +248,12 @@ Kolom `service_packages.royalty_price` dan `service_packages.ojol_price` diisi a
 
 Konfigurasi ada di `src/lib/auth/config.ts`:
 
-- `emailAndPassword.enabled = true`, `minPasswordLength = 6`.
+- `emailAndPassword.enabled = true`, `disableSignUp = true`, `minPasswordLength = 6` (pendaftaran publik lewat `/api/auth/sign-up/*` ditolak).
+- Pembuatan akun baru hanya dilakukan admin terautentikasi lewat `POST /api/users` menggunakan helper `createCredentialUser` + `hashPassword`.
 - Sesi berlaku **7 hari**, diperbarui setiap **1 hari**.
 - Field tambahan user: `role`, `phone`, `outletId`, `active`.
-- `role` hanya bertipe `admin` (`roleSchema = z.enum(["admin"])`); default `admin` di `userInputSchema` dan di kolom database.
-- Semua field tambahan memakai `input: false`, sehingga tidak bisa diisi dari body sign-up publik.
+- `role` hanya bertipe `admin` (`roleSchema = z.enum(["admin"])`); default `admin` di `userInputSchema` dan di kolom database, sedangkan `userInputSchema.active` default `false` (admin bisa mengirim `active: true` eksplisit).
+- Semua field tambahan memakai `input: false`.
 - `trustedOrigins` diambil dari `WEB_ORIGIN`.
 - Plugin `nextCookies()` aktif di runtime, dimatikan di test.
 
@@ -223,8 +263,9 @@ Konfigurasi ada di `src/lib/auth/config.ts`:
 |---|---|
 | `getSessionUser()` | Mengembalikan user atau `null`. User dengan `active = false` atau role di luar `roleSchema` dianggap tidak login. |
 | `requireUser()` | Melempar `401 UNAUTHENTICATED` bila tidak ada sesi. |
+| `requireOutlet(user)` | Melempar `400 OUTLET_REQUIRED` bila `user.outletId` bernilai `null`; dipakai pada semua endpoint bertenant sebelum memanggil service. |
 
-Role yang dikenal: **hanya `admin`** (`roleSchema = z.enum(["admin"])`). Route Handler memakai `requireUser()` tanpa argumen peran. Proteksi `LAST_ADMIN` mencegah penonaktifan admin terakhir.
+Role yang dikenal: **hanya `admin`** (`roleSchema = z.enum(["admin"])`). Route Handler memakai `requireUser()` dan `requireOutlet(user)`. Proteksi `LAST_ADMIN` mencegah penonaktifan admin terakhir.
 
 ### 5.3 Reset PIN
 
@@ -277,6 +318,10 @@ Error:
 | 403 | `FORBIDDEN` | Role tidak diizinkan |
 | 404 | `NOT_FOUND` | Data tidak ditemukan |
 | 409 | `DUPLICATE` | Nama/email sudah dipakai |
+| 409 | `ALREADY_PAID` | Transaksi sudah dibayar (pembayaran ganda, edit, atau batal order lunas) |
+| 409 | `INVALID_STATUS` | Transisi status order tidak valid |
+| 409 | `SHIFT_OPEN` | Masih ada shift kas terbuka untuk outlet ini |
+| 409 | `SHIFT_CLOSED` | Shift kas sudah ditutup |
 | 409 | `LAST_ADMIN` | Aksi akan menghilangkan admin aktif terakhir |
 | 500 | `INTERNAL_ERROR` | Kesalahan server |
 
@@ -396,14 +441,14 @@ Body POST:
 
 | Method | Path | Akses | Keterangan |
 |---|---|---|---|
-| GET | `/api/orders?date=...&from=...&to=...&includePaid=true\|false` | admin | Daftar order outlet dalam rentang tanggal; default hari ini |
+| GET | `/api/orders?date=...&from=...&to=...&includePaid=true\|false&limit=...&offset=...&page=...` | admin | Daftar order outlet dalam rentang tanggal (default hari ini, `limit` default 500); menyertakan `meta: { total, limit, offset }` |
 | GET | `/api/board` | admin | Papan antrean hari ini: `{ orders, summary: { menunggu, proses, selesai, total, cancelled } }` |
-| GET | `/api/orders/:id` | admin | Detail order termasuk item dan pembayaran |
-| PATCH | `/api/orders/:id` | admin | Ubah item & data pelanggan (hanya saat status `menunggu`) |
-| POST | `/api/orders` | admin | Buat order (server menghitung total, antrean, invoice, snapshot) |
+| GET | `/api/orders/:id` | admin | Detail order termasuk item, pembayaran, dan `paidAt` |
+| PATCH | `/api/orders/:id` | admin | Ubah item & data pelanggan (hanya saat `menunggu` dan belum dibayar; menghitung ulang `discount`, mendukung `royalty`/`ojol`) |
+| POST | `/api/orders` | admin | Buat order (server menghitung total, antrean, invoice numerik > 999, snapshot) |
 | PATCH | `/api/orders/:id/status` | admin | Ubah status `menunggu` → `proses` → `selesai` |
-| POST | `/api/orders/:id/payments` | admin | Catat pembayaran (bisa saat `menunggu`/`proses`/`selesai`). Jika `selesai` → otomatis `paid`; jika lebih awal, status tetap sampai order mencapai `selesai` |
-| POST | `/api/orders/:id/cancel` | admin | Batalkan order |
+| POST | `/api/orders/:id/payments` | admin | Catat pembayaran (`menunggu`/`proses`/`selesai`), mengisi `paidAt` & `shiftId`; mendukung `startProcess: true` untuk bayar + mulai `proses` dalam 1 transaksi; race ganda ditolak `409 ALREADY_PAID` |
+| POST | `/api/orders/:id/cancel` | admin | Batalkan order (ditolak `409 ALREADY_PAID` bila sudah ada pembayaran) |
 | GET | `/api/receipts/:token` | Publik | Struk publik berbasis UUID order (tidak perlu login) |
 
 Body POST `/api/orders`:
@@ -429,15 +474,15 @@ Body POST `/api/orders`:
 
 Aturan order:
 
-- Server otoritatif: klien hanya mengirim `packageId`, `addonId` + `qty`, data pelanggan/kendaraan, dan payment opsional. Server menghitung total, pajak, nomor antrean, invoice, dan snapshot harga.
+- Server otoritatif: klien hanya mengirim `packageId`, `addonId` + `qty`, data pelanggan/kendaraan, dan payment opsional. Server menghitung total, pajak, nomor antrean, invoice (`S-YYYYMMDD-NNN`, mendukung urutan numerik > 999), dan snapshot harga.
 - `vehicleName` dan `plate` opsional pada level API; klien Expo mewajibkan keduanya sebelum membuat antrean. `vehicleName` disimpan ke `vehicles.brand`; bila kosong, brand kendaraan tidak diubah.
 - `payment` tetap opsional. `discount` juga diterima schema (integer >= 0, opsional), tetapi nilai yang tercatat dihitung server dari selisih harga, bukan dari input.
 - `royalty: true` mengaktifkan aturan ROYALTY: paket dengan nama cocok `/reguler/i` harganya `0`; paket lain memakai `pkg.royaltyPrice ?? pkg.price`; add-on tetap harga normal.
 - `ojol: true` mengaktifkan harga OJOL: `pkg.ojolPrice ?? pkg.price` (tanpa aturan Reguler gratis otomatis); add-on tetap harga normal. Jika `royalty` dan `ojol` sama-sama `true`, ROYALTY menang.
-- Selisih `discount = pkg.price - effectivePrice` dicatat pada order sebagai piutang (`orders.discount`). Pajak dihitung dari subtotal setelah diskon tersebut.
-- Order baru selalu status `menunggu`; pembayaran saat pembuatan tetap disimpan.
-- Pembayaran dapat dicatat kapan saja (mis. dari tombol **Mulai Cuci** di Antrean saat status masih `menunggu`). Status tidak diubah saat bayar lebih awal, agar alur `menunggu` → `proses` → `selesai` tetap berjalan.
-- Order `selesai` dengan pembayaran otomatis menjadi `paid`; tanpa pembayaran tetap `selesai` sampai dibayar lewat endpoint payment.
+- Selisih `discount = pkg.price - effectivePrice` dicatat pada order sebagai piutang (`orders.discount`). Pajak dihitung dari subtotal setelah diskon tersebut. Saat `PATCH /api/orders/:id`, `discount` dihitung ulang atau dipertahankan bila paket tidak diganti.
+- Order baru selalu status `menunggu`; pembayaran saat pembuatan langsung mengisi `orders.paid_at`.
+- Pembayaran dapat dicatat lewat `POST /api/orders/:id/payments`: tanpa `startProcess`, status tetap berjalan (`menunggu`/`proses`) dan menjadi `paid` saat `selesai`; dengan `startProcess: true` (saat `menunggu`), pembayaran + transisi `menunggu` → `proses` (`startedAt` + `paidAt`) dilakukan atomik dalam 1 transaksi.
+- Order yang sudah memiliki pembayaran (`paidAt` / baris `payments`) tidak dapat diedit maupun dibatalkan (`409 ALREADY_PAID`).
 - `paid` dan `dibatalkan` tidak dapat diubah/dibatalkan lagi.
 - UUID order dipakai sebagai token struk publik; tidak ada kolom receipt token terpisah.
 
@@ -446,21 +491,21 @@ Aturan order:
 | Method | Path | Akses | Keterangan |
 |---|---|---|---|
 | GET | `/api/cash-shifts` | admin | Shift terbuka + riwayat 30 shift terakhir |
-| POST | `/api/cash-shifts` | admin | Buka shift kas (saldo awal) |
-| POST | `/api/cash-shifts/:id/close` | admin | Tutup shift; hitung kas seharusnya dari pembayaran tunai sejak dibuka |
+| POST | `/api/cash-shifts` | admin | Buka shift kas (saldo awal); partial unique index menjamin maks 1 shift terbuka per outlet (`409 SHIFT_OPEN` saat race) |
+| POST | `/api/cash-shifts/:id/close` | admin | Tutup shift; hitung kas seharusnya dari pembayaran tunai ber-`shift_id` shift ini |
 
 #### Dashboard & Laporan
 
 | Method | Path | Akses | Keterangan |
 |---|---|---|---|
-| GET | `/api/dashboard/today` | admin | Metrik ringkas hari ini (omzet, transaksi, tiket rata-rata, tunai/transfer, motor/mobil) |
-| GET | `/api/reports/transactions?from=...&to=...` | admin | Transaksi yang **sudah dibayar** dalam rentang, detail add-on |
-| GET | `/api/reports/omzet?from=...&to=...&groupBy=day\|week\|month` | admin | Tren omzet berkala |
-| GET | `/api/reports/paket?from=...&to=...` | admin | Agregasi per paket (jumlah & total) |
-| GET | `/api/reports/addon?from=...&to=...` | admin | Agregasi per add-on (qty, jumlah, total) |
-| GET | `/api/reports/payment-method?from=...&to=...` | admin | Agregasi per metode pembayaran (jumlah & total) |
-| GET | `/api/reports/cash?date=YYYY-MM-DD` | admin | Rekonsiliasi kas harian & shift |
-| GET | `/api/reports/export.csv?from=...&to=...&type=...` | admin | Ekspor CSV (`transactions`, `paket`, `addon`, `payment-method`) |
+| GET | `/api/dashboard/today` | admin | Metrik ringkas hari ini via agregasi SQL (omzet, transaksi, tiket rata-rata, tunai/transfer, motor/mobil) |
+| GET | `/api/reports/transactions?from=...&to=...&limit=...&offset=...&page=...` | admin | Transaksi yang **sudah dibayar** dalam rentang, detail add-on, tanpa batas 1.000 baris; mendukung pagination + `meta: { total, limit, offset }` |
+| GET | `/api/reports/omzet?from=...&to=...&groupBy=day\|week\|month` | admin | Tren omzet berkala via SQL `SUM`/`GROUP BY` |
+| GET | `/api/reports/paket?from=...&to=...` | admin | Agregasi per paket via SQL `SUM`/`GROUP BY` (jumlah & total) |
+| GET | `/api/reports/addon?from=...&to=...` | admin | Agregasi per add-on via SQL `SUM`/`GROUP BY` (qty, jumlah, total) |
+| GET | `/api/reports/payment-method?from=...&to=...` | admin | Agregasi per metode pembayaran via SQL `SUM`/`GROUP BY` (jumlah & total) |
+| GET | `/api/reports/cash?date=YYYY-MM-DD` | admin | Rekonsiliasi kas harian & shift aktif (`payments.shift_id`) |
+| GET | `/api/reports/export.csv?from=...&to=...&type=...` | admin | Ekspor CSV (`transactions`, `paket`, `addon`, `payment-method`) tanpa batas 1.000 baris |
 | GET | `/api/reports/export.xlsx?from=...&to=...&type=...` | admin | Ekspor Excel `.xlsx` (6 sheet: Ringkasan, Transaksi, Paket, Add-on, Metode Pembayaran, Kas). Sheet aktif mengikuti `type` |
 
 > **Format Excel:** generator ada di `src/lib/services/report-export.ts` (exceljs). Font Arial, header biru brand, baris bergaris, filter, freeze header, lebar kolom diatur, dan format mata uang Rupiah. Setiap sheet memakai header di baris 6, data mulai baris 7, serta baris **TOTAL** berupa formula `SUM(...)` (bukan nilai statis). Sheet **Ringkasan** memakai formula lintas sheet (`COUNT`, `SUM`, `IF`). Catatan asumsi ditaruh di bawah tabel dan sebagai catatan sel. Di aplikasi Expo, tombol **Export Excel** pada tab **Laporan** membuka pemilih periode ( preset harian/mingguan/bulanan atau tanggal awal–akhir bebas ) lalu memanggil endpoint ini dengan `type=transactions`. Setelah unduhan, aplikasi menampilkan popup nama file + lokasi dengan tombol **Buka file** dan **Bagikan file**: native memakai `expo-file-system`/`expo-sharing`, Expo Web memakai object URL dan Web Share API bila tersedia. Kartu **Total Omzet** di Laporan juga bisa diketuk untuk siklus Hari Ini → Minggu Ini → Bulan Ini → Hari Ini.
@@ -473,24 +518,14 @@ Aturan order:
 | GET | `/api/sync/bootstrap` | admin | Master data + counter sequence invoice/antrean untuk cache offline |
 | POST | `/api/sync/batch` | admin | Batch sinkronisasi transaksi offline secara idempotent |
 
-#### Pengguna (query baru)
-
-| Method | Path | Akses | Keterangan |
-|---|---|---|---|
-| GET | `/api/users?includeInactive=false\|true` | admin | Toggle sertakan pengguna nonaktif |
-
-#### Settings (update baru)
-
-| Method | Path | Akses | Keterangan |
-|---|---|---|---|
-| PATCH | `/api/settings` | admin | Ubah pengaturan outlet |
-
+#### Settings
 
 | Method | Path | Akses | Keterangan |
 |---|---|---|---|
 | GET | `/api/settings` | admin | Gabungan outlet + bank aktif |
+| PATCH | `/api/settings` | admin | Ubah pengaturan outlet |
 
-Contoh response:
+Contoh response `GET /api/settings`:
 
 ```json
 {
@@ -505,9 +540,9 @@ Contoh response:
 
 | Method | Path | Akses | Keterangan |
 |---|---|---|---|
-| GET | `/api/users` | admin | Daftar lengkap termasuk nonaktif, termasuk `email` |
+| GET | `/api/users?includeInactive=false\|true` | admin | Daftar pengguna outlet (default sertakan nonaktif), termasuk `email` |
 | GET | `/api/users?light=1` | admin | Ringkasan `{ id, name, role }` untuk switcher pengguna |
-| POST | `/api/users` | admin | Buat pengguna + PIN |
+| POST | `/api/users` | admin | Buat pengguna + PIN (`active` default `false` bila tidak dikirim) |
 | PATCH | `/api/users/:id` | admin | Ubah nama/email/telepon/aktif |
 | POST | `/api/users/:id/pin` | admin | Reset PIN |
 | POST | `/api/users/:id/active` | admin | Aktif/nonaktifkan pengguna |
@@ -556,10 +591,13 @@ Aturan:
 | `services/outlets.ts` | `listOutlets`, `getOutlet`, `updateOutlet` | Data outlet, konversi pajak numerik ke number |
 | `services/banks.ts` | `listBanks`, `createBank`, `updateBank` | Bank aktif per outlet |
 | `services/settings.ts` | `getSettings`, `updateSettings` | Gabungan outlet + bank |
-| `services/users.ts` | `listUsers`, `listUserSummaries`, `createUser`, `updateUser`, `resetPin`, `setUserActive` | Manajemen pengguna, proteksi admin terakhir, audit log |
-| `services/orders.ts` | `createOrder`, `listOrders`, `getOrder`, `getReceipt`, `updateOrderStatus`, `addOrderPayment`, `cancelOrder` | Order, antrean, invoice, pembayaran, pembatalan, struk publik |
-| `services/cash-shifts.ts` | `getCashShiftState`, `openCashShift`, `closeCashShift` | Buka/tutup shift kas, hitung kas seharusnya |
-| `services/reports.ts` | `listReportTransactions` | Transaksi yang sudah dibayar, detail add-on |
+| `services/users.ts` | `listUsers`, `listUserSummaries`, `createUser`, `updateUser`, `resetPin`, `setUserActive` | Manajemen pengguna via `createCredentialUser`, proteksi admin terakhir, audit log |
+| `services/orders.ts` | `createOrder`, `listOrders`, `countOrders`, `getOrder`, `getReceipt`, `updateOrder`, `updateOrderStatus`, `addOrderPayment`, `cancelOrder`, `getMaxInvoiceSeq` | Order, antrean, invoice numerik > 999, pembayaran (`paidAt`, `shiftId`, `startProcess`), pembatalan, struk publik |
+| `services/cash-shifts.ts` | `getCashShiftState`, `getCurrentShiftCash`, `openCashShift`, `closeCashShift` | Buka/tutup shift kas tahan race (`SHIFT_OPEN`), hitung kas berdasarkan `payments.shift_id` |
+| `services/reports.ts` | `listReportTransactions`, `countReportTransactions`, `getTodayDashboard`, `getOmzetReport`, `getPackageReport`, `getPaymentMethodReport`, `getAddonReport`, `getCashReportTotal` | Agregasi SQL laporan & dashboard tanpa batas 1.000 baris, daftar transaksi terpaginasi |
+| `services/report-export.ts` | `buildReportWorkbook` | Generator workbook Excel `.xlsx` (6 sheet + formula `SUM`/`COUNT`/`IF`) |
+| `services/audit.ts` | `listAuditLogs` | Daftar audit log outlet berindeks |
+| `services/sync.ts` | `getSyncBootstrap`, `processSyncBatch` | Master data + counter offline (`getMaxInvoiceSeq`) dan sinkronisasi batch idempoten |
 
 Semua service menerima `db: AppDatabase` sebagai argumen pertama.
 
@@ -578,14 +616,14 @@ Sumber tunggal: `src/lib/schemas.ts`.
 | `userInputSchema` / `userUpdateSchema` / `userCreateSchema` | Pengguna |
 | `pinSchema` | PIN/reset PIN |
 | `roleSchema`, `vehicleTypeSchema` | Enum domain |
-| `orderCreateSchema`, `orderStatusSchema`, `orderCancelSchema`, `orderPaymentInputSchema` | Order |
+| `orderCreateSchema`, `orderUpdateSchema`, `orderStatusSchema`, `orderCancelSchema`, `orderPaymentInputSchema` | Order |
 | `cashShiftOpenSchema`, `cashShiftCloseSchema` | Shift kas |
 | `settingsUpdateSchema` | Pengaturan |
 | `reportRangeSchema` | Laporan |
 
 Catatan penting: schema update **tidak** memakai `.partial()` pada schema input yang punya `.default()`. Di Zod, `.partial()` tetap menerapkan default, sehingga PATCH `{ "price": 50000 }` bisa mereset `description`, `sortOrder`, dan `active`. Karena itu setiap entitas punya schema update eksplisit.
 
-Perubahan terkini: `servicePackageInputSchema`/`servicePackageUpdateSchema` menerima `royaltyPrice` (integer >= 0, nullable, opsional) dan `durationMin` kini default `0` pada schema input. `orderCreateSchema` menerima `vehicleName`, `discount`, dan `royalty` (boolean) opsional. `roleSchema` adalah `z.enum(["admin"])`.
+Perubahan terkini: `servicePackageInputSchema`/`servicePackageUpdateSchema` menerima `royaltyPrice` dan `ojolPrice` (integer >= 0, nullable, opsional) dan `durationMin` default `0`. `orderCreateSchema` menerima `vehicleName`, `discount`, `royalty`, dan `ojol` opsional. `orderUpdateSchema` menerima `royalty` dan `ojol` opsional. `orderPaymentInputSchema` menerima `proofUrl`, `referenceNo` opsional, dan `startProcess` opsional. `userInputSchema.active` default `false`, dan `roleSchema` adalah `z.enum(["admin"])`.
 
 ---
 
@@ -667,10 +705,11 @@ Cakupan saat ini:
 | Bank | `src/lib/services/banks.test.ts` |
 | Settings | `src/lib/services/settings.test.ts` |
 | Pengguna (service + route) | `src/lib/services/users.test.ts`, `src/app/api/users/route.test.ts` |
-| Order (service) | `src/lib/services/orders.test.ts` |
+| Order (service + route) | `src/lib/services/orders.test.ts`, `src/app/api/orders/route.test.ts`, `src/app/api/orders/[id]/route.test.ts` |
 | Shift kas (service) | `src/lib/services/cash-shifts.test.ts` |
-| Laporan (service) | `src/lib/services/reports.test.ts` |
-| Auth & session | `src/lib/auth/config.test.ts`, `src/lib/auth/session.test.ts` |
+| Laporan & dashboard (service + route) | `src/lib/services/reports.test.ts`, `src/app/api/reports/omzet/route.test.ts`, `src/app/api/reports/transactions/route.test.ts`, `src/app/api/dashboard/today/route.test.ts` |
+| Auth, session & fixture | `src/lib/auth/config.test.ts`, `src/lib/auth/session.test.ts`, `src/lib/auth/credential-user.test.ts` |
+| Bank (service + route) | `src/lib/services/banks.test.ts`, `src/app/api/banks/[id]/route.test.ts` |
 | Schema & seed | `src/lib/db/schema.test.ts`, `src/lib/db/seed.test.ts` |
 | HTTP & validasi | `src/lib/http.test.ts`, `src/lib/schemas.test.ts` |
 | Audit & sync | `src/lib/services/audit.test.ts`, `src/lib/services/sync.test.ts`, `src/app/api/audit-logs/route.test.ts`, `src/app/api/sync/route.test.ts` |
@@ -742,11 +781,11 @@ Hal-hal berikut **belum** dikerjakan dan perlu diketahui tim:
 | 1 | Endpoint `PATCH /api/banks/:id` sudah tersedia | Selesai |
 | 2 | Audit mencakup transaksi dan master data | Sudah dilakukan |
 | 3 | Cek “admin terakhir” memakai count lalu update, belum dalam transaksi | F7 (race condition) |
-| 4 | Endpoint update/reset user berdasarkan `id` belum memeriksa outlet pemilik | F2 bila multi-outlet |
-| 5 | `GET /api/outlets` mengembalikan semua outlet ke semua role | F2 bila multi-outlet |
+| 4 | Endpoint update/reset user berdasarkan `id` memeriksa outlet pemilik | Selesai — B2 (`requireOutlet` + scoping `outletId` di semua route bertenant) |
+| 5 | `GET /api/outlets` mengembalikan outlet milik user | Selesai — B2 (`requireOutlet` di `outlets/route.ts`) |
 | 6 | Belum ada rate limiting login/PIN | F7 |
 | 7 | Belum ada observability/log terstruktur | F7 |
-| 8 | PIN admin masih `123456` | Sebelum produksi |
+| 8 | PIN admin demo `123456` saat seed awal | Ganti setelah bootstrap; seed tidak menimpa PIN yang sudah diubah (B4) |
 | 9 | Frontend web sudah dihapus; repo hanya backend API + klien Expo | Sudah dilakukan |
 | 10 | Endpoint settings, dashboard hari ini, dan sync offline | Selesai |
 | 11 | Fallback base URL mobile `http://192.168.101.4:3001` di `mobile/src/lib/storage.ts` hanya untuk development | Set `EXPO_PUBLIC_API_BASE_URL` untuk produksi |
