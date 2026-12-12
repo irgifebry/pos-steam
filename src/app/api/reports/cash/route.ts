@@ -3,7 +3,7 @@ import { getDatabase } from "@/lib/db/provider";
 import { HttpError, jsonError } from "@/lib/http";
 import { jakartaDate } from "@/lib/services/orders";
 import { getCashShiftState, getCurrentShiftCash } from "@/lib/services/cash-shifts";
-import { listReportTransactions } from "@/lib/services/reports";
+import { getCashReportTotal } from "@/lib/services/reports";
 import { initializeServer } from "@/lib/server-init";
 
 export async function GET(request: Request) {
@@ -21,17 +21,10 @@ export async function GET(request: Request) {
     }
 
     const db = getDatabase();
-    const state = await getCashShiftState(db, user.outletId);
-
-    const transactions = await listReportTransactions(
-      db,
-      user.outletId,
-      date,
-      date,
-    );
-    const totalTunai = transactions
-      .filter((t) => t.paymentMethod === "Tunai")
-      .reduce((sum, t) => sum + t.total, 0);
+    const [state, totalTunai] = await Promise.all([
+      getCashShiftState(db, user.outletId),
+      getCashReportTotal(db, user.outletId, date),
+    ]);
 
     const open = state.open;
     let expectedCash = 0;

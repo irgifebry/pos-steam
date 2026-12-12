@@ -48,3 +48,34 @@ export function isUniqueViolation(error: unknown): boolean {
   }
   return false;
 }
+
+function parseNonNegativeInt(raw: string, name: string, min: number, max?: number): number {
+  if (!/^\d+$/.test(raw)) {
+    throw new HttpError(400, "VALIDATION_ERROR", `Parameter ${name} tidak valid`);
+  }
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < min || (max !== undefined && value > max)) {
+    throw new HttpError(400, "VALIDATION_ERROR", `Parameter ${name} tidak valid`);
+  }
+  return value;
+}
+
+export function parsePagination(
+  url: URL,
+  defaultLimit: number | null,
+): { limit: number | null; offset: number } {
+  const rawLimit = url.searchParams.get("limit");
+  const rawOffset = url.searchParams.get("offset");
+  const rawPage = url.searchParams.get("page");
+
+  let limit = rawLimit !== null ? parseNonNegativeInt(rawLimit, "limit", 1, 1000) : defaultLimit;
+  if (rawOffset !== null) {
+    return { limit, offset: parseNonNegativeInt(rawOffset, "offset", 0) };
+  }
+  if (rawPage !== null) {
+    const page = parseNonNegativeInt(rawPage, "page", 1);
+    limit = limit ?? 50;
+    return { limit, offset: (page - 1) * limit };
+  }
+  return { limit, offset: 0 };
+}

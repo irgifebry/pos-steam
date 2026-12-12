@@ -1,8 +1,8 @@
-import { requireUser } from "@/lib/auth/session";
+import { requireOutlet, requireUser } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db/provider";
-import { HttpError, jsonError } from "@/lib/http";
+import { HttpError, jsonError, parsePagination } from "@/lib/http";
 import { orderCreateSchema } from "@/lib/schemas";
-import { createOrder, jakartaDate, listOrders } from "@/lib/services/orders";
+import { countOrders, createOrder, jakartaDate, listOrders } from "@/lib/services/orders";
 import { initializeServer } from "@/lib/server-init";
 
 function requestedRange(request: Request): { from: string; to: string } {
@@ -20,21 +20,24 @@ export async function GET(request: Request) {
   try {
     await initializeServer();
     const user = await requireUser();
-    if (!user.outletId) {
-      throw new HttpError(400, "OUTLET_REQUIRED", "Pengguna belum terhubung ke outlet");
-    }
+    const outletId = requireOutlet(user);
 
+    const url = new URL(request.url);
     const { from, to } = requestedRange(request);
-    const includePaid = new URL(request.url).searchParams.get("includePaid") !== "false";
-    const data = await listOrders(getDatabase(), {
-      outletId: user.outletId,
-      from,
-      to,
-      includePaid,
-      limit: 500,
-    });
+    const includePaid = url.searchParams.get("includePaid") !== "false";
+    const { limit, offset } = parsePagination(url, 500);
+    const effectiveLimit = limit ?? 500;
+    const db = getDatabase();
+    const filterOpts = { outletId, from, to, includePaid };
+    const [data, total] = await Promise.all([
+      listOrders(db, { ...filterOpts, limit: effectiveLimit, offset }),
+      countOrders(db, filterOpts),
+    ]);
 
-    return Response.json({ data });
+    return Response.json({
+      data,
+      meta: { total, limit: effectiveLimit, offset },
+    });
   } catch (error) {
     return jsonError(error);
   }

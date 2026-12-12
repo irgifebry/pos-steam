@@ -1,6 +1,8 @@
+import { and, asc, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
+import { orderItems, orders, payments, user as userTable } from "@/lib/db/schema";
 import type { AppDatabase } from "@/lib/db/schema";
 import type { VehicleType } from "@/lib/types";
-import { jakartaDate, listOrders } from "./orders";
+import { jakartaDate } from "./orders";
 
 export type ReportTransaction = {
   id: string;
@@ -42,49 +44,150 @@ export type OmzetReport = {
   items: OmzetReportItem[];
 };
 
+export type PackageReportRow = {
+  packageName: string;
+  count: number;
+  total: number;
+};
+
+export type PaymentMethodReportRow = {
+  paymentMethod: "Tunai" | "Transfer";
+  count: number;
+  total: number;
+};
+
+export type AddonReportRow = {
+  addonName: string;
+  qty: number;
+  count: number;
+  total: number;
+};
+
+type ReportFilterOpts = {
+  vehicleType?: VehicleType;
+  paymentMethod?: "Tunai" | "Transfer";
+};
+
+function paidReportFilters(
+  outletId: string,
+  from: string,
+  to: string,
+  opts: ReportFilterOpts = {},
+) {
+  return [
+    eq(orders.outletId, outletId),
+    gte(orders.businessDate, from),
+    lte(orders.businessDate, to),
+    ne(orders.status, "dibatalkan"),
+    opts.vehicleType ? eq(orders.vehicleType, opts.vehicleType) : undefined,
+    opts.paymentMethod === "Transfer"
+      ? eq(payments.method, "transfer")
+      : opts.paymentMethod === "Tunai"
+        ? ne(payments.method, "transfer")
+        : undefined,
+  ].filter((filter) => filter !== undefined);
+}
+
+export async function countReportTransactions(
+  db: AppDatabase,
+  outletId: string,
+  from: string,
+  to: string,
+  opts: ReportFilterOpts = {},
+): Promise<number> {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(orders)
+    .innerJoin(payments, eq(payments.orderId, orders.id))
+    .where(and(...paidReportFilters(outletId, from, to, opts)));
+  return Number(row?.count ?? 0);
+}
+
 export async function listReportTransactions(
   db: AppDatabase,
   outletId: string,
   from: string,
   to: string,
-  opts: { vehicleType?: VehicleType; paymentMethod?: "Tunai" | "Transfer" } = {},
+  opts: ReportFilterOpts & { limit?: number; offset?: number } = {},
 ): Promise<ReportTransaction[]> {
-  const rows = await listOrders(db, {
-    outletId,
-    from,
-    to,
-    includePaid: true,
-    limit: 1000,
-  });
+  const baseQuery = db
+    .select({
+      id: orders.id,
+      invoiceNo: orders.invoiceNo,
+      businessDate: orders.businessDate,
+      queuePrefix: orders.queuePrefix,
+      queueSeq: orders.queueSeq,
+      vehicleType: orders.vehicleType,
+      grandTotal: orders.grandTotal,
+      customerName: orders.customerName,
+      plate: orders.plate,
+      paymentMethod: payments.method,
+      adminName: userTable.name,
+    })
+    .from(orders)
+    .innerJoin(payments, eq(payments.orderId, orders.id))
+    .leftJoin(userTable, eq(userTable.id, orders.createdBy))
+    .where(and(...paidReportFilters(outletId, from, to, opts)))
+    .orderBy(
+      desc(orders.businessDate),
+      sql`(case when split_part(${orders.invoiceNo}, '-', 3) ~ '^[0-9]+$' then split_part(${orders.invoiceNo}, '-', 3)::int else 0 end) desc`,
+      desc(orders.invoiceNo),
+    );
 
-  return rows
-    .filter((order) => order.paid)
-    .filter((order) => (opts.vehicleType ? order.vehicleType === opts.vehicleType : true))
-    .map((order) => {
-      const paymentMethod: "Tunai" | "Transfer" =
-        order.payment?.method === "transfer" ? "Transfer" : "Tunai";
-      return {
-        id: order.id,
-        invoiceNo: order.invoiceNo,
-        date: order.businessDate,
-        queueNo: order.queueNo,
-        vehicleType: order.vehicleType,
-        paymentMethod,
-        packageName: order.packageName,
-        addons: order.addons.map((addon) => ({
-          name: addon.name,
-          price: addon.price,
+  const rows =
+    opts.limit !== undefined
+      ? await baseQuery.limit(opts.limit).offset(opts.offset ?? 0)
+      : await baseQuery;
+
+  if (rows.length === 0) return [];
+
+  const orderIds = rows.map((row) => row.id);
+  const itemRows: Array<typeof orderItems.$inferSelect> = [];
+  const chunkSize = 1000;
+  for (let start = 0; start < orderIds.length; start += chunkSize) {
+    const chunk = await db
+      .select()
+      .from(orderItems)
+      .where(inArray(orderItems.orderId, orderIds.slice(start, start + chunkSize)))
+      .orderBy(asc(orderItems.createdAt));
+    itemRows.push(...chunk);
+  }
+
+  const itemsByOrder = new Map<string, Array<typeof orderItems.$inferSelect>>();
+  for (const item of itemRows) {
+    const list = itemsByOrder.get(item.orderId) ?? [];
+    list.push(item);
+    itemsByOrder.set(item.orderId, list);
+  }
+
+  return rows.map((row) => {
+    const orderItemRows = itemsByOrder.get(row.id) ?? [];
+    const packageItem = orderItemRows.find((item) => item.kind === "package");
+    const paymentMethod: "Tunai" | "Transfer" =
+      row.paymentMethod === "transfer" ? "Transfer" : "Tunai";
+
+    return {
+      id: row.id,
+      invoiceNo: row.invoiceNo,
+      date: row.businessDate,
+      queueNo: `${row.queuePrefix}-${String(row.queueSeq).padStart(3, "0")}`,
+      vehicleType: row.vehicleType as VehicleType,
+      paymentMethod,
+      packageName: packageItem?.nameSnapshot ?? "Paket",
+      addons: orderItemRows
+        .filter((item) => item.kind === "addon")
+        .map((addon) => ({
+          name: addon.nameSnapshot,
+          price: addon.priceSnapshot,
           qty: addon.qty,
           subtotal: addon.subtotal,
         })),
-        admin: order.createdByName,
-        total: order.grandTotal,
-        customerName: order.customerName,
-        plate: order.plate,
-      };
-    })
-    .filter((r) => (opts.paymentMethod ? r.paymentMethod === opts.paymentMethod : true))
-    .sort((a, b) => b.date.localeCompare(a.date) || b.invoiceNo.localeCompare(a.invoiceNo));
+      admin: row.adminName ?? "Kasir",
+      total: row.grandTotal,
+      customerName: row.customerName ?? "Pelanggan",
+      plate: row.plate ?? "",
+    };
+  });
 }
 
 export async function getTodayDashboard(
@@ -92,41 +195,31 @@ export async function getTodayDashboard(
   outletId: string,
 ): Promise<TodayDashboardView> {
   const today = jakartaDate();
-  const transactions = await listReportTransactions(db, outletId, today, today);
+  const [row] = await db
+    .select({
+      totalTransactions: sql<number>`count(*)::int`,
+      totalRevenue: sql<number>`coalesce(sum(${orders.grandTotal}), 0)`,
+      cashRevenue: sql<number>`coalesce(sum(case when ${payments.method} <> 'transfer' then ${orders.grandTotal} else 0 end), 0)`,
+      transferRevenue: sql<number>`coalesce(sum(case when ${payments.method} = 'transfer' then ${orders.grandTotal} else 0 end), 0)`,
+      motorCount: sql<number>`coalesce(sum(case when ${orders.vehicleType} <> 'mobil' then 1 else 0 end), 0)::int`,
+      mobilCount: sql<number>`coalesce(sum(case when ${orders.vehicleType} = 'mobil' then 1 else 0 end), 0)::int`,
+    })
+    .from(orders)
+    .innerJoin(payments, eq(payments.orderId, orders.id))
+    .where(and(...paidReportFilters(outletId, today, today)));
 
-  const totalTransactions = transactions.length;
-  let totalRevenue = 0;
-  let cashRevenue = 0;
-  let transferRevenue = 0;
-  let motorCount = 0;
-  let mobilCount = 0;
-
-  for (const t of transactions) {
-    totalRevenue += t.total;
-    if (t.paymentMethod === "Tunai") {
-      cashRevenue += t.total;
-    } else {
-      transferRevenue += t.total;
-    }
-    if (t.vehicleType === "mobil") {
-      mobilCount += 1;
-    } else {
-      motorCount += 1;
-    }
-  }
-
-  const averageTicket =
-    totalTransactions > 0 ? Math.round(totalRevenue / totalTransactions) : 0;
+  const totalTransactions = Number(row?.totalTransactions ?? 0);
+  const totalRevenue = Number(row?.totalRevenue ?? 0);
 
   return {
     date: today,
     totalRevenue,
     totalTransactions,
-    averageTicket,
-    cashRevenue,
-    transferRevenue,
-    motorCount,
-    mobilCount,
+    averageTicket: totalTransactions > 0 ? Math.round(totalRevenue / totalTransactions) : 0,
+    cashRevenue: Number(row?.cashRevenue ?? 0),
+    transferRevenue: Number(row?.transferRevenue ?? 0),
+    motorCount: Number(row?.motorCount ?? 0),
+    mobilCount: Number(row?.mobilCount ?? 0),
   };
 }
 
@@ -137,50 +230,145 @@ export async function getOmzetReport(
   to: string,
   groupBy: "day" | "week" | "month" = "day",
 ): Promise<OmzetReport> {
-  const transactions = await listReportTransactions(db, outletId, from, to);
+  const periodExpr =
+    groupBy === "month"
+      ? sql<string>`left(${orders.businessDate}::text, 7)`
+      : groupBy === "week"
+        ? sql<string>`date_trunc('week', ${orders.businessDate}::timestamp)::date::text`
+        : sql<string>`${orders.businessDate}::text`;
 
-  const groups = new Map<string, OmzetReportItem>();
+  const rows = await db
+    .select({
+      period: periodExpr,
+      revenue: sql<number>`coalesce(sum(${orders.grandTotal}), 0)`,
+      count: sql<number>`count(*)::int`,
+      cash: sql<number>`coalesce(sum(case when ${payments.method} <> 'transfer' then ${orders.grandTotal} else 0 end), 0)`,
+      transfer: sql<number>`coalesce(sum(case when ${payments.method} = 'transfer' then ${orders.grandTotal} else 0 end), 0)`,
+    })
+    .from(orders)
+    .innerJoin(payments, eq(payments.orderId, orders.id))
+    .where(and(...paidReportFilters(outletId, from, to)))
+    .groupBy(periodExpr)
+    .orderBy(asc(periodExpr));
 
-  for (const t of transactions) {
-    let key = t.date;
-    if (groupBy === "month") {
-      key = t.date.slice(0, 7);
-    } else if (groupBy === "week") {
-      // Minggu dimulai dari hari Senin
-      const d = new Date(t.date);
-      const day = d.getUTCDay() || 7;
-      d.setUTCDate(d.getUTCDate() - day + 1);
-      key = d.toISOString().slice(0, 10);
-    }
-
-    const current = groups.get(key) ?? {
-      period: key,
-      revenue: 0,
-      count: 0,
-      cash: 0,
-      transfer: 0,
-    };
-
-    current.revenue += t.total;
-    current.count += 1;
-    if (t.paymentMethod === "Tunai") {
-      current.cash += t.total;
-    } else {
-      current.transfer += t.total;
-    }
-    groups.set(key, current);
-  }
-
-  const items = Array.from(groups.values()).sort((a, b) =>
-    a.period.localeCompare(b.period),
-  );
-
-  const totalRevenue = items.reduce((sum, item) => sum + item.revenue, 0);
-  const totalTransactions = items.reduce((sum, item) => sum + item.count, 0);
+  const items: OmzetReportItem[] = rows.map((row) => ({
+    period: row.period,
+    revenue: Number(row.revenue ?? 0),
+    count: Number(row.count ?? 0),
+    cash: Number(row.cash ?? 0),
+    transfer: Number(row.transfer ?? 0),
+  }));
 
   return {
-    totalRevenue,
-    totalTransactions,
+    totalRevenue: items.reduce((sum, item) => sum + item.revenue, 0),
+    totalTransactions: items.reduce((sum, item) => sum + item.count, 0),
     items,
   };
+}
+
+export async function getPackageReport(
+  db: AppDatabase,
+  outletId: string,
+  from: string,
+  to: string,
+): Promise<PackageReportRow[]> {
+  const packageNameExpr = sql<string>`coalesce(${orderItems.nameSnapshot}, 'Paket')`;
+  const totalExpr = sql<number>`coalesce(sum(${orders.grandTotal}), 0)`;
+
+  const rows = await db
+    .select({
+      packageName: packageNameExpr,
+      count: sql<number>`count(*)::int`,
+      total: totalExpr,
+    })
+    .from(orders)
+    .innerJoin(payments, eq(payments.orderId, orders.id))
+    .leftJoin(
+      orderItems,
+      and(eq(orderItems.orderId, orders.id), eq(orderItems.kind, "package")),
+    )
+    .where(and(...paidReportFilters(outletId, from, to)))
+    .groupBy(packageNameExpr)
+    .orderBy(desc(totalExpr));
+
+  return rows.map((row) => ({
+    packageName: row.packageName,
+    count: Number(row.count ?? 0),
+    total: Number(row.total ?? 0),
+  }));
+}
+
+export async function getPaymentMethodReport(
+  db: AppDatabase,
+  outletId: string,
+  from: string,
+  to: string,
+): Promise<PaymentMethodReportRow[]> {
+  const methodExpr = sql<"Tunai" | "Transfer">`case when ${payments.method} = 'transfer' then 'Transfer' else 'Tunai' end`;
+  const totalExpr = sql<number>`coalesce(sum(${orders.grandTotal}), 0)`;
+
+  const rows = await db
+    .select({
+      paymentMethod: methodExpr,
+      count: sql<number>`count(*)::int`,
+      total: totalExpr,
+    })
+    .from(orders)
+    .innerJoin(payments, eq(payments.orderId, orders.id))
+    .where(and(...paidReportFilters(outletId, from, to)))
+    .groupBy(methodExpr)
+    .orderBy(desc(totalExpr));
+
+  return rows.map((row) => ({
+    paymentMethod: row.paymentMethod,
+    count: Number(row.count ?? 0),
+    total: Number(row.total ?? 0),
+  }));
+}
+
+export async function getAddonReport(
+  db: AppDatabase,
+  outletId: string,
+  from: string,
+  to: string,
+): Promise<AddonReportRow[]> {
+  const totalExpr = sql<number>`coalesce(sum(${orderItems.subtotal}), 0)`;
+
+  const rows = await db
+    .select({
+      addonName: orderItems.nameSnapshot,
+      qty: sql<number>`coalesce(sum(${orderItems.qty}), 0)::int`,
+      count: sql<number>`count(*)::int`,
+      total: totalExpr,
+    })
+    .from(orders)
+    .innerJoin(payments, eq(payments.orderId, orders.id))
+    .innerJoin(
+      orderItems,
+      and(eq(orderItems.orderId, orders.id), eq(orderItems.kind, "addon")),
+    )
+    .where(and(...paidReportFilters(outletId, from, to)))
+    .groupBy(orderItems.nameSnapshot)
+    .orderBy(desc(totalExpr));
+
+  return rows.map((row) => ({
+    addonName: row.addonName,
+    qty: Number(row.qty ?? 0),
+    count: Number(row.count ?? 0),
+    total: Number(row.total ?? 0),
+  }));
+}
+
+export async function getCashReportTotal(
+  db: AppDatabase,
+  outletId: string,
+  date: string,
+): Promise<number> {
+  const [row] = await db
+    .select({ total: sql<number>`coalesce(sum(${orders.grandTotal}), 0)` })
+    .from(orders)
+    .innerJoin(payments, eq(payments.orderId, orders.id))
+    .where(and(...paidReportFilters(outletId, date, date, { paymentMethod: "Tunai" })));
+
+  return Number(row?.total ?? 0);
 }

@@ -337,29 +337,47 @@ async function saveCustomerAndVehicle(
   };
 }
 
-export async function listOrders(
-  db: AppDatabase,
-  opts: {
-    outletId: string;
-    from?: string;
-    to?: string;
-    includePaid?: boolean;
-    limit?: number;
-  },
-): Promise<OrderView[]> {
-  const filters = [
+type OrderListFilterOpts = {
+  outletId: string;
+  from?: string;
+  to?: string;
+  includePaid?: boolean;
+};
+
+function buildOrderListFilters(opts: OrderListFilterOpts) {
+  return [
     eq(orders.outletId, opts.outletId),
     opts.from ? gte(orders.businessDate, opts.from) : undefined,
     opts.to ? lte(orders.businessDate, opts.to) : undefined,
     opts.includePaid ? undefined : notInArray(orders.status, ["paid", "dibatalkan"]),
   ].filter((filter) => filter !== undefined);
+}
 
+export async function countOrders(
+  db: AppDatabase,
+  opts: OrderListFilterOpts,
+): Promise<number> {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(orders)
+    .where(and(...buildOrderListFilters(opts)));
+  return Number(row?.count ?? 0);
+}
+
+export async function listOrders(
+  db: AppDatabase,
+  opts: OrderListFilterOpts & {
+    limit?: number;
+    offset?: number;
+  },
+): Promise<OrderView[]> {
   const rows = await db
     .select()
     .from(orders)
-    .where(and(...filters))
-    .orderBy(desc(orders.createdAt))
-    .limit(opts.limit ?? 200);
+    .where(and(...buildOrderListFilters(opts)))
+    .orderBy(desc(orders.createdAt), desc(orders.invoiceNo))
+    .limit(opts.limit ?? 200)
+    .offset(opts.offset ?? 0);
 
   return hydrateOrders(db, rows);
 }

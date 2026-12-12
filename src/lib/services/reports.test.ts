@@ -7,9 +7,19 @@ import {
   addons,
   user as userTable,
   orders,
+  orderItems,
   payments,
 } from "@/lib/db/schema";
-import { listReportTransactions, getTodayDashboard, getOmzetReport } from "./reports";
+import {
+  countReportTransactions,
+  getAddonReport,
+  getCashReportTotal,
+  getOmzetReport,
+  getPackageReport,
+  getPaymentMethodReport,
+  getTodayDashboard,
+  listReportTransactions,
+} from "./reports";
 import { createOrder, updateOrderStatus, addOrderPayment, jakartaDate } from "./orders";
 import type { SessionUser } from "@/lib/auth/session";
 
@@ -166,6 +176,147 @@ describe("reports service", () => {
     const monthly = await getOmzetReport(db, outletId, today, today, "month");
     expect(monthly.items.length).toBe(1);
     expect(monthly.items[0].period).toBe(today.slice(0, 7));
+  });
+
+  it("menghitung agregasi SQL akurat di atas 1.000 transaksi tanpa terpotong", async () => {
+    const bulkOutletId = "outlet-laporan-bulk";
+    await db.insert(outlets).values({ id: bulkOutletId, name: "Outlet Bulk" });
+
+    const totalCount = 1050;
+    const dateStamp = today.replaceAll("-", "");
+    const orderRows: Array<typeof orders.$inferInsert> = [];
+    const itemRows: Array<typeof orderItems.$inferInsert> = [];
+    const paymentRows: Array<typeof payments.$inferInsert> = [];
+
+    let expectedTotal = 0;
+    let expectedCash = 0;
+    let expectedTransfer = 0;
+    let expectedMotor = 0;
+    let expectedMobil = 0;
+    let expectedAddonQty = 0;
+    let expectedAddonTotal = 0;
+
+    for (let i = 1; i <= totalCount; i += 1) {
+      const id = `bulk-order-${i}`;
+      const isMobil = i % 3 === 0;
+      const isTransfer = i % 2 === 0;
+      const addonQty = i % 5 === 0 ? 2 : 0;
+      const pkgPrice = isMobil ? 40000 : 20000;
+      const addonSubtotal = addonQty * 5000;
+      const grandTotal = pkgPrice + addonSubtotal;
+
+      expectedTotal += grandTotal;
+      if (isTransfer) expectedTransfer += grandTotal;
+      else expectedCash += grandTotal;
+      if (isMobil) expectedMobil += 1;
+      else expectedMotor += 1;
+      expectedAddonQty += addonQty;
+      expectedAddonTotal += addonSubtotal;
+
+      orderRows.push({
+        id,
+        outletId: bulkOutletId,
+        invoiceNo: `S-${dateStamp}-${String(i).padStart(3, "0")}`,
+        businessDate: today,
+        vehicleType: isMobil ? "mobil" : "motor",
+        status: "paid",
+        queueSeq: i,
+        queuePrefix: isMobil ? "C" : "M",
+        customerName: `Pelanggan ${i}`,
+        total: grandTotal,
+        tax: 0,
+        grandTotal,
+        discount: 0,
+        paidAt: new Date(),
+        createdBy: actorId,
+      });
+
+      itemRows.push({
+        orderId: id,
+        kind: "package",
+        refId: pkgId,
+        nameSnapshot: isMobil ? "Paket Mobil Bulk" : "Paket Motor Bulk",
+        priceSnapshot: pkgPrice,
+        qty: 1,
+        subtotal: pkgPrice,
+      });
+
+      if (addonQty > 0) {
+        itemRows.push({
+          orderId: id,
+          kind: "addon",
+          refId: addonId,
+          nameSnapshot: "Addon Bulk",
+          priceSnapshot: 5000,
+          qty: addonQty,
+          subtotal: addonSubtotal,
+        });
+      }
+
+      paymentRows.push({
+        orderId: id,
+        method: isTransfer ? "transfer" : "tunai",
+        amount: grandTotal,
+        verifiedBy: actorId,
+        verifiedAt: new Date(),
+      });
+    }
+
+    const chunkSize = 350;
+    for (let start = 0; start < orderRows.length; start += chunkSize) {
+      await db.insert(orders).values(orderRows.slice(start, start + chunkSize));
+    }
+    for (let start = 0; start < itemRows.length; start += chunkSize) {
+      await db.insert(orderItems).values(itemRows.slice(start, start + chunkSize));
+    }
+    for (let start = 0; start < paymentRows.length; start += chunkSize) {
+      await db.insert(payments).values(paymentRows.slice(start, start + chunkSize));
+    }
+
+    const dashboard = await getTodayDashboard(db, bulkOutletId);
+    expect(dashboard.totalTransactions).toBe(totalCount);
+    expect(dashboard.totalRevenue).toBe(expectedTotal);
+    expect(dashboard.cashRevenue).toBe(expectedCash);
+    expect(dashboard.transferRevenue).toBe(expectedTransfer);
+    expect(dashboard.motorCount).toBe(expectedMotor);
+    expect(dashboard.mobilCount).toBe(expectedMobil);
+
+    const omzet = await getOmzetReport(db, bulkOutletId, today, today, "day");
+    expect(omzet.totalTransactions).toBe(totalCount);
+    expect(omzet.totalRevenue).toBe(expectedTotal);
+    expect(omzet.items[0].cash).toBe(expectedCash);
+    expect(omzet.items[0].transfer).toBe(expectedTransfer);
+
+    const packages = await getPackageReport(db, bulkOutletId, today, today);
+    expect(packages.reduce((sum, row) => sum + row.count, 0)).toBe(totalCount);
+    expect(packages.reduce((sum, row) => sum + row.total, 0)).toBe(expectedTotal);
+
+    const methods = await getPaymentMethodReport(db, bulkOutletId, today, today);
+    expect(methods.reduce((sum, row) => sum + row.count, 0)).toBe(totalCount);
+    expect(methods.reduce((sum, row) => sum + row.total, 0)).toBe(expectedTotal);
+
+    const addonRows = await getAddonReport(db, bulkOutletId, today, today);
+    expect(addonRows).toEqual([
+      {
+        addonName: "Addon Bulk",
+        qty: expectedAddonQty,
+        count: totalCount / 5,
+        total: expectedAddonTotal,
+      },
+    ]);
+
+    const cashTotal = await getCashReportTotal(db, bulkOutletId, today);
+    expect(cashTotal).toBe(expectedCash);
+
+    const allTransactions = await listReportTransactions(db, bulkOutletId, today, today);
+    expect(allTransactions).toHaveLength(totalCount);
+
+    const page = await listReportTransactions(db, bulkOutletId, today, today, {
+      limit: 50,
+      offset: 1000,
+    });
+    expect(page).toHaveLength(50);
+    expect(await countReportTransactions(db, bulkOutletId, today, today)).toBe(totalCount);
   });
 
   it("referensi skema tersedia", () => {

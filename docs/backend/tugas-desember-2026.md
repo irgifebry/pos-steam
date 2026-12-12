@@ -144,7 +144,7 @@ Catat hasil dan keputusan perubahan kontrak di dokumen ini (bagian "Status").
 - [x] B3 state machine pembayaran (tolak edit/cancel setelah bayar `409 ALREADY_PAID`, tambah `orders.paid_at`, hitung ulang `discount` saat edit, dukung `startProcess` atomik di `/payments`)
 - [x] B4 seed aman (insert-only, tidak mereset PIN/outlet, menolak `NODE_ENV=production` tanpa `SEED_ALLOW_PRODUCTION=1`)
 - [x] B5 invoice > 999 (parsing numerik `split_part` lewat `getMaxInvoiceSeq` di `orders` dan `sync`)
-- [ ] B6 laporan tanpa potongan
+- [x] B6 laporan tanpa potongan (agregasi SQL untuk omzet, dashboard, paket, add-on, metode pembayaran, kas; pagination + `meta.total` di `/api/orders` dan `/api/reports/transactions`)
 - [ ] B7 index database
 - [ ] B8 race shift kas
 - [ ] B9 deploy backend terbaru (referensi transfer opsional)

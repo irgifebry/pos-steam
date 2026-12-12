@@ -2,10 +2,13 @@ import { requireUser } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db/provider";
 import { HttpError, jsonError } from "@/lib/http";
 import { reportRangeSchema } from "@/lib/schemas";
-import { listReportTransactions } from "@/lib/services/reports";
+import {
+  getAddonReport,
+  getPackageReport,
+  getPaymentMethodReport,
+  listReportTransactions,
+} from "@/lib/services/reports";
 import { initializeServer } from "@/lib/server-init";
-
-type ExportType = "transactions" | "paket" | "addon" | "payment-method";
 
 function escapeCsv(value: unknown): string {
   const text = String(value ?? "");
@@ -15,89 +18,7 @@ function escapeCsv(value: unknown): string {
   return text;
 }
 
-function buildCsv(type: ExportType, transactions: Awaited<ReturnType<typeof listReportTransactions>>): string {
-  const rows: Array<(string | number)[]> = [];
-
-  switch (type) {
-    case "transactions":
-      rows.push([
-        "id",
-        "invoiceNo",
-        "date",
-        "queueNo",
-        "vehicleType",
-        "paymentMethod",
-        "packageName",
-        "addons",
-        "admin",
-        "total",
-        "customerName",
-        "plate",
-      ]);
-      for (const t of transactions) {
-        rows.push([
-          t.id,
-          t.invoiceNo,
-          t.date,
-          t.queueNo,
-          t.vehicleType,
-          t.paymentMethod,
-          t.packageName,
-          t.addons.map((a) => `${a.name} (x${a.qty})`).join("; "),
-          t.admin,
-          t.total,
-          t.customerName,
-          t.plate,
-        ]);
-      }
-      break;
-    case "paket": {
-      rows.push(["packageName", "count", "total"]);
-      const byPackage = new Map<string, { count: number; total: number }>();
-      for (const t of transactions) {
-        const row = byPackage.get(t.packageName) ?? { count: 0, total: 0 };
-        row.count += 1;
-        row.total += t.total;
-        byPackage.set(t.packageName, row);
-      }
-      for (const [packageName, row] of byPackage) {
-        rows.push([packageName, row.count, row.total]);
-      }
-      break;
-    }
-    case "addon": {
-      rows.push(["addonName", "qty", "count", "total"]);
-      const byAddon = new Map<string, { qty: number; count: number; total: number }>();
-      for (const t of transactions) {
-        for (const addon of t.addons) {
-          const row = byAddon.get(addon.name) ?? { qty: 0, count: 0, total: 0 };
-          row.qty += addon.qty;
-          row.count += 1;
-          row.total += addon.subtotal;
-          byAddon.set(addon.name, row);
-        }
-      }
-      for (const [addonName, row] of byAddon) {
-        rows.push([addonName, row.qty, row.count, row.total]);
-      }
-      break;
-    }
-    case "payment-method": {
-      rows.push(["paymentMethod", "count", "total"]);
-      const byMethod = new Map<string, { count: number; total: number }>();
-      for (const t of transactions) {
-        const row = byMethod.get(t.paymentMethod) ?? { count: 0, total: 0 };
-        row.count += 1;
-        row.total += t.total;
-        byMethod.set(t.paymentMethod, row);
-      }
-      for (const [paymentMethod, row] of byMethod) {
-        rows.push([paymentMethod, row.count, row.total]);
-      }
-      break;
-    }
-  }
-
+function formatCsvRows(rows: Array<(string | number)[]>): string {
   return "\uFEFF" + rows.map((row) => row.map(escapeCsv).join(",")).join("\n");
 }
 
@@ -128,14 +49,67 @@ export async function GET(request: Request) {
       throw new HttpError(400, "VALIDATION_ERROR", "Tipe ekspor tidak valid");
     }
 
-    const transactions = await listReportTransactions(
-      getDatabase(),
-      user.outletId,
-      range.from,
-      range.to,
-    );
+    const db = getDatabase();
+    let csvRows: Array<(string | number)[]>;
 
-    const body = buildCsv(type, transactions);
+    if (type === "transactions") {
+      const transactions = await listReportTransactions(
+        db,
+        user.outletId,
+        range.from,
+        range.to,
+      );
+      csvRows = [
+        [
+          "id",
+          "invoiceNo",
+          "date",
+          "queueNo",
+          "vehicleType",
+          "paymentMethod",
+          "packageName",
+          "addons",
+          "admin",
+          "total",
+          "customerName",
+          "plate",
+        ],
+        ...transactions.map((t) => [
+          t.id,
+          t.invoiceNo,
+          t.date,
+          t.queueNo,
+          t.vehicleType,
+          t.paymentMethod,
+          t.packageName,
+          t.addons.map((a) => `${a.name} (x${a.qty})`).join("; "),
+          t.admin,
+          t.total,
+          t.customerName,
+          t.plate,
+        ]),
+      ];
+    } else if (type === "paket") {
+      const rows = await getPackageReport(db, user.outletId, range.from, range.to);
+      csvRows = [
+        ["packageName", "count", "total"],
+        ...rows.map((row) => [row.packageName, row.count, row.total]),
+      ];
+    } else if (type === "addon") {
+      const rows = await getAddonReport(db, user.outletId, range.from, range.to);
+      csvRows = [
+        ["addonName", "qty", "count", "total"],
+        ...rows.map((row) => [row.addonName, row.qty, row.count, row.total]),
+      ];
+    } else {
+      const rows = await getPaymentMethodReport(db, user.outletId, range.from, range.to);
+      csvRows = [
+        ["paymentMethod", "count", "total"],
+        ...rows.map((row) => [row.paymentMethod, row.count, row.total]),
+      ];
+    }
+
+    const body = formatCsvRows(csvRows);
     return new Response(body, {
       status: 200,
       headers: {

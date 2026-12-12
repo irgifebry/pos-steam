@@ -2,10 +2,8 @@ import { requireUser } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db/provider";
 import { HttpError, jsonError } from "@/lib/http";
 import { reportRangeSchema } from "@/lib/schemas";
-import { listReportTransactions } from "@/lib/services/reports";
+import { getPackageReport } from "@/lib/services/reports";
 import { initializeServer } from "@/lib/server-init";
-
-type PaketRow = { packageName: string; count: number; total: number };
 
 export async function GET(request: Request) {
   try {
@@ -24,26 +22,12 @@ export async function GET(request: Request) {
       throw new HttpError(400, "VALIDATION_ERROR", "Tanggal awal harus sebelum tanggal akhir");
     }
 
-    const transactions = await listReportTransactions(
+    const data = await getPackageReport(
       getDatabase(),
       user.outletId,
       range.from,
       range.to,
     );
-
-    const byPackage = new Map<string, PaketRow>();
-    for (const t of transactions) {
-      const row = byPackage.get(t.packageName) ?? {
-        packageName: t.packageName,
-        count: 0,
-        total: 0,
-      };
-      row.count += 1;
-      row.total += t.total;
-      byPackage.set(t.packageName, row);
-    }
-
-    const data = Array.from(byPackage.values()).sort((a, b) => b.total - a.total);
     return Response.json({ data });
   } catch (error) {
     return jsonError(error);
