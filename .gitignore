@@ -7,3 +7,8 @@ coverage/
 *.tsbuildinfo
 .vercel/
 next-env.d.ts
+*.apk
+/mobile/android/
+/mobile/ios/
+.superpowers/
+.taste-skill/

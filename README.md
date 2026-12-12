@@ -106,7 +106,7 @@ Seed hanya membuat **satu akun demo**: `admin@pos.test` / `123456` dengan nama t
 │   ├── backend/README.md     # Kontrak API, database, setup, deployment
 │   ├── qa/                   # Test plan, checklist regresi (API + mobile)
 │   └── superpowers/plans/    # Arsip rencana fase (dokumen historis)
-├── drizzle/                  # Migrasi database (0000–0003)
+├── drizzle/                  # Migrasi database (0000–0005)
 ├── src/
 │   ├── app/
 │   │   ├── route.ts          # GET / → JSON status
@@ -191,7 +191,8 @@ npx expo start       # Expo Go / web preview http://localhost:8081
 
 | Perintah | Hasil terkini |
 |---|---|
-| `npm test` | 27 file, **119 test lulus** |
+| `npm test` (backend) | 27 file, **120 test lulus** |
+| `npm test` (`mobile/`) | 7 suite, **19 test lulus** |
 | `npx tsc --noEmit` (root) | Bersih |
 | `npx tsc --noEmit` (mobile) | Bersih |
 | `npx expo-doctor` | **20/20** |
