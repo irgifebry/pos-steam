@@ -23,7 +23,8 @@ export interface Order {
   offline?: boolean;
 }
 export interface OrderCancel { reason: string }
-export interface CashShift { id: string; openedAt: string; closedAt: string | null; openingCash: number; closingCash: number | null; expectedCash?: number; difference?: number; note: string }
+export interface CashShift { id: string; date: string; openedBy: string; openedByName: string; openingCash: number; closedBy: string | null; closedByName: string | null; closingCash: number | null; expectedCash: number | null; difference: number | null; note: string; openedAt: string; closedAt: string | null }
+export interface CashShiftState { open: CashShift | null; history: CashShift[] }
 export interface Reports { from: string; to: string; totalOrders?: number; omzet?: number; transactions?: Order[]; [key: string]: unknown }
 
 export interface OrderPaymentInput { method: 'tunai' | 'transfer'; cashReceived?: number; bankId?: string; referenceNo?: string; proofUrl?: string }

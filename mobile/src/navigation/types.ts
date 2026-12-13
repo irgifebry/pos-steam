@@ -13,4 +13,5 @@ export type RootStackParamList = {
   Addon: undefined;
   Bank: undefined;
   Pengguna: undefined;
+  Kas: undefined;
 };

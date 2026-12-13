@@ -2,7 +2,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Bike, ChevronRight, Crown, Package, Users, Wallet, Wrench } from 'lucide-react-native';
+import { Bike, Calculator, ChevronRight, Crown, Package, Users, Wallet, Wrench } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
 import { useConfirmDialog } from '../components/ConfirmDialog';
 import { useTheme } from '../theme/ThemeContext';
@@ -37,6 +37,7 @@ export function PengaturanScreen() {
     { label: 'Add-on', hint: 'Layanan tambahan', icon: Wrench, route: 'Addon' },
     { label: 'Rekening Bank', hint: 'Tujuan transfer', icon: Wallet, route: 'Bank' },
     { label: 'Pengguna', hint: 'Kelola akun dan akses', icon: Users, route: 'Pengguna' },
+    { label: 'Kas Harian', hint: 'Buka dan tutup kas outlet', icon: Calculator, route: 'Kas' },
   ] as const;
 
   return (

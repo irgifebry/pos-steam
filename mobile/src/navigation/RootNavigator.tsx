@@ -10,6 +10,7 @@ import { OjolSettingsScreen } from '../screens/settings/OjolSettingsScreen';
 import { AddonSettingsScreen } from '../screens/settings/AddonSettingsScreen';
 import { BankSettingsScreen } from '../screens/settings/BankSettingsScreen';
 import { PenggunaSettingsScreen } from '../screens/settings/PenggunaSettingsScreen';
+import { KasSettingsScreen } from '../screens/settings/KasSettingsScreen';
 import { useTheme } from '../theme/ThemeContext';
 import { useStyles } from '../theme/useStyles';
 import type { Palette } from '../theme/palettes';
@@ -56,6 +57,7 @@ export function RootNavigator() {
         <Stack.Screen name="Addon" component={AddonSettingsScreen} options={{ headerShown: true, title: 'Add-on' }} />
         <Stack.Screen name="Bank" component={BankSettingsScreen} options={{ headerShown: true, title: 'Rekening Bank' }} />
         <Stack.Screen name="Pengguna" component={PenggunaSettingsScreen} options={{ headerShown: true, title: 'Pengguna' }} />
+        <Stack.Screen name="Kas" component={KasSettingsScreen} options={{ headerShown: true, title: 'Kas Harian' }} />
       </Stack.Navigator>
     </NavigationContainer>
   );

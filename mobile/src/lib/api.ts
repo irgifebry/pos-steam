@@ -1,5 +1,5 @@
 import { clearAuthStorage, getBaseUrl, getSession, setActiveUser, setSession } from './storage';
-import type { Addon, Bank, CashShift, Order, OrderCancel, OrderCreate, OrderPaymentInput, OrderStatus, Outlet, Reports, ServicePackage, Session, SyncBatchResult, SyncItem, User } from '../types';
+import type { Addon, Bank, CashShiftState, Order, OrderCancel, OrderCreate, OrderPaymentInput, OrderStatus, Outlet, Reports, ServicePackage, Session, SyncBatchResult, SyncItem, User } from '../types';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); this.name = 'ApiError'; }
@@ -132,9 +132,9 @@ export const api = {
     today: () => request<Reports>('/api/dashboard/today'),
   },
   cashShifts: {
-    current: () => request<CashShift>('/api/cash-shifts'),
-    open: (body: { openingCash: number; note?: string }) => request<CashShift>('/api/cash-shifts', json('POST', body)),
-    close: (id: string, closingCash: number) => request<CashShift>(`/api/cash-shifts/${encodeURIComponent(id)}/close`, json('POST', { closingCash })),
+    current: () => request<CashShiftState>('/api/cash-shifts'),
+    open: (body: { openingCash: number; note?: string }) => request<CashShiftState>('/api/cash-shifts', json('POST', body)),
+    close: (id: string, closingCash: number) => request<CashShiftState>(`/api/cash-shifts/${encodeURIComponent(id)}/close`, json('POST', { closingCash })),
   },
   settings: {
     get: () => request<Record<string, unknown>>('/api/settings'),

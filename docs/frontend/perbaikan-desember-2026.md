@@ -182,6 +182,15 @@ Suite saat ini (6 suite, 18 test):
 
 Plugin `expo-file-system` juga ditambahkan ke `app.json` dengan `supportsOpeningDocumentsInPlace` dan `enableFileSharing` agar folder Documents aplikasi terlihat di Files app iOS. Perubahan plugin ini berlaku saat native project di-prebuild ulang (EAS/`expo run:android`); perubahan JS di atas langsung berlaku di build berikutnya.
 
+### Layar Kas Harian (buka/tutup kas)
+
+Sebelumnya API client sudah memiliki `api.cashShifts`, tetapi **tidak ada layar** yang memakainya, sehingga sheet Kas pada Excel selalu kosong. Sekarang ada menu **Pengaturan → Kas Harian** ([`KasSection.tsx`](../../mobile/src/screens/settings/KasSection.tsx)):
+
+- Buka kas dengan saldo awal (+ catatan opsional); satu shift terbuka per outlet ditangani backend.
+- Saat kas terbuka, tampilkan kas awal, operator, tunai masuk, dan kas diharapkan (dari `GET /api/reports/cash`).
+- Tutup kas dengan memasukkan uang fisik; dialog konfirmasi menampilkan kas diharapkan; hasil tutup menampilkan selisih.
+- Riwayat shift (tanggal, operator, awal, akhir fisik, diharapkan, selisih, status) tampil di layar yang sama dan menjadi isi sheet Kas pada Excel.
+
 ### Desain struk thermal ritel
 
 Struk dirombak dari desain bermerek (aksen biru, judul besar) menjadi format thermal printer ritel pada umumnya: kertas putih, teks hitam monospace, nama outlet dan kontak rata tengah, pemisah garis putus-putus, baris label–nilai rata kiri-kanan (invoice, tanggal, antrean, plat, kasir), daftar paket/add-on, subtotal, diskon dan pajak bila ada, **TOTAL** tebal, metode pembayaran beserta uang diterima/kembalian untuk tunai, lalu footer outlet. Area capture PNG tetap hanya kertas struk.

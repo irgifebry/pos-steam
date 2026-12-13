@@ -60,6 +60,14 @@ Buka keenam sub-halaman (Paket Layanan, ROYALTY, OJOL, Add-on, Rekening Bank, Pe
 2. **Export Excel** → file tersimpan di `Dokumen/KyanePOS/` (bukan cache), label lokasi terbaca manusiawi, **Buka file** dan **Bagikan file** berfungsi.
 3. Bila backend sudah mengirim `proofUrl` (lihat bagian B) → transaksi transfer menampilkan **Lihat bukti transfer** dan pratinjau foto berfungsi.
 
+### A9. Kas Harian
+
+1. Pengaturan → **Kas Harian** → isi saldo awal → **Buka Kas** → status "Kas sedang terbuka", kas diharapkan = saldo awal.
+2. Selesaikan satu transaksi tunai → tunai masuk dan kas diharapkan bertambah sebesar transaksi.
+3. **Tutup Kas** dengan uang fisik sama dengan kas diharapkan → dialog "Kas cocok dengan sistem", selisih Rp 0.
+4. Tutup kas dengan uang fisik kurang/lebih → selisih tampil sesuai selisihnya.
+5. Riwayat shift menampilkan shift yang baru ditutup; export Excel periode yang sama → sheet **Kas** berisi baris shift tersebut (bukan kosong).
+
 ## B. Verifikasi setelah perbaikan backend Najwan
 
 Jalankan hanya setelah tugas backend terkait selesai/deploy:
@@ -91,4 +99,5 @@ Jalankan hanya setelah tugas backend terkait selesai/deploy:
 - [ ] A6 order lunas
 - [ ] A7 pengaturan
 - [ ] A8 laporan + ekspor Documents/KyanePOS
+- [ ] A9 kas harian (buka/tutup + sheet Kas Excel)
 - [ ] B verifikasi backend (setelah deploy Najwan)
