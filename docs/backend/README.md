@@ -332,7 +332,7 @@ Error:
 | Method | Path | Akses | Keterangan |
 |---|---|---|---|
 | GET | `/` | Publik | JSON status backend (`name`, `status`, `description`, `health`) |
-| GET | `/api/health` | Publik | Health check |
+| GET | `/api/health` | Publik | Health check (ping database; `200` bila ok, `503` bila database gagal) |
 | GET/POST | `/api/auth/[...all]` | Publik | Handler Better Auth (login, logout, session) |
 
 Login email/PIN:
