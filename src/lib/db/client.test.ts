@@ -7,14 +7,15 @@ describe("databaseSslConfig", () => {
     expect(databaseSslConfig("postgresql://user:pass@127.0.0.1:5433/postgres")).toBe(false);
   });
 
-  it("sementara tidak memverifikasi sertifikat database remote karena pooler memakai rantai self-signed", () => {
-    expect(
-      databaseSslConfig(
-        "postgresql://postgres.ref:[PASSWORD]@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres",
-      ),
-    ).toEqual({ rejectUnauthorized: false });
-    expect(
-      databaseSslConfig("postgresql://postgres:[PASSWORD]@db.ref.supabase.co:5432/postgres"),
-    ).toEqual({ rejectUnauthorized: false });
+  it("memverifikasi sertifikat database remote dengan Supabase Root CA", () => {
+    for (const connectionString of [
+      "postgresql://postgres.ref:[PASSWORD]@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres",
+      "postgresql://postgres:[PASSWORD]@db.ref.supabase.co:5432/postgres",
+    ]) {
+      const ssl = databaseSslConfig(connectionString) as { rejectUnauthorized: boolean; ca: string };
+      expect(ssl.rejectUnauthorized).toBe(true);
+      expect(ssl.ca).toContain("-----BEGIN CERTIFICATE-----");
+      expect(ssl.ca).toContain("-----END CERTIFICATE-----");
+    }
   });
 });

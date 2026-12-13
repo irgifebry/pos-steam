@@ -2,12 +2,12 @@
 
 Dokumen ini khusus untuk **backend**: apa yang sudah dibangun, kontrak API, cara menjalankan, batasan, dan jobdesk backend developer. Untuk spesifikasi produk, tetap mengacu ke [`prd.md`](../../prd.md). Untuk aturan kontribusi umum, lihat [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
 
-> **Tugas terbuka backend (Desember 2026):** lihat [`tugas-desember-2026.md`](./tugas-desember-2026.md) — **B1–B10 selesai** (sign-up publik, guard outlet, state machine pembayaran, seed aman, invoice > 999, laporan tanpa potongan, index database, race shift kas, deploy backend terbaru, `proofUrl` di API/Excel); tersisa **B11** (pengerasan lain, sebagian selesai). Agent AI yang mengerjakan backend wajib membaca dokumen itu.
+> **Tugas terbuka backend (Desember 2026):** lihat [`tugas-desember-2026.md`](./tugas-desember-2026.md) — **B1–B11 selesai** (sign-up publik, guard outlet, state machine pembayaran, seed aman, invoice > 999, laporan tanpa potongan, index database, race shift kas, deploy backend terbaru, `proofUrl` di API/Excel, dan pengerasan lain). Agent AI yang mengerjakan backend wajib membaca dokumen itu.
 
 | | |
 |---|---|
 | **Fase** | F1–F6 + Penguatan P0/P1 (B1–B8) — Fondasi backend, kasir inti, papan antrean, laporan SQL, offline sync, dan penguatan keamanan/transaksi |
-| **Status** | Selesai dan terverifikasi untuk B1–B10; repo berisi **backend API saja** (tanpa UI web) |
+| **Status** | Selesai dan terverifikasi untuk B1–B11; repo berisi **backend API saja** (tanpa UI web) |
 | **PIC Backend** | [Najwan48](https://github.com/Najwan48) |
 | **Branch** | `main` |
 | **Terakhir diperbarui** | 13 Desember 2026 |
