@@ -18,7 +18,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       throw new HttpError(400, "INVALID_JSON", "Format JSON tidak valid");
     });
     const input = bankUpdateSchema.parse(body);
-    const data = await updateBank(getDatabase(), id, input, outletId);
+    const data = await updateBank(getDatabase(), id, input, outletId, user.id);
 
     return Response.json({ data });
   } catch (error) {
@@ -33,7 +33,7 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
     const outletId = requireOutlet(user);
 
     const { id } = await params;
-    await deactivateBank(getDatabase(), id, outletId);
+    await deactivateBank(getDatabase(), id, outletId, user.id);
 
     return Response.json({ data: { id } });
   } catch (error) {
