@@ -4,7 +4,7 @@ import { settingsUpdateSchema } from "@/lib/schemas";
 import type { SettingsUpdate } from "@/lib/types";
 import { listBanks } from "./banks";
 import type { Bank } from "./banks";
-import { getOutlet } from "./outlets";
+import { getOutlet, updateOutlet } from "./outlets";
 import type { Outlet } from "./outlets";
 
 export type Settings = {
@@ -27,6 +27,7 @@ export async function updateSettings(
   outletId: string,
   input: SettingsUpdate,
 ): Promise<Settings> {
-  settingsUpdateSchema.parse(input);
+  const data = settingsUpdateSchema.parse(input);
+  await updateOutlet(db, outletId, data);
   return getSettings(db, outletId);
 }

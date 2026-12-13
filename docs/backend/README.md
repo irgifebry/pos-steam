@@ -523,7 +523,7 @@ Aturan order:
 | Method | Path | Akses | Keterangan |
 |---|---|---|---|
 | GET | `/api/settings` | admin | Gabungan outlet + bank aktif |
-| PATCH | `/api/settings` | admin | Ubah pengaturan outlet |
+| PATCH | `/api/settings` | admin | Ubah pengaturan outlet (`name`, `address`, `phone`, `receiptFooter`, `taxPercent`; semua opsional) |
 
 Contoh response `GET /api/settings`:
 

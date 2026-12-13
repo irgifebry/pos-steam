@@ -173,9 +173,9 @@ export const cashShiftCloseSchema = z.object({
   closingCash: z.number().int().nonnegative("Kas akhir tidak boleh negatif"),
 });
 
-// Tidak ada pengaturan gaji lagi; skema ini sengaja kosong agar endpoint
-// PATCH settings tetap menerima body tanpa field yang sudah dihapus.
-export const settingsUpdateSchema = z.object({});
+// Pengaturan yang bisa diubah lewat PATCH /api/settings adalah field outlet
+// yang sama dengan PATCH /api/outlets.
+export const settingsUpdateSchema = outletUpdateSchema;
 
 export const reportRangeSchema = z.object({
   from: isoDateSchema,
