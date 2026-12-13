@@ -79,6 +79,9 @@ describe("report export excel bukti transfer", () => {
     expect(sheet?.getCell("Q6").value).toBe("Diskon (Rp)");
     expect(sheet?.getCell("R6").value).toBe("Pajak (Rp)");
     expect(sheet?.getCell("S6").value).toBe("Bukti");
+    const txDate = sheet?.getCell("B7").value;
+    expect(txDate).toBeInstanceOf(Date);
+    expect((txDate as Date).toISOString().startsWith("2026-12-13")).toBe(true);
     expect(sheet?.getCell("K7").value).toBe("08123456789");
     expect(sheet?.getCell("L7").value).toBe("Honda Beat");
     expect(sheet?.getCell("M7").value).toBe("Kasir");
@@ -151,6 +154,9 @@ describe("report export excel bukti transfer", () => {
     expect(sheet?.getCell("D8").value).toBe(65000);
     expect(sheet?.getCell("E8").value).toBe(60000);
     expect(sheet?.getCell("F8").value).toBe(5000);
+    const kasDate = sheet?.getCell("A7").value;
+    expect(kasDate).toBeInstanceOf(Date);
+    expect((kasDate as Date).toISOString().startsWith("2026-12-13")).toBe(true);
   });
 
   it("menandai bukti WebP tanpa menyematkan gambar", async () => {

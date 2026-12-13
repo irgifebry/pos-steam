@@ -27,6 +27,7 @@ type Column = {
   width: number;
   total?: boolean;
   money?: boolean;
+  date?: boolean;
   align?: "left" | "center" | "right";
 };
 
@@ -65,6 +66,11 @@ function metropolitan(iso: string): string {
     year: "numeric",
     timeZone: "Asia/Jakarta",
   }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
+function excelDate(iso: string): Date {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1));
 }
 
 function timestamp(date: Date): string {
@@ -118,7 +124,7 @@ function cover(ws: ExcelJS.Worksheet, columns: Column[], input: ReportExportInpu
 function addTable(
   ws: ExcelJS.Worksheet,
   columns: Column[],
-  rows: Array<Record<string, string | number | null>>,
+  rows: Array<Record<string, string | number | Date | null>>,
   input: ReportExportInput,
   title: string,
 ) {
@@ -163,6 +169,7 @@ function addTable(
         cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLOR.stripe } };
       }
       if (column.money) cell.numFmt = MONEY;
+      else if (column.date) cell.numFmt = "dd-mm-yyyy";
       else if (typeof value === "number") cell.numFmt = INTEGER;
     });
   });
@@ -299,7 +306,7 @@ export async function buildReportWorkbook(input: ReportExportInput): Promise<Exc
   });
   const txColumns: Column[] = [
     { header: "Invoice", key: "invoiceNo", width: 22 },
-    { header: "Tanggal", key: "date", width: 14 },
+    { header: "Tanggal", key: "date", width: 14, date: true },
     { header: "Antrean", key: "queueNo", width: 12 },
     { header: "Jenis", key: "vehicleType", width: 10 },
     { header: "Metode", key: "paymentMethod", width: 12 },
@@ -323,7 +330,7 @@ export async function buildReportWorkbook(input: ReportExportInput): Promise<Exc
     txColumns,
     input.transactions.map((tx) => ({
       invoiceNo: tx.invoiceNo,
-      date: metropolitan(tx.date),
+      date: excelDate(tx.date),
       queueNo: tx.queueNo,
       vehicleType: tx.vehicleType === "mobil" ? "Mobil" : "Motor",
       paymentMethod: tx.paymentMethod,
@@ -442,7 +449,7 @@ export async function buildReportWorkbook(input: ReportExportInput): Promise<Exc
   addTable(
     cashSheet,
     [
-      { header: "Tanggal", key: "date", width: 14 },
+      { header: "Tanggal", key: "date", width: 14, date: true },
       { header: "Operator", key: "openedByName", width: 22 },
       { header: "Kas Awal (Rp)", key: "openingCash", width: 18, money: true },
       { header: "Kas Akhir (Rp)", key: "closingCash", width: 18, money: true },
@@ -452,7 +459,7 @@ export async function buildReportWorkbook(input: ReportExportInput): Promise<Exc
       { header: "Catatan", key: "note", width: 28 },
     ],
     cashRows.map((shift) => ({
-      date: metropolitan(shift.date),
+      date: excelDate(shift.date),
       openedByName: shift.openedByName || "-",
       openingCash: shift.openingCash,
       closingCash: shift.closingCash ?? "-",
