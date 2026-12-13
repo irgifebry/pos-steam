@@ -9,7 +9,11 @@ export function databaseSslConfig(
   const isLocal =
     connectionString.includes("localhost") ||
     connectionString.includes("127.0.0.1");
-  return isLocal ? false : { rejectUnauthorized: true };
+  // Pooler Supabase memakai rantai sertifikat self-signed khusus project,
+  // jadi verifikasi CA publik (rejectUnauthorized: true) gagal dengan
+  // SELF_SIGNED_CERT_IN_CHAIN di production. Perbaikan yang benar butuh
+  // CA certificate project (lihat B11 di tugas Desember 2026).
+  return isLocal ? false : { rejectUnauthorized: false };
 }
 
 export function createDatabase(connectionString: string): AppDatabase {
