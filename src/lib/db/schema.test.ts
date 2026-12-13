@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { createTestDatabase } from "./test-db";
+import { outlets, servicePackages, user as userTable } from "./schema";
 import type { AppDatabase } from "./schema";
 
 describe("migrasi skema", () => {
@@ -45,6 +46,26 @@ describe("migrasi skema", () => {
       sql`select constraint_name from information_schema.table_constraints where table_name = 'service_packages' and constraint_type = 'UNIQUE'`,
     );
     expect(result.rows.length).toBeGreaterThan(0);
+  });
+
+  it("menolak nilai teks di luar daftar valid lewat CHECK constraint", async () => {
+    await expect(
+      db.insert(userTable).values({ name: "X", email: "x@check.id", role: "kasir" }),
+    ).rejects.toThrow();
+
+    const [outlet] = await db
+      .insert(outlets)
+      .values({ name: "Outlet Check" })
+      .returning({ id: outlets.id });
+    await expect(
+      db.insert(servicePackages).values({
+        outletId: outlet.id,
+        name: "Paket Aneh",
+        vehicleType: "truk",
+        price: 1000,
+        durationMin: 0,
+      }),
+    ).rejects.toThrow();
   });
 
   it("membuat index jalur panas dan EXPLAIN memakainya", async () => {

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   date,
   index,
   integer,
@@ -43,18 +44,22 @@ export const outlets = pgTable("outlets", {
   ...timestamps(),
 });
 
-export const user = pgTable("user", {
-  id: id(),
-  name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  emailVerified: boolean("email_verified").notNull().default(false),
-  image: text("image"),
-  role: text("role").notNull().default("admin"),
-  phone: text("phone"),
-  outletId: text("outlet_id").references(() => outlets.id, { onDelete: "set null" }),
-  active: boolean("active").notNull().default(true),
-  ...timestamps(),
-});
+export const user = pgTable(
+  "user",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    email: text("email").notNull().unique(),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    image: text("image"),
+    role: text("role").notNull().default("admin"),
+    phone: text("phone"),
+    outletId: text("outlet_id").references(() => outlets.id, { onDelete: "set null" }),
+    active: boolean("active").notNull().default(true),
+    ...timestamps(),
+  },
+  (table) => [check("user_role_valid", sql`${table.role} in ('admin')`)],
+);
 
 export const session = pgTable("session", {
   id: id(),
@@ -121,6 +126,10 @@ export const servicePackages = pgTable(
       table.vehicleType,
       table.name,
     ),
+    check(
+      "service_packages_vehicle_type_valid",
+      sql`${table.vehicleType} in ('motor', 'mobil')`,
+    ),
   ],
 );
 
@@ -164,15 +173,21 @@ export const customers = pgTable("customers", {
   ...timestamps(),
 });
 
-export const vehicles = pgTable("vehicles", {
-  id: id(),
-  customerId: text("customer_id").references(() => customers.id, { onDelete: "set null" }),
-  plate: text("plate").notNull().unique(),
-  vehicleType: text("vehicle_type").notNull(),
-  brand: text("brand"),
-  color: text("color"),
-  ...timestamps(),
-});
+export const vehicles = pgTable(
+  "vehicles",
+  {
+    id: id(),
+    customerId: text("customer_id").references(() => customers.id, { onDelete: "set null" }),
+    plate: text("plate").notNull().unique(),
+    vehicleType: text("vehicle_type").notNull(),
+    brand: text("brand"),
+    color: text("color"),
+    ...timestamps(),
+  },
+  (table) => [
+    check("vehicles_vehicle_type_valid", sql`${table.vehicleType} in ('motor', 'mobil')`),
+  ],
+);
 
 export const orders = pgTable(
   "orders",
@@ -209,6 +224,14 @@ export const orders = pgTable(
   },
   (table) => [
     unique("orders_outlet_client_unique").on(table.outletId, table.clientId),
+    check(
+      "orders_status_valid",
+      sql`${table.status} in ('menunggu', 'proses', 'selesai', 'paid', 'dibatalkan')`,
+    ),
+    check(
+      "orders_vehicle_type_valid",
+      sql`${table.vehicleType} in ('motor', 'mobil')`,
+    ),
     unique("orders_outlet_invoice_unique").on(table.outletId, table.invoiceNo),
     unique("orders_outlet_date_type_queue_unique").on(
       table.outletId,
@@ -261,6 +284,7 @@ export const payments = pgTable("payments", {
 }, (table) => [
   unique("payments_order_unique").on(table.orderId),
   index("payments_shift_idx").on(table.shiftId),
+  check("payments_method_valid", sql`${table.method} in ('tunai', 'transfer')`),
 ]);
 
 export const cashShifts = pgTable(
