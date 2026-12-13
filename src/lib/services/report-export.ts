@@ -239,6 +239,27 @@ function groupBy(
     .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
 }
 
+const MAX_EMBEDDED_PROOF_BYTES = 2 * 1024 * 1024;
+
+type EmbeddedProof = {
+  buffer: Buffer;
+  extension: "jpeg" | "png";
+};
+
+function parseEmbeddedProof(proofUrl: string | null | undefined): EmbeddedProof | null {
+  if (!proofUrl) return null;
+  const match = /^data:image\/(jpeg|jpg|png);base64,([A-Za-z0-9+/=\s]+)$/i.exec(proofUrl.trim());
+  if (!match) return null;
+
+  const buffer = Buffer.from(match[2], "base64");
+  if (buffer.length === 0 || buffer.length > MAX_EMBEDDED_PROOF_BYTES) return null;
+
+  return {
+    buffer,
+    extension: match[1].toLowerCase() === "png" ? "png" : "jpeg",
+  };
+}
+
 export async function buildReportWorkbook(input: ReportExportInput): Promise<ExcelJS.Buffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "KYANE POS";
@@ -286,6 +307,7 @@ export async function buildReportWorkbook(input: ReportExportInput): Promise<Exc
     { header: "Total (Rp)", key: "total", width: 18, total: true, money: true },
     { header: "Pelanggan", key: "customerName", width: 22 },
     { header: "Plat", key: "plate", width: 14 },
+    { header: "Bukti", key: "proof", width: 16 },
   ];
   addTable(
     transactionsSheet,
@@ -301,10 +323,34 @@ export async function buildReportWorkbook(input: ReportExportInput): Promise<Exc
       total: tx.total,
       customerName: tx.customerName || "-",
       plate: tx.plate || "-",
+      proof: "",
     })),
     input,
     "TRANSAKSI",
   );
+  const proofColumn = txColumns.length;
+  input.transactions.forEach((tx, index) => {
+    if (!tx.proofUrl) return;
+    const excelRow = 7 + index;
+    const cell = transactionsSheet.getCell(excelRow, proofColumn);
+    const embedded = parseEmbeddedProof(tx.proofUrl);
+    if (embedded) {
+      const imageId = workbook.addImage({
+        buffer: embedded.buffer as unknown as ExcelJS.Buffer,
+        extension: embedded.extension,
+      });
+      transactionsSheet.addImage(imageId, `${letter(proofColumn)}${excelRow}`);
+      cell.value = null;
+      transactionsSheet.getRow(excelRow).height = 54;
+      return;
+    }
+    if (/^https?:\/\//i.test(tx.proofUrl)) {
+      cell.value = { text: "Lihat bukti", hyperlink: tx.proofUrl };
+      cell.font = { name: FONT, size: 10, color: { argb: COLOR.brand }, underline: true };
+      return;
+    }
+    cell.value = "Ada bukti";
+  });
   sheets.push({ name: "Transaksi", active: input.type === "transactions" });
 
   const paketRows = groupBy(input.transactions, (tx) => tx.packageName);

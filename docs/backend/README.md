@@ -2,12 +2,12 @@
 
 Dokumen ini khusus untuk **backend**: apa yang sudah dibangun, kontrak API, cara menjalankan, batasan, dan jobdesk backend developer. Untuk spesifikasi produk, tetap mengacu ke [`prd.md`](../../prd.md). Untuk aturan kontribusi umum, lihat [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
 
-> **Tugas terbuka backend (Desember 2026):** lihat [`tugas-desember-2026.md`](./tugas-desember-2026.md) — **B1–B8 selesai** (sign-up publik, guard outlet, state machine pembayaran, seed aman, invoice > 999, laporan tanpa potongan, index database, race shift kas); tersisa **B9–B11** (deploy backend terbaru, `proofUrl` di API/Excel, dan pengerasan lain). Agent AI yang mengerjakan backend wajib membaca dokumen itu.
+> **Tugas terbuka backend (Desember 2026):** lihat [`tugas-desember-2026.md`](./tugas-desember-2026.md) — **B1–B8 dan B10 selesai** (sign-up publik, guard outlet, state machine pembayaran, seed aman, invoice > 999, laporan tanpa potongan, index database, race shift kas, `proofUrl` di API/Excel); tersisa **B9 dan B11** (deploy backend terbaru dan pengerasan lain). Agent AI yang mengerjakan backend wajib membaca dokumen itu.
 
 | | |
 |---|---|
 | **Fase** | F1–F6 + Penguatan P0/P1 (B1–B8) — Fondasi backend, kasir inti, papan antrean, laporan SQL, offline sync, dan penguatan keamanan/transaksi |
-| **Status** | Selesai dan terverifikasi untuk B1–B8; repo berisi **backend API saja** (tanpa UI web) |
+| **Status** | Selesai dan terverifikasi untuk B1–B8 dan B10; repo berisi **backend API saja** (tanpa UI web) |
 | **PIC Backend** | [Najwan48](https://github.com/Najwan48) |
 | **Branch** | `main` |
 | **Terakhir diperbarui** | 13 Desember 2026 |
@@ -508,7 +508,7 @@ Aturan order:
 | GET | `/api/reports/export.csv?from=...&to=...&type=...` | admin | Ekspor CSV (`transactions`, `paket`, `addon`, `payment-method`) tanpa batas 1.000 baris |
 | GET | `/api/reports/export.xlsx?from=...&to=...&type=...` | admin | Ekspor Excel `.xlsx` (6 sheet: Ringkasan, Transaksi, Paket, Add-on, Metode Pembayaran, Kas). Sheet aktif mengikuti `type` |
 
-> **Format Excel:** generator ada di `src/lib/services/report-export.ts` (exceljs). Font Arial, header biru brand, baris bergaris, filter, freeze header, lebar kolom diatur, dan format mata uang Rupiah. Setiap sheet memakai header di baris 6, data mulai baris 7, serta baris **TOTAL** berupa formula `SUM(...)` (bukan nilai statis). Sheet **Ringkasan** memakai formula lintas sheet (`COUNT`, `SUM`, `IF`). Catatan asumsi ditaruh di bawah tabel dan sebagai catatan sel. Di aplikasi Expo, tombol **Export Excel** pada tab **Laporan** membuka pemilih periode ( preset harian/mingguan/bulanan atau tanggal awal–akhir bebas ) lalu memanggil endpoint ini dengan `type=transactions`. Setelah unduhan, aplikasi menampilkan popup nama file + lokasi dengan tombol **Buka file** dan **Bagikan file**: native memakai `expo-file-system`/`expo-sharing`, Expo Web memakai object URL dan Web Share API bila tersedia. Kartu **Total Omzet** di Laporan juga bisa diketuk untuk siklus Hari Ini → Minggu Ini → Bulan Ini → Hari Ini.
+> **Format Excel:** generator ada di `src/lib/services/report-export.ts` (exceljs). Font Arial, header biru brand, baris bergaris, filter, freeze header, lebar kolom diatur, dan format mata uang Rupiah. Setiap sheet memakai header di baris 6, data mulai baris 7, serta baris **TOTAL** berupa formula `SUM(...)` (bukan nilai statis). Sheet **Ringkasan** memakai formula lintas sheet (`COUNT`, `SUM`, `IF`). Catatan asumsi ditaruh di bawah tabel dan sebagai catatan sel. Sheet **Transaksi** memiliki kolom **Bukti** di paling akhir: gambar bukti transfer JPEG/PNG (data URL) disematkan langsung di selnya, bukti WebP ditandai “Ada bukti”, dan bukti berupa URL menjadi tautan. Di aplikasi Expo, tombol **Export Excel** pada tab **Laporan** membuka pemilih periode ( preset harian/mingguan/bulanan atau tanggal awal–akhir bebas ) lalu memanggil endpoint ini dengan `type=transactions`. Setelah unduhan, aplikasi menampilkan popup nama file + lokasi dengan tombol **Buka file** dan **Bagikan file**: native memakai `expo-file-system`/`expo-sharing`, Expo Web memakai object URL dan Web Share API bila tersedia. Kartu **Total Omzet** di Laporan juga bisa diketuk untuk siklus Hari Ini → Minggu Ini → Bulan Ini → Hari Ini.
 
 #### Audit & Offline Sync
 

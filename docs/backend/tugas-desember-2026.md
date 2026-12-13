@@ -148,5 +148,5 @@ Catat hasil dan keputusan perubahan kontrak di dokumen ini (bagian "Status").
 - [x] B7 index database (migrasi `0007`: `order_items_order_idx`, `audit_logs_outlet_created_idx`, `audit_logs_entity_idx`, `orders_outlet_date_status_idx`)
 - [x] B8 race shift kas (migrasi `0008`: partial unique index `cash_shifts_outlet_open_unique`, kolom `payments.shift_id`, dan rekonsiliasi berdasarkan `shift_id`)
 - [ ] B9 deploy backend terbaru (referensi transfer opsional)
-- [ ] B10 proofUrl di API dan Excel
+- [x] B10 proofUrl di API dan Excel (`proofUrl` pada payment order dan transaksi laporan; gambar JPEG/PNG disematkan di kolom Bukti Excel, WebP ditandai, URL jadi tautan; struk publik tidak membawa `proofUrl`)
 - [ ] B11 pengerasan lain

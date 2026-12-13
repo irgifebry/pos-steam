@@ -31,6 +31,7 @@ const actor: SessionUser = {
 
 let pkgMotorId: string;
 let addonId: string;
+let bankId: string;
 
 function orderInput(overrides: Partial<OrderCreate>): OrderCreate {
   return {
@@ -82,13 +83,14 @@ describe("order service", () => {
       .returning({ id: addons.id });
     addonId = addon.id;
 
-    await db.insert(banks).values({
+    const [bank] = await db.insert(banks).values({
       outletId,
       name: "Bank Contoh",
       accountNumber: "123456",
       accountName: "Toko Cuci",
       active: true,
-    });
+    }).returning({ id: banks.id });
+    bankId = bank.id;
 
     await db.insert(userTable).values({
       id: actor.id,
@@ -264,6 +266,21 @@ describe("order service", () => {
     expect(receipt.order.invoiceNo).toBe(order.invoiceNo);
     expect(receipt.outlet.name).toBe("Outlet Uji");
     expect(receipt.cashierName).toBe("Kasir Uji");
+  });
+
+  it("payment transfer menampilkan proofUrl di order, tapi struk publik tidak membocorkannya", async () => {
+    const proofUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+    const order = await createOrder(db, outletId, actor, orderInput({
+      customerName: "Transfer Bukti",
+      payment: { method: "transfer", bankId, proofUrl },
+    }));
+
+    expect(order.payment?.method).toBe("transfer");
+    expect(order.payment?.proofUrl).toBe(proofUrl);
+
+    const receipt = await getReceipt(db, order.id);
+    expect(receipt.order.payment?.method).toBe("transfer");
+    expect(receipt.order.payment).not.toHaveProperty("proofUrl");
   });
 
   it("menolak struk dengan token yang tidak dikenal", async () => {

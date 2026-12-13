@@ -319,6 +319,52 @@ describe("reports service", () => {
     expect(await countReportTransactions(db, bulkOutletId, today, today)).toBe(totalCount);
   });
 
+  it("menyertakan proofUrl transfer pada transaksi laporan", async () => {
+    const proofOutletId = "outlet-laporan-bukti";
+    await db.insert(outlets).values({ id: proofOutletId, name: "Outlet Bukti" });
+    const proofUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+
+    await db.insert(orders).values({
+      id: "order-bukti-1",
+      outletId: proofOutletId,
+      invoiceNo: `S-${today.replaceAll("-", "")}-900`,
+      businessDate: today,
+      vehicleType: "motor",
+      status: "paid",
+      queueSeq: 900,
+      queuePrefix: "M",
+      customerName: "Pelanggan Bukti",
+      total: 20000,
+      tax: 0,
+      grandTotal: 20000,
+      discount: 0,
+      paidAt: new Date(),
+      createdBy: actorId,
+    });
+    await db.insert(orderItems).values({
+      orderId: "order-bukti-1",
+      kind: "package",
+      refId: pkgId,
+      nameSnapshot: "Paket Laporan",
+      priceSnapshot: 20000,
+      qty: 1,
+      subtotal: 20000,
+    });
+    await db.insert(payments).values({
+      orderId: "order-bukti-1",
+      method: "transfer",
+      amount: 20000,
+      proofUrl,
+      verifiedBy: actorId,
+      verifiedAt: new Date(),
+    });
+
+    const rows = await listReportTransactions(db, proofOutletId, today, today);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].paymentMethod).toBe("Transfer");
+    expect(rows[0].proofUrl).toBe(proofUrl);
+  });
+
   it("referensi skema tersedia", () => {
     expect(typeof orders).toBe("object");
     expect(typeof payments).toBe("object");

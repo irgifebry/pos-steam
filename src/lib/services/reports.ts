@@ -11,6 +11,7 @@ export type ReportTransaction = {
   queueNo: string;
   vehicleType: VehicleType;
   paymentMethod: "Tunai" | "Transfer";
+  proofUrl: string | null;
   packageName: string;
   addons: { name: string; price: number; qty: number; subtotal: number }[];
   admin: string;
@@ -122,6 +123,7 @@ export async function listReportTransactions(
       customerName: orders.customerName,
       plate: orders.plate,
       paymentMethod: payments.method,
+      proofUrl: payments.proofUrl,
       adminName: userTable.name,
     })
     .from(orders)
@@ -173,6 +175,7 @@ export async function listReportTransactions(
       queueNo: `${row.queuePrefix}-${String(row.queueSeq).padStart(3, "0")}`,
       vehicleType: row.vehicleType as VehicleType,
       paymentMethod,
+      proofUrl: row.proofUrl ?? null,
       packageName: packageItem?.nameSnapshot ?? "Paket",
       addons: orderItemRows
         .filter((item) => item.kind === "addon")

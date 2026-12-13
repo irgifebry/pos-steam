@@ -50,8 +50,11 @@ export type OrderPaymentView = {
   changeAmount: number | null;
   bank: string | null;
   referenceNo: string | null;
+  proofUrl: string | null;
   verifiedAt: Date | null;
 };
+
+export type ReceiptPaymentView = Omit<OrderPaymentView, "proofUrl">;
 
 export type OrderView = {
   id: string;
@@ -98,7 +101,7 @@ export type ReceiptOrderView = {
   packageName: string;
   packagePrice: number;
   addons: { id: string; name: string; qty: number; price: number; subtotal: number }[];
-  payment: OrderPaymentView | null;
+  payment: ReceiptPaymentView | null;
   paid: boolean;
   createdByName: string;
 };
@@ -488,6 +491,7 @@ async function hydrateOrders(
             changeAmount: payment.changeAmount,
             bank: payment.bank,
             referenceNo: payment.referenceNo,
+            proofUrl: payment.proofUrl ?? null,
             verifiedAt: payment.verifiedAt,
           }
         : null,
@@ -1139,7 +1143,18 @@ export async function getReceipt(db: AppDatabase, token: string): Promise<Receip
         price: a.price,
         subtotal: a.subtotal,
       })),
-      payment: View.payment,
+      payment: View.payment
+        ? {
+            id: View.payment.id,
+            method: View.payment.method,
+            amount: View.payment.amount,
+            tender: View.payment.tender,
+            changeAmount: View.payment.changeAmount,
+            bank: View.payment.bank,
+            referenceNo: View.payment.referenceNo,
+            verifiedAt: View.payment.verifiedAt,
+          }
+        : null,
       paid: View.paid,
       createdByName: View.createdByName,
     },
