@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import { createTestDatabase } from "@/lib/db/test-db";
-import { outlets } from "@/lib/db/schema";
+import { auditLogs, outlets, user as userTable } from "@/lib/db/schema";
 import type { AppDatabase } from "@/lib/db/schema";
 import { getOutlet, listOutlets, updateOutlet } from "./outlets";
 
 describe("outlets", () => {
   let db: AppDatabase;
   let outletId: string;
+  let userId: string;
 
   beforeAll(async () => {
     db = await createTestDatabase();
@@ -15,6 +17,12 @@ describe("outlets", () => {
       .values({ name: "Outlet Awal", address: "Jl. Awal", taxPercent: "0" })
       .returning({ id: outlets.id });
     outletId = outlet.id;
+
+    const [admin] = await db
+      .insert(userTable)
+      .values({ name: "Admin Uji", email: "admin-outlet@contoh.id", role: "admin", outletId })
+      .returning({ id: userTable.id });
+    userId = admin.id;
   });
 
   afterAll(async () => {
@@ -51,5 +59,23 @@ describe("outlets", () => {
   it("mendaftar seluruh outlet", async () => {
     const rows = await listOutlets(db);
     expect(rows).toHaveLength(1);
+  });
+
+  it("mencatat audit outlet.update dengan before dan after", async () => {
+    await updateOutlet(db, outletId, { name: "Outlet Audit", taxPercent: 3 }, userId);
+
+    const logs = await db
+      .select()
+      .from(auditLogs)
+      .where(eq(auditLogs.entityId, outletId));
+    const log = logs.find((entry) => entry.action === "outlet.update" && entry.userId === userId);
+    expect(log).toMatchObject({
+      outletId,
+      userId,
+      entity: "outlet",
+      entityId: outletId,
+    });
+    expect(log?.before).toMatchObject({ name: "Outlet Baru", taxPercent: 11 });
+    expect(log?.after).toMatchObject({ name: "Outlet Audit", taxPercent: 3, address: "Jl. Awal" });
   });
 });

@@ -27,7 +27,7 @@ export async function PATCH(request: Request) {
       throw new HttpError(400, "INVALID_JSON", "Body permintaan tidak valid");
     });
     const input = outletUpdateSchema.parse(body);
-    const data = await updateOutlet(getDatabase(), outletId, input);
+    const data = await updateOutlet(getDatabase(), outletId, input, user.id);
 
     return Response.json({ data });
   } catch (error) {

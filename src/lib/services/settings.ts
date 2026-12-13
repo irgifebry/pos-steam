@@ -26,8 +26,9 @@ export async function updateSettings(
   db: AppDatabase,
   outletId: string,
   input: SettingsUpdate,
+  actorId?: string,
 ): Promise<Settings> {
   const data = settingsUpdateSchema.parse(input);
-  await updateOutlet(db, outletId, data);
+  await updateOutlet(db, outletId, data, actorId);
   return getSettings(db, outletId);
 }

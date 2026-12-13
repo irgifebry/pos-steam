@@ -32,7 +32,7 @@ export async function PATCH(request: Request) {
       throw new HttpError(400, "INVALID_JSON", "Body permintaan tidak valid");
     });
     const input = settingsUpdateSchema.parse(body);
-    const data = await updateSettings(getDatabase(), user.outletId, input);
+    const data = await updateSettings(getDatabase(), user.outletId, input, user.id);
     return Response.json({ data });
   } catch (error) {
     return jsonError(error);
