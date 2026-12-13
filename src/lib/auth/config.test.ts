@@ -3,8 +3,9 @@ import { eq } from "drizzle-orm";
 import { createTestDatabase } from "@/lib/db/test-db";
 import { user as userTable } from "@/lib/db/schema";
 import type { AppDatabase } from "@/lib/db/schema";
-import { createAuth } from "./config";
+import { createAuth, buildTrustedOrigins } from "./config";
 import { createTestUser } from "./test-fixtures";
+import type { Env } from "@/lib/env";
 
 describe("Better Auth", () => {
   let db: AppDatabase;
@@ -67,5 +68,35 @@ describe("Better Auth", () => {
       headers: new Headers({ cookie }),
     });
     expect(session?.user.email).toBe("budi@contoh.id");
+  });
+
+  it("trustedOrigins production hanya berisi origin terkonfigurasi", () => {
+    const env: Env = {
+      DATABASE_URL: "postgresql://user:pass@localhost:5432/postgres",
+      BETTER_AUTH_SECRET: "x".repeat(40),
+      BETTER_AUTH_URL: "https://pos-cuci-steam.vercel.app",
+      WEB_ORIGIN: "https://pos-cuci-steam.vercel.app, https://app.example.com",
+      NODE_ENV: "production",
+    };
+    const origins = buildTrustedOrigins(env);
+    expect(origins).toContain("https://pos-cuci-steam.vercel.app");
+    expect(origins).toContain("https://app.example.com");
+    expect(origins).not.toContain("exp://*");
+    expect(origins.some((origin) => origin.includes("localhost"))).toBe(false);
+    expect(origins.some((origin) => origin.includes("192.168"))).toBe(false);
+  });
+
+  it("trustedOrigins development menyertakan origin Expo dan IP lokal", () => {
+    const env: Env = {
+      DATABASE_URL: "postgresql://user:pass@localhost:5432/postgres",
+      BETTER_AUTH_SECRET: "x".repeat(40),
+      BETTER_AUTH_URL: "http://localhost:3001",
+      WEB_ORIGIN: "http://localhost:3001",
+      NODE_ENV: "development",
+    };
+    const origins = buildTrustedOrigins(env);
+    expect(origins).toContain("exp://*");
+    expect(origins).toContain("http://localhost:*");
+    expect(origins).toContain("http://192.168.*:*");
   });
 });

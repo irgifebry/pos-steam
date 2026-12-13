@@ -20,7 +20,7 @@ function originFromEnv(value: string | undefined): string[] {
 }
 
 export function isAllowedOrigin(origin: string): boolean {
-  if (DEV_ORIGIN.test(origin)) return true;
+  if (process.env.NODE_ENV === "development" && DEV_ORIGIN.test(origin)) return true;
   const configured = [
     ...originFromEnv(process.env.WEB_ORIGIN),
     ...originFromEnv(process.env.BETTER_AUTH_URL),

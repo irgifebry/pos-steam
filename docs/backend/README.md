@@ -284,7 +284,7 @@ Reset PIN oleh user yang login:
 
 Base URL lokal: `http://localhost:3001` (port `3000` dipakai proyek lain di mesin ini). Root `/` mengembalikan JSON status, bukan halaman UI.
 
-> **Expo Web & CORS:** web preview mobile berjalan di `localhost:8081` dan memanggil `localhost:3001`, sehingga browser melakukan preflight `OPTIONS`. `src/proxy.ts` (Proxy Next.js 16, menggantikan `middleware` yang sudah deprecated) menambahkan header CORS pada **semua** `/api/*`, termasuk response preflight `OPTIONS` (204), untuk origin dev (`localhost`, `127.0.0.1`, IP LAN privat) **dan** origin yang tercantum di `WEB_ORIGIN` / `BETTER_AUTH_URL` (comma-separated didukung). Aplikasi native tidak terkena CORS.
+> **Expo Web & CORS:** web preview mobile berjalan di `localhost:8081` dan memanggil `localhost:3001`, sehingga browser melakukan preflight `OPTIONS`. `src/proxy.ts` (Proxy Next.js 16, menggantikan `middleware` yang sudah deprecated) menambahkan header CORS pada **semua** `/api/*`, termasuk response preflight `OPTIONS` (204), untuk origin dev (`localhost`, `127.0.0.1`, IP LAN privat) **hanya saat `NODE_ENV=development`**, dan origin yang tercantum di `WEB_ORIGIN` / `BETTER_AUTH_URL` (comma-separated didukung) di semua mode. Aplikasi native tidak terkena CORS.
 >
 > **Produksi:** deploy backend ke Vercel, set `BETTER_AUTH_URL`/`WEB_ORIGIN` ke domain backend yang di-deploy, lalu build Expo dengan `EXPO_PUBLIC_API_BASE_URL=https://<backend>.vercel.app`. Dengan begitu klien tidak lagi bergantung pada alamat LAN/dev.
 
