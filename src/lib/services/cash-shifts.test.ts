@@ -14,6 +14,7 @@ import { eq } from "drizzle-orm";
 import {
   getCashShiftState,
   getCurrentShiftCash,
+  listCashShiftsInRange,
   openCashShift,
   closeCashShift,
 } from "./cash-shifts";
@@ -257,6 +258,31 @@ describe("cash shift service", () => {
     const closed = await closeCashShift(db, linkOutletId, shiftId, actorId, { closingCash: 65000 });
     expect(closed.history[0].expectedCash).toBe(65000);
     expect(closed.history[0].difference).toBe(0);
+  });
+
+  it("listCashShiftsInRange mengembalikan semua shift dalam rentang tanpa batas 30", async () => {
+    const rangeOutletId = "outlet-kas-rentang";
+    await db.insert(outlets).values({ id: rangeOutletId, name: "Outlet Rentang" });
+
+    const rows = Array.from({ length: 35 }, (_, index) => ({
+      id: `shift-lama-${index + 1}`,
+      outletId: rangeOutletId,
+      date: `2026-01-${String((index % 28) + 1).padStart(2, "0")}`,
+      openedBy: actorId,
+      openingCash: 10000,
+      closedBy: actorId,
+      closingCash: 10000,
+      expectedCash: 10000,
+      difference: 0,
+    }));
+    await db.insert(cashShifts).values(rows);
+
+    const inRange = await listCashShiftsInRange(db, rangeOutletId, "2026-01-01", "2026-01-31");
+    expect(inRange).toHaveLength(35);
+    expect(inRange.every((shift) => shift.date >= "2026-01-01" && shift.date <= "2026-01-31")).toBe(true);
+
+    const outside = await listCashShiftsInRange(db, rangeOutletId, "2026-02-01", "2026-02-28");
+    expect(outside).toHaveLength(0);
   });
 
   // keep value imports referenced

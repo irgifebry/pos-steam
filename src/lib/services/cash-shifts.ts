@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { auditLogs, cashShifts, orders, payments, user as userTable } from "@/lib/db/schema";
 import type { AppDatabase } from "@/lib/db/schema";
 import { HttpError, isUniqueViolation } from "@/lib/http";
@@ -110,6 +110,26 @@ export async function getCashShiftState(
     open: history.find((shift) => shift.closedBy === null) ?? null,
     history,
   };
+}
+
+export async function listCashShiftsInRange(
+  db: AppDatabase,
+  outletId: string,
+  from: string,
+  to: string,
+): Promise<CashShiftView[]> {
+  const rows = await db
+    .select()
+    .from(cashShifts)
+    .where(
+      and(
+        eq(cashShifts.outletId, outletId),
+        gte(cashShifts.date, from),
+        lte(cashShifts.date, to),
+      ),
+    )
+    .orderBy(desc(cashShifts.date), desc(cashShifts.createdAt));
+  return hydrate(db, rows);
 }
 
 export async function openCashShift(

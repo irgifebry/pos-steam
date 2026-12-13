@@ -4,7 +4,7 @@ import { outlets } from "@/lib/db/schema";
 import { getDatabase } from "@/lib/db/provider";
 import { HttpError, jsonError } from "@/lib/http";
 import { reportRangeSchema } from "@/lib/schemas";
-import { getCashShiftState } from "@/lib/services/cash-shifts";
+import { listCashShiftsInRange } from "@/lib/services/cash-shifts";
 import { buildReportWorkbook, type ReportExportType } from "@/lib/services/report-export";
 import { listReportTransactions } from "@/lib/services/reports";
 import { initializeServer } from "@/lib/server-init";
@@ -52,7 +52,7 @@ export async function GET(request: Request) {
 
     const [transactions, cash] = await Promise.all([
       listReportTransactions(db, user.outletId, range.from, range.to),
-      getCashShiftState(db, user.outletId).then((state) => [...state.history, ...(state.open ? [state.open] : [])]),
+      listCashShiftsInRange(db, user.outletId, range.from, range.to),
     ]);
 
     const buffer = await buildReportWorkbook({

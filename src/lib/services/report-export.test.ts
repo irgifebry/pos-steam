@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import ExcelJS from "exceljs";
 import { buildReportWorkbook } from "./report-export";
 import type { ReportTransaction } from "./reports";
+import type { CashShiftView } from "./cash-shifts";
 
 const PNG_PROOF =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=";
@@ -30,6 +31,25 @@ function transaction(overrides: Partial<ReportTransaction>): ReportTransaction {
     customerName: "Pelanggan",
     customerPhone: "08123456789",
     plate: "B 1 ABC",
+    ...overrides,
+  };
+}
+
+function cashShift(overrides: Partial<CashShiftView>): CashShiftView {
+  return {
+    id: "shift-1",
+    date: "2026-12-13",
+    openedBy: "user-1",
+    openedByName: "Kasir",
+    openingCash: 50000,
+    closedBy: null,
+    closedByName: null,
+    closingCash: null,
+    expectedCash: null,
+    difference: null,
+    note: "",
+    openedAt: new Date("2026-12-13T08:00:00+07:00"),
+    closedAt: null,
     ...overrides,
   };
 }
@@ -95,6 +115,42 @@ describe("report export excel bukti transfer", () => {
     expect(sheet?.getCell("A7").value).toBe("Cuci Reguler");
     expect(sheet?.getCell("B7").value).toBe(2);
     expect(sheet?.getCell("C7").value).toBe(40000);
+  });
+
+  it("sheet Kas menampilkan '-' untuk shift berjalan dan nilai asli untuk shift tertutup", async () => {
+    const buffer = await buildReportWorkbook({
+      type: "cash",
+      from: "2026-12-12",
+      to: "2026-12-13",
+      outletName: "Outlet Uji",
+      transactions: [],
+      cash: [
+        cashShift({ id: "shift-jalan", date: "2026-12-13" }),
+        cashShift({
+          id: "shift-tutup",
+          date: "2026-12-12",
+          closedBy: "user-1",
+          closedByName: "Kasir",
+          closingCash: 65000,
+          expectedCash: 60000,
+          difference: 5000,
+          closedAt: new Date("2026-12-12T18:00:00+07:00"),
+        }),
+      ],
+      exportedAt: new Date("2026-12-13T10:00:00+07:00"),
+    });
+
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer as ExcelJS.Buffer);
+    const sheet = workbook.getWorksheet("Kas");
+    expect(sheet?.getCell("G7").value).toBe("Berjalan");
+    expect(sheet?.getCell("D7").value).toBe("-");
+    expect(sheet?.getCell("E7").value).toBe("-");
+    expect(sheet?.getCell("F7").value).toBe("-");
+    expect(sheet?.getCell("G8").value).toBe("Ditutup");
+    expect(sheet?.getCell("D8").value).toBe(65000);
+    expect(sheet?.getCell("E8").value).toBe(60000);
+    expect(sheet?.getCell("F8").value).toBe(5000);
   });
 
   it("menandai bukti WebP tanpa menyematkan gambar", async () => {
