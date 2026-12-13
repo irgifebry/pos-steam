@@ -144,6 +144,7 @@ describe("reports service", () => {
     expect(paidRow.addons[0].qty).toBe(2);
     expect(paidRow.addons[0].subtotal).toBe(10000);
     expect(paidRow.total).toBe(paid.grandTotal);
+    expect(paidRow.packageSubtotal).toBe(20000);
     expect(paidRow.admin).toBe("Kasir Laporan");
     expect(paidRow.plate).toBe("B 1111 AAA");
   });

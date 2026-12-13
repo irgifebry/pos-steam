@@ -18,6 +18,7 @@ export type ReportTransaction = {
   changeAmount: number | null;
   discount: number;
   tax: number;
+  packageSubtotal: number;
   packageName: string;
   addons: { name: string; price: number; qty: number; subtotal: number }[];
   admin: string;
@@ -197,6 +198,7 @@ export async function listReportTransactions(
       changeAmount: row.changeAmount ?? null,
       discount: row.discount ?? 0,
       tax: row.tax ?? 0,
+      packageSubtotal: packageItem?.subtotal ?? 0,
       packageName: packageItem?.nameSnapshot ?? "Paket",
       addons: orderItemRows
         .filter((item) => item.kind === "addon")

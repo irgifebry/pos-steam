@@ -22,6 +22,7 @@ function transaction(overrides: Partial<ReportTransaction>): ReportTransaction {
     changeAmount: null,
     discount: 5000,
     tax: 0,
+    packageSubtotal: 20000,
     packageName: "Cuci Reguler",
     addons: [],
     admin: "Kasir",
@@ -71,6 +72,29 @@ describe("report export excel bukti transfer", () => {
     expect(anchor?.col).toBe(18);
     expect(anchor?.row).toBe(6);
     expect(sheet?.getRow(7).height).toBe(54);
+  });
+
+  it("sheet Paket hanya menghitung subtotal paket, bukan grandTotal", async () => {
+    const buffer = await buildReportWorkbook({
+      type: "paket",
+      from: "2026-12-13",
+      to: "2026-12-13",
+      outletName: "Outlet Uji",
+      transactions: [
+        transaction({ id: "tx-p1", total: 25000, packageSubtotal: 20000, discount: 5000, tax: 0 }),
+        transaction({ id: "tx-p2", invoiceNo: "S-20261213-002", total: 40000, packageSubtotal: 20000, discount: 0, tax: 2000 }),
+      ],
+      cash: [],
+      exportedAt: new Date("2026-12-13T10:00:00+07:00"),
+    });
+
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer as ExcelJS.Buffer);
+    const sheet = workbook.getWorksheet("Paket");
+    expect(sheet?.getCell("A6").value).toBe("Paket");
+    expect(sheet?.getCell("A7").value).toBe("Cuci Reguler");
+    expect(sheet?.getCell("B7").value).toBe(2);
+    expect(sheet?.getCell("C7").value).toBe(40000);
   });
 
   it("menandai bukti WebP tanpa menyematkan gambar", async () => {

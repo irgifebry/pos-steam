@@ -225,13 +225,14 @@ function addTable(
 function groupBy(
   transactions: Transaction[],
   keyOf: (tx: Transaction) => string,
+  amountOf: (tx: Transaction) => number = (tx) => tx.total,
 ): Array<{ name: string; count: number; total: number }> {
   const map = new Map<string, { count: number; total: number }>();
   for (const tx of transactions) {
     const key = keyOf(tx) || "Lainnya";
     const current = map.get(key) ?? { count: 0, total: 0 };
     current.count += 1;
-    current.total += tx.total;
+    current.total += amountOf(tx);
     map.set(key, current);
   }
   return [...map.entries()]
@@ -372,7 +373,11 @@ export async function buildReportWorkbook(input: ReportExportInput): Promise<Exc
   });
   sheets.push({ name: "Transaksi", active: input.type === "transactions" });
 
-  const paketRows = groupBy(input.transactions, (tx) => tx.packageName);
+  const paketRows = groupBy(
+    input.transactions,
+    (tx) => tx.packageName,
+    (tx) => tx.packageSubtotal,
+  );
   const paketSheet = workbook.addWorksheet("Paket", { properties: { tabColor: { argb: COLOR.brand } } });
   addTable(
     paketSheet,
