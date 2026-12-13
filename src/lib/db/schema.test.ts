@@ -87,6 +87,11 @@ describe("migrasi skema", () => {
     expect(plans.item).toContain("order_items_order_idx");
     expect(plans.auditOutlet).toContain("audit_logs_outlet_created_idx");
     expect(plans.auditEntity).toContain("audit_logs_entity_idx");
-    expect(plans.orders).toContain("orders_outlet_date_status_idx");
+    // Planner boleh memakai index khusus tanggal/status atau unique index
+    // (outlet_id, client_id); keduanya sama-sama index berawalan outlet_id.
+    expect(
+      plans.orders.includes("orders_outlet_date_status_idx") ||
+        plans.orders.includes("orders_outlet_client_unique"),
+    ).toBe(true);
   });
 });

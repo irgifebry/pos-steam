@@ -184,6 +184,49 @@ describe("order service", () => {
     expect(second.id).toBe(first.id);
   });
 
+  it("clientId yang sama di outlet lain membuat order terpisah", async () => {
+    const clientId = "22222222-2222-4222-8222-222222222222";
+    const first = await createOrder(db, outletId, actor, orderInput({ clientId, customerName: "Outlet Satu" }));
+
+    const outlet2Id = "outlet-clientid-2";
+    await db.insert(outlets).values({ id: outlet2Id, name: "Outlet Dua", taxPercent: "0" });
+    const actor2: SessionUser = { ...actor, id: "actor-clientid-2", outletId: outlet2Id };
+    await db.insert(userTable).values({
+      id: actor2.id,
+      name: actor2.name,
+      email: "kasir-clientid-2@contoh.id",
+      role: "admin",
+      outletId: outlet2Id,
+      active: true,
+    });
+    const [pkg2] = await db
+      .insert(servicePackages)
+      .values({ outletId: outlet2Id, name: "Paket Outlet Dua", vehicleType: "motor", price: 20000, durationMin: 20, active: true })
+      .returning({ id: servicePackages.id });
+
+    const second = await createOrder(db, outlet2Id, actor2, {
+      vehicleType: "motor",
+      packageId: pkg2.id,
+      addons: [],
+      customerName: "Outlet Dua",
+      customerPhone: "",
+      plate: "",
+      clientId,
+    });
+    expect(second.id).not.toBe(first.id);
+
+    const again = await createOrder(db, outlet2Id, actor2, {
+      vehicleType: "motor",
+      packageId: pkg2.id,
+      addons: [],
+      customerName: "Diabaikan",
+      customerPhone: "",
+      plate: "",
+      clientId,
+    });
+    expect(again.id).toBe(second.id);
+  });
+
   it("mengubah status menunggu → proses → selesai, otomatis paid jika sudah bayar", async () => {
     const order = await createOrder(db, outletId, actor, orderInput({
       customerName: "Alur Status",

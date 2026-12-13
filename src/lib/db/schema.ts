@@ -178,7 +178,7 @@ export const orders = pgTable(
   "orders",
   {
     id: id(),
-    clientId: text("client_id").unique(),
+    clientId: text("client_id"),
     outletId: text("outlet_id")
       .notNull()
       .references(() => outlets.id, { onDelete: "cascade" }),
@@ -208,6 +208,7 @@ export const orders = pgTable(
     ...timestamps(),
   },
   (table) => [
+    unique("orders_outlet_client_unique").on(table.outletId, table.clientId),
     unique("orders_outlet_invoice_unique").on(table.outletId, table.invoiceNo),
     unique("orders_outlet_date_type_queue_unique").on(
       table.outletId,
