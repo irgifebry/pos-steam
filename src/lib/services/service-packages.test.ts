@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { ZodError } from "zod";
 import { createTestDatabase } from "@/lib/db/test-db";
-import { orderItems, orders, outlets, user as userTable } from "@/lib/db/schema";
+import { auditLogs, orderItems, orders, outlets, user as userTable } from "@/lib/db/schema";
 import type { AppDatabase } from "@/lib/db/schema";
 import {
   createServicePackage,
@@ -180,6 +180,47 @@ describe("service packages", () => {
 
     const all = await listServicePackages(db, { outletId, includeInactive: true });
     expect(all.some((row) => row.id === paket.id)).toBe(true);
+  });
+
+  it("mencatat audit create, update, dan deactivate paket", async () => {
+    const created = await createServicePackage(
+      db,
+      outletId,
+      {
+        name: "Paket Audit",
+        vehicleType: "motor",
+        price: 20000,
+        durationMin: 15,
+        description: "",
+        sortOrder: 0,
+        active: true,
+      },
+      userId,
+    );
+
+    const updated = await updateServicePackage(db, created.id, outletId, { price: 22000 }, userId);
+    expect(updated.price).toBe(22000);
+
+    await deactivateServicePackage(db, created.id, outletId, userId);
+
+    const logs = await db
+      .select()
+      .from(auditLogs)
+      .where(eq(auditLogs.entityId, created.id));
+
+    const byAction = new Map(logs.map((log) => [log.action, log]));
+    expect(byAction.get("package.create")).toMatchObject({
+      outletId,
+      userId,
+      entity: "service_package",
+      entityId: created.id,
+      before: null,
+    });
+    expect(byAction.get("package.create")?.after).toMatchObject({ name: "Paket Audit", price: 20000, active: true });
+    expect(byAction.get("package.update")?.before).toMatchObject({ price: 20000 });
+    expect(byAction.get("package.update")?.after).toMatchObject({ price: 22000 });
+    expect(byAction.get("package.deactivate")?.before).toMatchObject({ active: true });
+    expect(byAction.get("package.deactivate")?.after).toMatchObject({ active: false });
   });
 
   it("memfilter paket berdasarkan tipe kendaraan", async () => {

@@ -21,7 +21,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       throw new HttpError(400, "INVALID_JSON", "Body permintaan tidak valid");
     });
     const input = servicePackageUpdateSchema.parse(body);
-    const data = await updateServicePackage(getDatabase(), id, outletId, input);
+    const data = await updateServicePackage(getDatabase(), id, outletId, input, user.id);
 
     return Response.json({ data });
   } catch (error) {
@@ -36,7 +36,7 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
     const outletId = requireOutlet(user);
     const { id } = await params;
 
-    await deactivateServicePackage(getDatabase(), id, outletId);
+    await deactivateServicePackage(getDatabase(), id, outletId, user.id);
 
     return Response.json({ data: { id } });
   } catch (error) {
