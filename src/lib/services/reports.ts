@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
-import { orderItems, orders, payments, user as userTable } from "@/lib/db/schema";
+import { orderItems, orders, payments, user as userTable, vehicles } from "@/lib/db/schema";
 import type { AppDatabase } from "@/lib/db/schema";
 import type { VehicleType } from "@/lib/types";
 import { jakartaDate } from "./orders";
@@ -10,13 +10,20 @@ export type ReportTransaction = {
   date: string;
   queueNo: string;
   vehicleType: VehicleType;
+  vehicleName: string;
   paymentMethod: "Tunai" | "Transfer";
   proofUrl: string | null;
+  bank: string | null;
+  tender: number | null;
+  changeAmount: number | null;
+  discount: number;
+  tax: number;
   packageName: string;
   addons: { name: string; price: number; qty: number; subtotal: number }[];
   admin: string;
   total: number;
   customerName: string;
+  customerPhone: string;
   plate: string;
 };
 
@@ -120,14 +127,22 @@ export async function listReportTransactions(
       queueSeq: orders.queueSeq,
       vehicleType: orders.vehicleType,
       grandTotal: orders.grandTotal,
+      discount: orders.discount,
+      tax: orders.tax,
       customerName: orders.customerName,
+      customerPhone: orders.customerPhone,
       plate: orders.plate,
+      vehicleBrand: vehicles.brand,
       paymentMethod: payments.method,
       proofUrl: payments.proofUrl,
+      bank: payments.bank,
+      tender: payments.tender,
+      changeAmount: payments.changeAmount,
       adminName: userTable.name,
     })
     .from(orders)
     .innerJoin(payments, eq(payments.orderId, orders.id))
+    .leftJoin(vehicles, eq(vehicles.id, orders.vehicleId))
     .leftJoin(userTable, eq(userTable.id, orders.createdBy))
     .where(and(...paidReportFilters(outletId, from, to, opts)))
     .orderBy(
@@ -174,8 +189,14 @@ export async function listReportTransactions(
       date: row.businessDate,
       queueNo: `${row.queuePrefix}-${String(row.queueSeq).padStart(3, "0")}`,
       vehicleType: row.vehicleType as VehicleType,
+      vehicleName: row.vehicleBrand ?? "",
       paymentMethod,
       proofUrl: row.proofUrl ?? null,
+      bank: row.bank ?? null,
+      tender: row.tender ?? null,
+      changeAmount: row.changeAmount ?? null,
+      discount: row.discount ?? 0,
+      tax: row.tax ?? 0,
       packageName: packageItem?.nameSnapshot ?? "Paket",
       addons: orderItemRows
         .filter((item) => item.kind === "addon")
@@ -188,6 +209,7 @@ export async function listReportTransactions(
       admin: row.adminName ?? "Kasir",
       total: row.grandTotal,
       customerName: row.customerName ?? "Pelanggan",
+      customerPhone: row.customerPhone ?? "",
       plate: row.plate ?? "",
     };
   });

@@ -14,13 +14,20 @@ function transaction(overrides: Partial<ReportTransaction>): ReportTransaction {
     date: "2026-12-13",
     queueNo: "M-001",
     vehicleType: "motor",
+    vehicleName: "Honda Beat",
     paymentMethod: "Transfer",
     proofUrl: PNG_PROOF,
+    bank: "BCA - 1234567890",
+    tender: null,
+    changeAmount: null,
+    discount: 5000,
+    tax: 0,
     packageName: "Cuci Reguler",
     addons: [],
     admin: "Kasir",
     total: 25000,
     customerName: "Pelanggan",
+    customerPhone: "08123456789",
     plate: "B 1 ABC",
     ...overrides,
   };
@@ -42,8 +49,27 @@ describe("report export excel bukti transfer", () => {
     await workbook.xlsx.load(buffer as ExcelJS.Buffer);
     const sheet = workbook.getWorksheet("Transaksi");
     expect(sheet).toBeDefined();
-    expect(sheet?.getCell("K6").value).toBe("Bukti");
+    expect(sheet?.getCell("K6").value).toBe("Telepon");
+    expect(sheet?.getCell("L6").value).toBe("Kendaraan");
+    expect(sheet?.getCell("M6").value).toBe("Admin");
+    expect(sheet?.getCell("N6").value).toBe("Bank Tujuan");
+    expect(sheet?.getCell("O6").value).toBe("Tender (Rp)");
+    expect(sheet?.getCell("P6").value).toBe("Kembalian (Rp)");
+    expect(sheet?.getCell("Q6").value).toBe("Diskon (Rp)");
+    expect(sheet?.getCell("R6").value).toBe("Pajak (Rp)");
+    expect(sheet?.getCell("S6").value).toBe("Bukti");
+    expect(sheet?.getCell("K7").value).toBe("08123456789");
+    expect(sheet?.getCell("L7").value).toBe("Honda Beat");
+    expect(sheet?.getCell("M7").value).toBe("Kasir");
+    expect(sheet?.getCell("N7").value).toBe("BCA - 1234567890");
+    expect(sheet?.getCell("O7").value).toBe("-");
+    expect(sheet?.getCell("P7").value).toBe("-");
+    expect(sheet?.getCell("Q7").value).toBe(5000);
+    expect(sheet?.getCell("R7").value).toBe(0);
     expect(sheet?.getImages().length).toBe(1);
+    const anchor = sheet?.getImages()[0]?.range.tl;
+    expect(anchor?.col).toBe(18);
+    expect(anchor?.row).toBe(6);
     expect(sheet?.getRow(7).height).toBe(54);
   });
 
@@ -61,7 +87,7 @@ describe("report export excel bukti transfer", () => {
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(buffer as ExcelJS.Buffer);
     const sheet = workbook.getWorksheet("Transaksi");
-    expect(sheet?.getCell("K7").value).toBe("Ada bukti");
+    expect(sheet?.getCell("S7").value).toBe("Ada bukti");
     expect(sheet?.getImages().length ?? 0).toBe(0);
   });
 });

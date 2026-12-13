@@ -307,6 +307,14 @@ export async function buildReportWorkbook(input: ReportExportInput): Promise<Exc
     { header: "Total (Rp)", key: "total", width: 18, total: true, money: true },
     { header: "Pelanggan", key: "customerName", width: 22 },
     { header: "Plat", key: "plate", width: 14 },
+    { header: "Telepon", key: "customerPhone", width: 16 },
+    { header: "Kendaraan", key: "vehicleName", width: 18 },
+    { header: "Admin", key: "admin", width: 16 },
+    { header: "Bank Tujuan", key: "bank", width: 24 },
+    { header: "Tender (Rp)", key: "tender", width: 16, money: true },
+    { header: "Kembalian (Rp)", key: "changeAmount", width: 16, money: true },
+    { header: "Diskon (Rp)", key: "discount", width: 14, money: true },
+    { header: "Pajak (Rp)", key: "tax", width: 14, money: true },
     { header: "Bukti", key: "proof", width: 16 },
   ];
   addTable(
@@ -323,6 +331,14 @@ export async function buildReportWorkbook(input: ReportExportInput): Promise<Exc
       total: tx.total,
       customerName: tx.customerName || "-",
       plate: tx.plate || "-",
+      customerPhone: tx.customerPhone || "-",
+      vehicleName: tx.vehicleName || "-",
+      admin: tx.admin || "-",
+      bank: tx.bank || "-",
+      tender: tx.tender ?? "-",
+      changeAmount: tx.changeAmount ?? "-",
+      discount: tx.discount,
+      tax: tx.tax,
       proof: "",
     })),
     input,
@@ -339,7 +355,10 @@ export async function buildReportWorkbook(input: ReportExportInput): Promise<Exc
         buffer: embedded.buffer as unknown as ExcelJS.Buffer,
         extension: embedded.extension,
       });
-      transactionsSheet.addImage(imageId, `${letter(proofColumn)}${excelRow}`);
+      transactionsSheet.addImage(imageId, {
+        tl: { col: proofColumn - 1, row: excelRow - 1 },
+        ext: { width: 90, height: 50 },
+      });
       cell.value = null;
       transactionsSheet.getRow(excelRow).height = 54;
       return;

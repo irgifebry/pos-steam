@@ -9,6 +9,7 @@ import {
   orders,
   orderItems,
   payments,
+  vehicles,
 } from "@/lib/db/schema";
 import {
   countReportTransactions,
@@ -324,20 +325,28 @@ describe("reports service", () => {
     await db.insert(outlets).values({ id: proofOutletId, name: "Outlet Bukti" });
     const proofUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=";
 
+    await db.insert(vehicles).values({
+      id: "vehicle-bukti-1",
+      plate: "B 9000 XYZ",
+      vehicleType: "motor",
+      brand: "Honda Beat",
+    });
     await db.insert(orders).values({
       id: "order-bukti-1",
       outletId: proofOutletId,
       invoiceNo: `S-${today.replaceAll("-", "")}-900`,
       businessDate: today,
       vehicleType: "motor",
+      vehicleId: "vehicle-bukti-1",
       status: "paid",
       queueSeq: 900,
       queuePrefix: "M",
       customerName: "Pelanggan Bukti",
+      customerPhone: "0812000111",
       total: 20000,
-      tax: 0,
+      tax: 500,
       grandTotal: 20000,
-      discount: 0,
+      discount: 2000,
       paidAt: new Date(),
       createdBy: actorId,
     });
@@ -354,6 +363,7 @@ describe("reports service", () => {
       orderId: "order-bukti-1",
       method: "transfer",
       amount: 20000,
+      bank: "BCA - 1234567890",
       proofUrl,
       verifiedBy: actorId,
       verifiedAt: new Date(),
@@ -363,6 +373,14 @@ describe("reports service", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].paymentMethod).toBe("Transfer");
     expect(rows[0].proofUrl).toBe(proofUrl);
+    expect(rows[0].vehicleName).toBe("Honda Beat");
+    expect(rows[0].customerPhone).toBe("0812000111");
+    expect(rows[0].admin).toBe("Kasir Laporan");
+    expect(rows[0].bank).toBe("BCA - 1234567890");
+    expect(rows[0].tender).toBeNull();
+    expect(rows[0].changeAmount).toBeNull();
+    expect(rows[0].discount).toBe(2000);
+    expect(rows[0].tax).toBe(500);
   });
 
   it("referensi skema tersedia", () => {
