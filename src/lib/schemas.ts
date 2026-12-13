@@ -102,9 +102,20 @@ export const userActiveSchema = z.object({
   active: z.boolean(),
 });
 
-const isoDateSchema = z
+function isRealCalendarDate(value: string): boolean {
+  const parts = value.split("-").map(Number);
+  if (parts.length !== 3 || parts.some((part) => !Number.isInteger(part))) return false;
+  const [year, month, day] = parts;
+  if (year < 1 || month < 1 || month > 12 || day < 1) return false;
+  const isLeapYear = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  const daysInMonth = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return day <= daysInMonth[month - 1];
+}
+
+export const isoDateSchema = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal tidak valid");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal tidak valid")
+  .refine(isRealCalendarDate, "Tanggal tidak valid");
 
 export const orderAddonSchema = z.object({
   addonId: z.string().min(1, "Add-on tidak valid"),

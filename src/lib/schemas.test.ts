@@ -6,6 +6,7 @@ import {
   orderPaymentInputSchema,
   orderUpdateSchema,
   outletInputSchema,
+  reportRangeSchema,
   servicePackageInputSchema,
   userInputSchema,
   vehicleTypeSchema,
@@ -66,6 +67,24 @@ describe("servicePackageInputSchema", () => {
     expect(
       servicePackageInputSchema.safeParse({ ...base, ojolPrice: -1 }).success,
     ).toBe(false);
+  });
+});
+
+describe("reportRangeSchema", () => {
+  it("menerima tanggal kalender yang nyata termasuk tahun kabisat", () => {
+    expect(reportRangeSchema.safeParse({ from: "2024-02-29", to: "2026-01-31" }).success).toBe(true);
+  });
+
+  it.each([
+    "2026-02-31",
+    "2023-02-29",
+    "2026-04-31",
+    "2026-13-01",
+    "2026-00-10",
+    "2026-01-00",
+    "31-01-2026",
+  ])("menolak tanggal tidak nyata %s", (from) => {
+    expect(reportRangeSchema.safeParse({ from, to: "2026-12-31" }).success).toBe(false);
   });
 });
 

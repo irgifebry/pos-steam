@@ -2,6 +2,7 @@ import { requireUser } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db/provider";
 import { HttpError, jsonError } from "@/lib/http";
 import { jakartaDate } from "@/lib/services/orders";
+import { isoDateSchema } from "@/lib/schemas";
 import { getCashShiftState, getCurrentShiftCash } from "@/lib/services/cash-shifts";
 import { getCashReportTotal } from "@/lib/services/reports";
 import { initializeServer } from "@/lib/server-init";
@@ -16,7 +17,7 @@ export async function GET(request: Request) {
 
     const url = new URL(request.url);
     const date = url.searchParams.get("date") || jakartaDate();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    if (!isoDateSchema.safeParse(date).success) {
       throw new HttpError(400, "VALIDATION_ERROR", "Format tanggal tidak valid");
     }
 

@@ -99,6 +99,15 @@ describe("GET /api/orders pagination", () => {
     expect((await response.json()).error.code).toBe("OUTLET_REQUIRED");
   });
 
+  it("menolak tanggal kalender yang tidak ada dengan 400 VALIDATION_ERROR", async () => {
+    state.headers = new Headers({ cookie: adminCookie });
+    const response = await GET(
+      new Request("http://localhost/api/orders?from=2026-02-31&to=2026-02-31"),
+    );
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe("VALIDATION_ERROR");
+  });
+
   it("mengembalikan data array dan meta.total dengan limit serta offset", async () => {
     state.headers = new Headers({ cookie: adminCookie });
     const response = await GET(

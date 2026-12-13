@@ -1,7 +1,7 @@
 import { requireOutlet, requireUser } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db/provider";
 import { HttpError, jsonError, parsePagination } from "@/lib/http";
-import { orderCreateSchema } from "@/lib/schemas";
+import { isoDateSchema, orderCreateSchema } from "@/lib/schemas";
 import { countOrders, createOrder, jakartaDate, listOrders } from "@/lib/services/orders";
 import { initializeServer } from "@/lib/server-init";
 
@@ -10,7 +10,7 @@ function requestedRange(request: Request): { from: string; to: string } {
   const date = url.searchParams.get("date") || jakartaDate();
   const from = url.searchParams.get("from") || date;
   const to = url.searchParams.get("to") || date;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
+  if (!isoDateSchema.safeParse(from).success || !isoDateSchema.safeParse(to).success) {
     throw new HttpError(400, "VALIDATION_ERROR", "Format tanggal tidak valid");
   }
   return { from, to };

@@ -149,4 +149,4 @@ Catat hasil dan keputusan perubahan kontrak di dokumen ini (bagian "Status").
 - [x] B8 race shift kas (migrasi `0008`: partial unique index `cash_shifts_outlet_open_unique`, kolom `payments.shift_id`, dan rekonsiliasi berdasarkan `shift_id`)
 - [ ] B9 deploy backend terbaru (referensi transfer opsional)
 - [x] B10 proofUrl di API dan Excel (`proofUrl` pada payment order dan transaksi laporan; gambar JPEG/PNG disematkan di kolom Bukti Excel, WebP ditandai, URL jadi tautan; struk publik tidak membawa `proofUrl`)
-- [ ] B11 pengerasan lain
+- [ ] B11 pengerasan lain (sebagian selesai: tanggal kalender tidak nyata sekarang ditolak `400 VALIDATION_ERROR` lewat `isoDateSchema` bersama di laporan, orders, dan kas)
