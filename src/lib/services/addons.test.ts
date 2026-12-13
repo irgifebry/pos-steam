@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import { createTestDatabase } from "@/lib/db/test-db";
-import { outlets } from "@/lib/db/schema";
+import { auditLogs, outlets, user as userTable } from "@/lib/db/schema";
 import type { AppDatabase } from "@/lib/db/schema";
 import {
   createAddon,
@@ -12,6 +13,7 @@ import {
 describe("addons", () => {
   let db: AppDatabase;
   let outletId: string;
+  let userId: string;
 
   beforeAll(async () => {
     db = await createTestDatabase();
@@ -20,6 +22,12 @@ describe("addons", () => {
       .values({ name: "Outlet Uji" })
       .returning({ id: outlets.id });
     outletId = outlet.id;
+
+    const [admin] = await db
+      .insert(userTable)
+      .values({ name: "Admin Uji", email: "admin-addon@contoh.id", role: "admin", outletId })
+      .returning({ id: userTable.id });
+    userId = admin.id;
   });
 
   afterAll(async () => {
@@ -108,5 +116,40 @@ describe("addons", () => {
 
     const all = await listAddons(db, { outletId, includeInactive: true });
     expect(all.some((row) => row.id === addon.id)).toBe(true);
+  });
+
+  it("mencatat audit create, update, dan deactivate add-on", async () => {
+    const created = await createAddon(
+      db,
+      outletId,
+      {
+        name: "Addon Audit",
+        price: 9000,
+        unitLabel: "pcs",
+        vehicleTypes: ["motor"],
+        active: true,
+      },
+      userId,
+    );
+
+    const updated = await updateAddon(db, created.id, outletId, { price: 11000 }, userId);
+    expect(updated.price).toBe(11000);
+
+    await deactivateAddon(db, created.id, outletId, userId);
+
+    const logs = await db.select().from(auditLogs).where(eq(auditLogs.entityId, created.id));
+    const byAction = new Map(logs.map((log) => [log.action, log]));
+    expect(byAction.get("addon.create")).toMatchObject({
+      outletId,
+      userId,
+      entity: "addon",
+      entityId: created.id,
+      before: null,
+    });
+    expect(byAction.get("addon.create")?.after).toMatchObject({ name: "Addon Audit", price: 9000, active: true });
+    expect(byAction.get("addon.update")?.before).toMatchObject({ price: 9000 });
+    expect(byAction.get("addon.update")?.after).toMatchObject({ price: 11000 });
+    expect(byAction.get("addon.deactivate")?.before).toMatchObject({ active: true });
+    expect(byAction.get("addon.deactivate")?.after).toMatchObject({ active: false });
   });
 });
