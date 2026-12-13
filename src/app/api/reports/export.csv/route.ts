@@ -9,18 +9,7 @@ import {
   listReportTransactions,
 } from "@/lib/services/reports";
 import { initializeServer } from "@/lib/server-init";
-
-function escapeCsv(value: unknown): string {
-  const text = String(value ?? "");
-  if (/[",\n\r]/.test(text)) {
-    return `"${text.replace(/"/g, '""')}"`;
-  }
-  return text;
-}
-
-function formatCsvRows(rows: Array<(string | number)[]>): string {
-  return "\uFEFF" + rows.map((row) => row.map(escapeCsv).join(",")).join("\n");
-}
+import { formatCsvRows } from "@/lib/services/csv";
 
 export async function GET(request: Request) {
   try {
