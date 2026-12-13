@@ -323,6 +323,7 @@ export async function buildReportWorkbook(input: ReportExportInput): Promise<Exc
     { header: "Kembalian (Rp)", key: "changeAmount", width: 16, money: true },
     { header: "Diskon (Rp)", key: "discount", width: 14, money: true },
     { header: "Pajak (Rp)", key: "tax", width: 14, money: true },
+    { header: "Promo", key: "promo", width: 12 },
     { header: "Bukti", key: "proof", width: 16 },
   ];
   addTable(
@@ -347,6 +348,7 @@ export async function buildReportWorkbook(input: ReportExportInput): Promise<Exc
       changeAmount: tx.changeAmount ?? "-",
       discount: tx.discount,
       tax: tx.tax,
+      promo: tx.promoType === "royalty" ? "ROYALTY" : tx.promoType === "ojol" ? "OJOL" : "-",
       proof: "",
     })),
     input,

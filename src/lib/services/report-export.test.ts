@@ -23,6 +23,7 @@ function transaction(overrides: Partial<ReportTransaction>): ReportTransaction {
     changeAmount: null,
     discount: 5000,
     tax: 0,
+    promoType: null,
     packageSubtotal: 20000,
     packageName: "Cuci Reguler",
     addons: [],
@@ -61,7 +62,7 @@ describe("report export excel bukti transfer", () => {
       from: "2026-12-13",
       to: "2026-12-13",
       outletName: "Outlet Uji",
-      transactions: [transaction({})],
+      transactions: [transaction({ promoType: "royalty" })],
       cash: [],
       exportedAt: new Date("2026-12-13T10:00:00+07:00"),
     });
@@ -78,7 +79,8 @@ describe("report export excel bukti transfer", () => {
     expect(sheet?.getCell("P6").value).toBe("Kembalian (Rp)");
     expect(sheet?.getCell("Q6").value).toBe("Diskon (Rp)");
     expect(sheet?.getCell("R6").value).toBe("Pajak (Rp)");
-    expect(sheet?.getCell("S6").value).toBe("Bukti");
+    expect(sheet?.getCell("S6").value).toBe("Promo");
+    expect(sheet?.getCell("T6").value).toBe("Bukti");
     const txDate = sheet?.getCell("B7").value;
     expect(txDate).toBeInstanceOf(Date);
     expect((txDate as Date).toISOString().startsWith("2026-12-13")).toBe(true);
@@ -90,9 +92,10 @@ describe("report export excel bukti transfer", () => {
     expect(sheet?.getCell("P7").value).toBe("-");
     expect(sheet?.getCell("Q7").value).toBe(5000);
     expect(sheet?.getCell("R7").value).toBe(0);
+    expect(sheet?.getCell("S7").value).toBe("ROYALTY");
     expect(sheet?.getImages().length).toBe(1);
     const anchor = sheet?.getImages()[0]?.range.tl;
-    expect(anchor?.col).toBe(18);
+    expect(anchor?.col).toBe(19);
     expect(anchor?.row).toBe(6);
     expect(sheet?.getRow(7).height).toBe(54);
   });
@@ -173,7 +176,7 @@ describe("report export excel bukti transfer", () => {
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(buffer as ExcelJS.Buffer);
     const sheet = workbook.getWorksheet("Transaksi");
-    expect(sheet?.getCell("S7").value).toBe("Ada bukti");
+    expect(sheet?.getCell("T7").value).toBe("Ada bukti");
     expect(sheet?.getImages().length ?? 0).toBe(0);
   });
 });

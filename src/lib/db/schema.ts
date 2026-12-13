@@ -212,6 +212,7 @@ export const orders = pgTable(
     tax: integer("tax").notNull().default(0),
     grandTotal: integer("grand_total").notNull().default(0),
     discount: integer("discount").notNull().default(0),
+    promoType: text("promo_type"),
     createdBy: text("created_by")
       .notNull()
       .references(() => user.id),
@@ -231,6 +232,10 @@ export const orders = pgTable(
     check(
       "orders_vehicle_type_valid",
       sql`${table.vehicleType} in ('motor', 'mobil')`,
+    ),
+    check(
+      "orders_promo_type_valid",
+      sql`${table.promoType} is null or ${table.promoType} in ('royalty', 'ojol')`,
     ),
     unique("orders_outlet_invoice_unique").on(table.outletId, table.invoiceNo),
     unique("orders_outlet_date_type_queue_unique").on(

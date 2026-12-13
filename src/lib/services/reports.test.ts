@@ -348,6 +348,7 @@ describe("reports service", () => {
       tax: 500,
       grandTotal: 20000,
       discount: 2000,
+      promoType: "royalty",
       paidAt: new Date(),
       createdBy: actorId,
     });
@@ -382,6 +383,7 @@ describe("reports service", () => {
     expect(rows[0].changeAmount).toBeNull();
     expect(rows[0].discount).toBe(2000);
     expect(rows[0].tax).toBe(500);
+    expect(rows[0].promoType).toBe("royalty");
   });
 
   it("referensi skema tersedia", () => {

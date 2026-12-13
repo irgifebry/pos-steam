@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import { orderItems, orders, payments, user as userTable, vehicles } from "@/lib/db/schema";
 import type { AppDatabase } from "@/lib/db/schema";
 import type { VehicleType } from "@/lib/types";
-import { jakartaDate } from "./orders";
+import { jakartaDate, type PromoType } from "./orders";
 
 export type ReportTransaction = {
   id: string;
@@ -18,6 +18,7 @@ export type ReportTransaction = {
   changeAmount: number | null;
   discount: number;
   tax: number;
+  promoType: PromoType | null;
   packageSubtotal: number;
   packageName: string;
   addons: { name: string; price: number; qty: number; subtotal: number }[];
@@ -130,6 +131,7 @@ export async function listReportTransactions(
       grandTotal: orders.grandTotal,
       discount: orders.discount,
       tax: orders.tax,
+      promoType: orders.promoType,
       customerName: orders.customerName,
       customerPhone: orders.customerPhone,
       plate: orders.plate,
@@ -198,6 +200,7 @@ export async function listReportTransactions(
       changeAmount: row.changeAmount ?? null,
       discount: row.discount ?? 0,
       tax: row.tax ?? 0,
+      promoType: (row.promoType as PromoType | null) ?? null,
       packageSubtotal: packageItem?.subtotal ?? 0,
       packageName: packageItem?.nameSnapshot ?? "Paket",
       addons: orderItemRows

@@ -1,0 +1,2 @@
+ALTER TABLE "orders" ADD COLUMN "promo_type" text;--> statement-breakpoint
+ALTER TABLE "orders" ADD CONSTRAINT "orders_promo_type_valid" CHECK ("orders"."promo_type" is null or "orders"."promo_type" in ('royalty', 'ojol'));

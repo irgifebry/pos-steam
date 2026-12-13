@@ -56,6 +56,8 @@ export type OrderPaymentView = {
 
 export type ReceiptPaymentView = Omit<OrderPaymentView, "proofUrl">;
 
+export type PromoType = "royalty" | "ojol";
+
 export type OrderView = {
   id: string;
   invoiceNo: string;
@@ -72,6 +74,7 @@ export type OrderView = {
   tax: number;
   grandTotal: number;
   discount: number;
+  promoType: PromoType | null;
   createdAt: Date;
   startedAt: Date | null;
   finishedAt: Date | null;
@@ -98,6 +101,7 @@ export type ReceiptOrderView = {
   status: string;
   grandTotal: number;
   tax: number;
+  promoType: PromoType | null;
   packageName: string;
   packagePrice: number;
   addons: { id: string; name: string; qty: number; price: number; subtotal: number }[];
@@ -169,6 +173,12 @@ function resolvePackagePrice(
     return pkg.ojolPrice ?? pkg.price;
   }
   return pkg.price;
+}
+
+function resolvePromoType(opts: { royalty?: boolean; ojol?: boolean }): PromoType | null {
+  if (opts.royalty) return "royalty";
+  if (opts.ojol) return "ojol";
+  return null;
 }
 
 async function hasOrderPayment(tx: Tx, orderId: string, paidAt: Date | null): Promise<boolean> {
@@ -463,6 +473,7 @@ async function hydrateOrders(
       tax: row.tax,
       grandTotal: row.grandTotal,
       discount: row.discount,
+      promoType: (row.promoType as PromoType | null) ?? null,
       createdAt: row.createdAt,
       startedAt: row.startedAt,
       finishedAt: row.finishedAt,
@@ -650,6 +661,7 @@ export async function createOrder(
             total: subtotal,
             tax,
             discount,
+            promoType: resolvePromoType(data),
             grandTotal,
             paidAt: payment ? payment.verifiedAt : null,
             createdBy: actor.id,
@@ -873,10 +885,17 @@ export async function updateOrder(
       }),
     ]);
 
+    const promoType = hasPricingOverride
+      ? resolvePromoType({ royalty: data.royalty, ojol: data.ojol })
+      : samePackageWithDiscount
+        ? ((order.promoType as PromoType | null) ?? null)
+        : null;
+
     const updateFields: Partial<typeof orders.$inferInsert> = {
       total: subtotal,
       tax,
       discount,
+      promoType,
       grandTotal,
     };
     if (data.customerName !== undefined) updateFields.customerName = data.customerName.trim();
@@ -894,11 +913,13 @@ export async function updateOrder(
       before: {
         total: order.total,
         discount: order.discount,
+        promoType: order.promoType ?? null,
         grandTotal: order.grandTotal,
       },
       after: {
         total: subtotal,
         discount,
+        promoType,
         grandTotal,
       },
     });
@@ -1134,6 +1155,7 @@ export async function getReceipt(db: AppDatabase, token: string): Promise<Receip
       status: View.status,
       grandTotal: View.grandTotal,
       tax: View.tax,
+      promoType: View.promoType,
       packageName: View.packageName,
       packagePrice: View.packagePrice,
       addons: View.addons.map((a) => ({

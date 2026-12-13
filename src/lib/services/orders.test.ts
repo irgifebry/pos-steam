@@ -184,6 +184,20 @@ describe("order service", () => {
     expect(second.id).toBe(first.id);
   });
 
+  it("menyimpan promoType sesuai flag: royalty menang atas ojol, tanpa flag null", async () => {
+    const normal = await createOrder(db, outletId, actor, orderInput({ customerName: "Promo Normal" }));
+    expect(normal.promoType).toBeNull();
+
+    const ojol = await createOrder(db, outletId, actor, orderInput({ customerName: "Promo Ojol", ojol: true }));
+    expect(ojol.promoType).toBe("ojol");
+
+    const royalty = await createOrder(db, outletId, actor, orderInput({ customerName: "Promo Royalty", royalty: true }));
+    expect(royalty.promoType).toBe("royalty");
+
+    const both = await createOrder(db, outletId, actor, orderInput({ customerName: "Promo Keduanya", royalty: true, ojol: true }));
+    expect(both.promoType).toBe("royalty");
+  });
+
   it("clientId yang sama di outlet lain membuat order terpisah", async () => {
     const clientId = "22222222-2222-4222-8222-222222222222";
     const first = await createOrder(db, outletId, actor, orderInput({ clientId, customerName: "Outlet Satu" }));
