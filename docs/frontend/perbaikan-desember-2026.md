@@ -204,9 +204,9 @@ Karena tab bar menimpa area bawah layar, ruang bawah semua layar tab diseragamka
 Seluruh perpindahan komponen/halaman dibuat fluid dengan Reanimated 4 + Worklets (animasi `transform`/`opacity` di UI thread, `GestureHandlerRootView` di root aplikasi; kurva ease-out `bezier(0.23, 1, 0.32, 1)` dan ease-in-out untuk indikator, dari [`lib/motion.ts`](../../mobile/src/lib/motion.ts)):
 
 - **Perpindahan halaman**: antar-tab crossfade 240ms dengan geser-naik dan scale halus (bukan slide, karena tab itu setara); halaman Pengaturan (stack) memakai `fade_from_bottom` 350ms.
-- **Indikator tab**: pill terpilih meluncur antar-tab 260ms ease-in-out + haptic saat tekan.
+- **Indikator tab**: pill terpilih meluncur antar-tab 260ms ease-in-out + haptic saat tekan. Pill tab aktif juga bisa **ditahan (350ms) lalu digeser** ke tab lain — pill mengikuti jari dan perpindahan terjadi saat dilepas di tab tujuan (pan Gesture Handler di UI thread; tap biasa tetap berfungsi seperti sebelumnya).
 - **Entrance konten**: kartu form Kasir dan Laporan masuk berjenjang (fade + naik, jeda 60ms antar kartu), floatBar Kasir naik dari bawah, container Antrean/Pengaturan/SettingsShell dan panel login masuk sekali (bukan per baris FlatList), toast Antrean masuk/keluar beranimasi, panel login memakai spring.
-- **Press feedback**: tombol utama (Buat antrean, aksi kartu antrean, Export Excel, Simpan) memakai [`AnimatedPressable`](../../mobile/src/components/AnimatedPressable.tsx) — scale 0,97 dengan transisi CSS 120ms.
+- **Press feedback**: tombol utama (Buat antrean, aksi kartu antrean, Export Excel, Simpan, dan tombol kembali panah di header subhalaman melalui [`StackBackButton`](../../mobile/src/components/StackBackButton.tsx) sebagai `headerLeft` stack) memakai [`AnimatedPressable`](../../mobile/src/components/AnimatedPressable.tsx) — scale 0,97 dengan transisi CSS 120ms, sehingga terasa yakin tertekan.
 - **Reduce motion**: bila reduce-motion sistem aktif, semua animasi menjadi fade singkat tanpa geser/scale/meluncur (`useReducedMotionFlag`).
 
 ### Radius sudut diperkecil di seluruh aplikasi

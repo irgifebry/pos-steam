@@ -14,6 +14,7 @@ import { KasSettingsScreen } from '../screens/settings/KasSettingsScreen';
 import { useTheme } from '../theme/ThemeContext';
 import { useStyles } from '../theme/useStyles';
 import type { Palette } from '../theme/palettes';
+import { StackBackButton } from '../components/StackBackButton';
 import { useReducedMotionFlag } from '../lib/motion';
 import { BottomTabNavigator } from './BottomTabNavigator';
 import type { RootStackParamList } from './types';
@@ -52,7 +53,7 @@ export function RootNavigator() {
       }}
     >
       <StatusBar style="dark" />
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Navigator screenOptions={{ headerShown: false, headerLeft: () => <StackBackButton /> }}>
         <Stack.Screen name="Main" component={BottomTabNavigator} />
         <Stack.Screen name="Paket" component={PaketSettingsScreen} options={{ animation: settingsAnimation, animationMatchesGesture: true, animationDuration: 350, headerShown: true, title: 'Paket Layanan' }} />
         <Stack.Screen name="Royalty" component={RoyaltySettingsScreen} options={{ animation: settingsAnimation, animationMatchesGesture: true, animationDuration: 350, headerShown: true, title: 'Pelanggan ROYALTY' }} />
