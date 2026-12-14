@@ -87,62 +87,48 @@ function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBar
   const lastLayout = layouts[state.routes[state.routes.length - 1]?.key ?? ''];
   const minPillX = firstLayout ? firstLayout.x + 8 : 0;
   const maxPillX = lastLayout ? lastLayout.x + 8 : 0;
-  const touchStartRef = useRef({ time: 0 });
-  const dragStartRef = useRef(0);
-  const dragHandlersRef = useRef<{
-    grant: () => void;
-    move: (dx: number) => void;
-    release: (dx: number, vx: number) => void;
-    terminate: () => void;
-  } | null>(null);
-  useEffect(() => {
-    dragHandlersRef.current = {
-      grant: () => {
-        dragStartRef.current = focusedPillX;
-      },
-      move: (dx) => {
-        pillX.set(Math.min(maxPillX, Math.max(minPillX, dragStartRef.current + dx)));
-      },
-      release: (dx, vx) => {
-        const clamped = Math.min(maxPillX, Math.max(minPillX, dragStartRef.current + dx));
-        const centerX = clamped + focusedPillW / 2 + vx * 0.12;
-        let nearest = state.index;
-        let best = Infinity;
-        state.routes.forEach((route, index) => {
-          const layout = layouts[route.key];
-          if (!layout) return;
-          const distance = Math.abs(layout.x + layout.width / 2 - centerX);
-          if (distance < best) {
-            best = distance;
-            nearest = index;
-          }
-        });
-        if (nearest === state.index) {
-          pillX.set(withTiming(focusedPillX, { duration: 220, easing: EASE_OUT }));
-        } else {
-          navigateToIndex(nearest);
-        }
-      },
-      terminate: () => {
-        pillX.set(withTiming(focusedPillX, { duration: 220, easing: EASE_OUT }));
-      },
-    };
-  });
+  const touchStartSv = useSharedValue(0);
+  const dragStartSv = useSharedValue(0);
   const panResponder = PanResponder.create({
     onStartShouldSetPanResponder: () => false,
-    onMoveShouldSetPanResponder: (_event, gestureState) =>
-      !reduced && Date.now() - touchStartRef.current.time >= 350 && Math.abs(gestureState.dx) > 8,
-    onPanResponderGrant: () => dragHandlersRef.current?.grant(),
-    onPanResponderMove: (_event, gestureState) => dragHandlersRef.current?.move(gestureState.dx),
-    onPanResponderRelease: (_event, gestureState) => dragHandlersRef.current?.release(gestureState.dx, gestureState.vx),
-    onPanResponderTerminate: () => dragHandlersRef.current?.terminate(),
+    onMoveShouldSetPanResponder: (event, gestureState) =>
+      !reduced && event.nativeEvent.timestamp - touchStartSv.get() >= 350 && Math.abs(gestureState.dx) > 8,
+    onPanResponderGrant: () => {
+      dragStartSv.set(focusedPillX);
+    },
+    onPanResponderMove: (_event, gestureState) => {
+      pillX.set(Math.min(maxPillX, Math.max(minPillX, dragStartSv.get() + gestureState.dx)));
+    },
+    onPanResponderRelease: (_event, gestureState) => {
+      const clamped = Math.min(maxPillX, Math.max(minPillX, dragStartSv.get() + gestureState.dx));
+      const centerX = clamped + focusedPillW / 2 + gestureState.vx * 0.12;
+      let nearest = state.index;
+      let best = Infinity;
+      state.routes.forEach((route, index) => {
+        const layout = layouts[route.key];
+        if (!layout) return;
+        const distance = Math.abs(layout.x + layout.width / 2 - centerX);
+        if (distance < best) {
+          best = distance;
+          nearest = index;
+        }
+      });
+      if (nearest === state.index) {
+        pillX.set(withTiming(focusedPillX, { duration: 220, easing: EASE_OUT }));
+      } else {
+        navigateToIndex(nearest);
+      }
+    },
+    onPanResponderTerminate: () => {
+      pillX.set(withTiming(focusedPillX, { duration: 220, easing: EASE_OUT }));
+    },
   });
 
   return (
     <View
       {...panResponder.panHandlers}
-      onTouchStart={() => {
-        touchStartRef.current = { time: Date.now() };
+      onTouchStart={(event) => {
+        touchStartSv.set(event.nativeEvent.timestamp);
       }}
       style={[styles.bar, { bottom: floatingTabBarBottom(insets.bottom), borderColor: colors.line, backgroundColor: colors.tabBarBg, shadowColor: colors.night }]}
       onLayout={(event) => reportHeight?.(event.nativeEvent.layout.height)}
