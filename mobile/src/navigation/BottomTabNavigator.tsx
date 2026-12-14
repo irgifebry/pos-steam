@@ -33,13 +33,23 @@ export function BottomTabNavigator() {
             fontWeight: '700',
             marginTop: 0,
           },
+          // ponytail: floating in-flow (margin, bukan position absolute) — konten tetap
+          // ter-layout di atasnya, jadi tidak menimpa floatBar Kasir / isi layar lain.
           tabBarStyle: {
-            height: 58 + Math.max(insets.bottom, 12),
-            paddingTop: 4,
-            paddingBottom: Math.max(insets.bottom, 12),
+            height: 66,
+            paddingTop: 8,
+            paddingBottom: 8,
+            marginHorizontal: 16,
+            marginBottom: Math.max(insets.bottom, 12),
+            borderRadius: 28,
+            borderWidth: 1,
+            borderColor: colors.line,
             backgroundColor: colors.tabBarBg,
-            borderTopColor: colors.line,
-            borderTopWidth: 1,
+            elevation: 10,
+            shadowColor: colors.night,
+            shadowOpacity: 0.12,
+            shadowRadius: 12,
+            shadowOffset: { width: 0, height: 4 },
           },
           tabBarIcon: ({ color, size }) => <Icon color={color} size={size || 22} />,
         };

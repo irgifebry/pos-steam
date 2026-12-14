@@ -191,6 +191,10 @@ Sebelumnya API client sudah memiliki `api.cashShifts`, tetapi **tidak ada layar*
 - Tutup kas dengan memasukkan uang fisik; dialog konfirmasi menampilkan kas diharapkan; hasil tutup menampilkan selisih.
 - Riwayat shift (tanggal, operator, awal, akhir fisik, diharapkan, selisih, status) tampil di layar yang sama dan menjadi isi sheet Kas pada Excel.
 
+### Navigation bar melayang (floating rounded)
+
+Tab bar bawah sekarang tampil melayang: margin kiri/kanan 16, jarak bawah mengikuti safe-area (minimal 12), sudut membulat 28, border penuh, dan bayangan (`elevation`/shadow). Diterapkan in-flow lewat margin pada `tabBarStyle` di [`BottomTabNavigator.tsx`](../../mobile/src/navigation/BottomTabNavigator.tsx) — bukan `position: 'absolute'` — sehingga konten layar dan floatBar Kasir tetap ter-layout di atas tab bar dan tidak tertutup. Area di sekeliling tab bar memperlihatkan background navigator (`colors.bg`), sama dengan background semua layar.
+
 ### Desain struk thermal ritel
 
 Struk dirombak dari desain bermerek (aksen biru, judul besar) menjadi format thermal printer ritel pada umumnya: kertas putih, teks hitam monospace, nama outlet dan kontak rata tengah, pemisah garis putus-putus, baris label–nilai rata kiri-kanan (invoice, tanggal, antrean, plat, kasir), daftar paket/add-on, subtotal, diskon dan pajak bila ada, **TOTAL** tebal, metode pembayaran beserta uang diterima/kembalian untuk tunai, lalu footer outlet. Area capture PNG tetap hanya kertas struk.
