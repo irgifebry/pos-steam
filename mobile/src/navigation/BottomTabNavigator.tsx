@@ -1,7 +1,7 @@
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { BlurView } from 'expo-blur';
+import { createBottomTabNavigator, type BottomTabBarButtonProps } from '@react-navigation/bottom-tabs';
+import { PlatformPressable } from '@react-navigation/elements';
 import { BarChart3, ListChecks, Settings, ShoppingCart } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { AntreanScreen } from '../screens/AntreanScreen';
 import { KasirScreen } from '../screens/KasirScreen';
 import { LaporanScreen } from '../screens/LaporanScreen';
@@ -20,6 +20,12 @@ const tabIcons = {
   Pengaturan: Settings,
 } as const;
 
+// Tombol tab bawaan memakai justifyContent 'flex-start' + padding, sehingga ikon+label
+// mengendap di bawah pill. Override di sini agar blok ikon+label tepat di tengah vertikal.
+function CenteredTabButton(props: BottomTabBarButtonProps) {
+  return <PlatformPressable {...props} style={[props.style, styles.tabButton]} />;
+}
+
 export function BottomTabNavigator() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -34,20 +40,15 @@ export function BottomTabNavigator() {
           tabBarLabelStyle: {
             fontSize: 11,
             fontWeight: '700',
+            lineHeight: 14,
             marginTop: 0,
           },
-          // Liquid glass: blur konten di belakang tab bar + lapisan putih translusen.
-          // Android SDK 31+ blur asli; di bawahnya/lainnya fallback translusen dari tint.
-          tabBarBackground: () => (
-            <View style={styles.glass} pointerEvents="none">
-              <BlurView tint="light" intensity={80} blurMethod="dimezisBlurViewSdk31Plus" style={StyleSheet.absoluteFill} />
-              <View style={[StyleSheet.absoluteFill, styles.glassTint]} />
-            </View>
-          ),
           tabBarActiveBackgroundColor: 'rgba(14,165,233,0.16)',
-          tabBarItemStyle: { borderRadius: 999, marginVertical: 6, marginHorizontal: 6 },
-          // Absolute melayang di atas konten (tanpa background penutup); jarak bawah
-          // minimal 24 dari tepi bawah layar agar tidak terlalu dekat tombol native.
+          tabBarItemStyle: { borderRadius: 999, marginVertical: 4, marginHorizontal: 4 },
+          tabBarButton: CenteredTabButton,
+          // Floating rounded solid: absolute melayang di atas
+          // konten, background putih solid dibatasi radius pill. Jarak bawah minimal 24
+          // dari tepi bawah layar agar tidak terlalu dekat tombol native.
           // Layar tab menambah padding bawah sebesar floatingTabBarClearance().
           tabBarStyle: {
             position: 'absolute',
@@ -57,10 +58,10 @@ export function BottomTabNavigator() {
             height: FLOATING_TAB_BAR_HEIGHT,
             paddingTop: 6,
             paddingBottom: 6,
-            borderRadius: 32,
+            borderRadius: FLOATING_TAB_BAR_HEIGHT / 2,
             borderWidth: 1,
-            borderColor: 'rgba(255,255,255,0.65)',
-            backgroundColor: 'transparent',
+            borderColor: colors.line,
+            backgroundColor: colors.tabBarBg,
             elevation: 12,
             shadowColor: colors.night,
             shadowOpacity: 0.16,
@@ -80,6 +81,10 @@ export function BottomTabNavigator() {
 }
 
 const styles = StyleSheet.create({
-  glass: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 32, overflow: 'hidden' },
-  glassTint: { backgroundColor: 'rgba(255,255,255,0.28)' },
+  tabButton: {
+    justifyContent: 'center',
+    padding: 0,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
 });

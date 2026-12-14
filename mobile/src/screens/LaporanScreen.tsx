@@ -214,7 +214,7 @@ export function LaporanScreen() {
     <View style={styles.screen}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { paddingBottom: floatingTabBarClearance(insets.bottom) + 8 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: floatingTabBarClearance(insets.bottom) }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} tintColor={colors.brand} />}
       >
         <View style={styles.heading}>

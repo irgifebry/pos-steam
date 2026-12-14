@@ -191,11 +191,13 @@ Sebelumnya API client sudah memiliki `api.cashShifts`, tetapi **tidak ada layar*
 - Tutup kas dengan memasukkan uang fisik; dialog konfirmasi menampilkan kas diharapkan; hasil tutup menampilkan selisih.
 - Riwayat shift (tanggal, operator, awal, akhir fisik, diharapkan, selisih, status) tampil di layar yang sama dan menjadi isi sheet Kas pada Excel.
 
-### Navigation bar melayang liquid glass
+### Navigation bar melayang solid (floating rounded)
 
-Tab bar bawah sekarang melayang di atas konten dengan efek **liquid glass** (`expo-blur`): `position: 'absolute'` tanpa background penutup, blur konten di belakangnya (`tint="light"`, `intensity={80}`; Android memakai blur asli `dimezisBlurViewSdk31Plus` pada SDK 31+, fallback translusen di bawahnya), lapisan putih translusen, border putih transparan, sudut membulat penuh (32), bayangan lembut, serta indikator tab aktif berbentuk pil biru transparan. Jarak bawah dari tepi layar minimal 24 (mengikuti safe-area) agar tidak terlalu dekat tombol navigasi native Android.
+Tab bar bawah sekarang melayang di atas konten sebagai pill solid: `position: 'absolute'`, background putih solid (`colors.tabBarBg`), border penuh `colors.line`, sudut membulat penuh (tinggi 68, radius 34), jarak bawah dari tepi layar minimal 24 (mengikuti safe-area) agar tidak terlalu dekat tombol navigasi native Android, serta bayangan lembut. Tidak ada efek kaca/blur — dependensi `expo-blur` yang sempat ditambahkan sudah dicabut lagi.
 
-Karena tab bar kini menimpa area bawah layar, semua layar tab menambah ruang kosong bawah sebesar `floatingTabBarClearance()` dari [`navigation/types.ts`](../../mobile/src/navigation/types.ts) (floatBar Kasir diangkat lewat `marginBottom`; Antrean/Laporan/Pengaturan lewat padding bawah konten). Modal RN `<Modal>` tidak terpengaruh karena dirender native di atas tab bar.
+Ikon dan label tab ditengahkan vertikal secara eksplisit: tombol tab bawaan memakai `justifyContent: 'flex-start'` sehingga blok ikon+label tampak mengendap di bawah. [`BottomTabNavigator.tsx`](../../mobile/src/navigation/BottomTabNavigator.tsx) mengganti tombolnya lewat `tabBarButton` (`CenteredTabButton`) dengan `justifyContent: 'center'`, padding 0, radius penuh, dan `overflow: 'hidden'` — indikator tab aktif sekaligus menjadi pil biru yang membulat mengikuti tombol, bukan kotak bersudut tajam.
+
+Karena tab bar menimpa area bawah layar, ruang bawah semua layar tab diseragamkan lewat `floatingTabBarClearance()` dari [`navigation/types.ts`](../../mobile/src/navigation/types.ts): jarak antara konten terbawah dan tepi atas tab bar sekarang **24** di semua tab (floatBar Kasir lewat `marginBottom`; root Antrean, konten Laporan, dan konten Pengaturan lewat padding bawah; padding bawah ekstra pada daftar Antrean dan `+8` pada Laporan/Pengaturan dihapus agar tidak lebih besar dari tab lain). Modal RN `<Modal>` tidak terpengaruh karena dirender native di atas tab bar, dan padding bawahnya sudah seragam `20 + insets.bottom`.
 
 ### Desain struk thermal ritel
 

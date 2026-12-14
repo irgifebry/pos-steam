@@ -44,7 +44,7 @@ export function PengaturanScreen() {
     <>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { paddingBottom: floatingTabBarClearance(insets.bottom) + 8 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: floatingTabBarClearance(insets.bottom) }]}
       >
       <Text style={styles.eyebrow}>PREFERENSI APLIKASI</Text>
       <Text style={styles.title}>Pengaturan</Text>

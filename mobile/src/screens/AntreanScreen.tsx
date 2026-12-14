@@ -488,7 +488,7 @@ export function AntreanScreen() {
           )
         }
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={colors.brand} />}
-        contentContainerStyle={[styles.listContent, { paddingBottom: 24 }]}
+        contentContainerStyle={[styles.listContent, { paddingBottom: 0 }]}
       />
       <Modal visible={Boolean(cancelTarget)} transparent animationType="fade" onRequestClose={() => { if (!saving) setCancelTarget(null); }}>
         <View style={[styles.backdrop, { paddingBottom: 20 + insets.bottom }]}>
