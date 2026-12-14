@@ -115,7 +115,7 @@ function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBar
                     <View
                       style={[
                         styles.pill,
-                        { left: 8, width: Math.max(layout.width - 16, 0), backgroundColor: colors.brandSoft, opacity: 0.55 },
+                        { left: 8, top: 1, width: Math.max(layout.width - 16, 0), backgroundColor: colors.brandSoft, opacity: 0.55 },
                       ]}
                     />
                   ) : null}
@@ -134,13 +134,18 @@ function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBar
 }
 
 export function BottomTabNavigator() {
+  const { colors } = useTheme();
   const reduced = useReducedMotionFlag();
   const duration = reduced ? 140 : 240;
+  // Header (logo KYANE + sapaan) dirender sekali di luar navigator sehingga statis
+  // saat berpindah tab; animasi transisi scene hanya berlaku untuk konten di bawahnya.
   return (
+    <View style={[styles.root, { backgroundColor: colors.bg }]}>
+      <AppHeader />
     <Tab.Navigator
       tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={{
-        header: () => <AppHeader />,
+        headerShown: false,
         tabBarStyle: { height: FLOATING_TAB_BAR_HEIGHT },
         transitionSpec: { animation: 'timing', config: { duration, easing: RnEasing.bezier(0.23, 1, 0.32, 1) } },
         sceneStyleInterpolator: ({ current }) => ({
@@ -161,10 +166,12 @@ export function BottomTabNavigator() {
       <Tab.Screen name="Laporan" component={LaporanScreen} options={{ title: 'Laporan' }} />
       <Tab.Screen name="Pengaturan" component={PengaturanScreen} options={{ title: 'Pengaturan' }} />
     </Tab.Navigator>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   bar: {
     position: 'absolute',
     start: 16,
