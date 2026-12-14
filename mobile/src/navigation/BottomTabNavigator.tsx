@@ -6,7 +6,7 @@ import {
 import { CommonActions } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
 import { BarChart3, ListChecks, Settings, ShoppingCart } from 'lucide-react-native';
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Easing as RnEasing, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { AntreanScreen } from '../screens/AntreanScreen';
@@ -128,19 +128,15 @@ function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBar
       },
     };
   });
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => false,
-        onMoveShouldSetPanResponder: (_event, gestureState) =>
-          !reduced && Date.now() - touchStartRef.current.time >= 350 && Math.abs(gestureState.dx) > 8,
-        onPanResponderGrant: () => dragHandlersRef.current?.grant(),
-        onPanResponderMove: (_event, gestureState) => dragHandlersRef.current?.move(gestureState.dx),
-        onPanResponderRelease: (_event, gestureState) => dragHandlersRef.current?.release(gestureState.dx, gestureState.vx),
-        onPanResponderTerminate: () => dragHandlersRef.current?.terminate(),
-      }),
-    [reduced],
-  );
+  const panResponder = PanResponder.create({
+    onStartShouldSetPanResponder: () => false,
+    onMoveShouldSetPanResponder: (_event, gestureState) =>
+      !reduced && Date.now() - touchStartRef.current.time >= 350 && Math.abs(gestureState.dx) > 8,
+    onPanResponderGrant: () => dragHandlersRef.current?.grant(),
+    onPanResponderMove: (_event, gestureState) => dragHandlersRef.current?.move(gestureState.dx),
+    onPanResponderRelease: (_event, gestureState) => dragHandlersRef.current?.release(gestureState.dx, gestureState.vx),
+    onPanResponderTerminate: () => dragHandlersRef.current?.terminate(),
+  });
 
   return (
     <View
