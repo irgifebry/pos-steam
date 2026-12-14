@@ -123,14 +123,14 @@ export function useConfirmDialog() {
 function buildStyles(colors: Palette) {
   return StyleSheet.create({
     backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.48)', alignItems: 'center', justifyContent: 'center', padding: 20 },
-    card: { width: '100%', maxWidth: 360, backgroundColor: colors.surface, borderRadius: 18, padding: 20, gap: 12 },
+    card: { width: '100%', maxWidth: 360, backgroundColor: colors.surface, borderRadius: 9, padding: 20, gap: 12 },
     title: { color: colors.ink, fontSize: 18, fontWeight: '800' },
     message: { color: colors.muted, fontSize: 14, lineHeight: 20 },
-    error: { color: colors.dangerDark, backgroundColor: colors.dangerSoft, padding: 10, borderRadius: 8, fontSize: 13 },
+    error: { color: colors.dangerDark, backgroundColor: colors.dangerSoft, padding: 10, borderRadius: 4, fontSize: 13 },
     actions: { flexDirection: 'row', gap: 8, marginTop: 4 },
-    cancel: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 13, borderRadius: 10, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
+    cancel: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 13, borderRadius: 5, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
     cancelText: { color: colors.muted, fontWeight: '700' },
-    confirm: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 13, borderRadius: 10, backgroundColor: colors.brandDeep },
+    confirm: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 13, borderRadius: 5, backgroundColor: colors.brandDeep },
     destructive: { backgroundColor: colors.dangerDark },
     confirmText: { color: '#fff', fontWeight: '700' },
     disabled: { opacity: 0.65 },

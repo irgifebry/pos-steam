@@ -32,7 +32,7 @@ function buildStyles(colors: Palette) {
   option: {
     flex: 1,
     paddingVertical: 13,
-    borderRadius: 12,
+    borderRadius: 6,
     borderWidth: 1,
     borderColor: colors.inputBorder,
     backgroundColor: colors.surface,

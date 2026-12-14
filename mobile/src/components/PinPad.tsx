@@ -49,10 +49,10 @@ export function PinPad({ value, onChange, onSubmit, disabled = false, length = 6
 const styles = StyleSheet.create({
   container: { width: '100%', alignItems: 'center', gap: 20 },
   indicators: { flexDirection: 'row', gap: 14, paddingVertical: 4 },
-  dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1.5, borderColor: '#94a3b8', backgroundColor: '#fff' },
+  dot: { width: 12, height: 12, borderRadius: 3, borderWidth: 1.5, borderColor: '#94a3b8', backgroundColor: '#fff' },
   dotFilled: { borderColor: '#2563eb', backgroundColor: '#2563eb' },
   grid: { width: '100%', maxWidth: 300, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 },
-  key: { width: '30%', minWidth: 76, maxWidth: 88, height: 54, borderRadius: 14, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' },
+  key: { width: '30%', minWidth: 76, maxWidth: 88, height: 54, borderRadius: 7, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' },
   keyPressed: { backgroundColor: '#dbeafe' },
   keyDisabled: { opacity: 0.5 },
   digit: { color: '#0f172a', fontSize: 22, fontWeight: '600', fontVariant: ['tabular-nums'] },

@@ -56,7 +56,7 @@ function buildStyles(colors: Palette) {
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 16,
+    borderRadius: 8,
     padding: 14,
     gap: 6,
   },
@@ -64,7 +64,7 @@ function buildStyles(colors: Palette) {
   iconBox: {
     width: 36,
     height: 36,
-    borderRadius: 10,
+    borderRadius: 5,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 2,

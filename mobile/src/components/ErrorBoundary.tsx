@@ -54,14 +54,14 @@ const styles = StyleSheet.create({
   detail: {
     color: palette.dangerDark,
     backgroundColor: palette.dangerSoft,
-    borderRadius: 10,
+    borderRadius: 5,
     padding: 12,
     fontSize: 12,
   },
   button: {
     marginTop: 6,
     backgroundColor: palette.brand,
-    borderRadius: 10,
+    borderRadius: 5,
     paddingHorizontal: 20,
     paddingVertical: 12,
   },

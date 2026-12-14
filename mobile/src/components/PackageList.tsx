@@ -93,7 +93,7 @@ function buildStyles(colors: Palette) {
     padding: 13,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 12,
+    borderRadius: 6,
     backgroundColor: colors.surface,
   },
   chosen: {
@@ -105,7 +105,7 @@ function buildStyles(colors: Palette) {
   checkbox: {
     width: 22,
     height: 22,
-    borderRadius: 7,
+    borderRadius: 4,
     borderWidth: 1.5,
     borderColor: colors.inputBorder,
     backgroundColor: colors.surface,

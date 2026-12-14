@@ -55,10 +55,10 @@ export function useNoticeDialog() {
 function buildStyles(colors: Palette) {
   return StyleSheet.create({
     backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.48)', alignItems: 'center', justifyContent: 'center', padding: 20 },
-    card: { width: '100%', maxWidth: 360, backgroundColor: colors.surface, borderRadius: 18, padding: 20, gap: 12 },
+    card: { width: '100%', maxWidth: 360, backgroundColor: colors.surface, borderRadius: 9, padding: 20, gap: 12 },
     title: { color: colors.ink, fontSize: 18, fontWeight: '800' },
     message: { color: colors.muted, fontSize: 14, lineHeight: 20 },
-    action: { alignItems: 'center', justifyContent: 'center', padding: 13, borderRadius: 10, backgroundColor: colors.brandDeep },
+    action: { alignItems: 'center', justifyContent: 'center', padding: 13, borderRadius: 5, backgroundColor: colors.brandDeep },
     actionText: { color: '#fff', fontWeight: '700' },
   });
 }
