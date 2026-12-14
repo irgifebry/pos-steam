@@ -7,6 +7,35 @@ type AnimatedPressableProps = Omit<PressableProps, 'style' | 'children'> & {
   children?: ReactNode;
 };
 
+const LAYOUT_KEYS = [
+  'flex',
+  'flexGrow',
+  'flexShrink',
+  'alignSelf',
+  'width',
+  'height',
+  'minWidth',
+  'minHeight',
+  'maxWidth',
+  'maxHeight',
+  'margin',
+  'marginHorizontal',
+  'marginVertical',
+  'marginTop',
+  'marginBottom',
+  'marginLeft',
+  'marginRight',
+  'marginStart',
+  'marginEnd',
+  'position',
+  'start',
+  'end',
+  'top',
+  'bottom',
+  'left',
+  'right',
+] as const;
+
 /**
  * Pressable dengan feedback tekan yang fluid: scale 0.97 dengan transisi CSS
  * 120ms ease-out di UI thread. Pressable luar hanya membawa layout (visual
@@ -15,6 +44,11 @@ type AnimatedPressableProps = Omit<PressableProps, 'style' | 'children'> & {
 export function AnimatedPressable({ style, children, onPressIn, onPressOut, ...rest }: AnimatedPressableProps) {
   const [pressed, setPressed] = useState(false);
   const reduced = useReducedMotion();
+  const flat = StyleSheet.flatten(style) ?? {};
+  const outerStyle: ViewStyle = {};
+  for (const key of LAYOUT_KEYS) {
+    if (flat[key] !== undefined) outerStyle[key] = flat[key] as never;
+  }
   return (
     <Pressable
       {...rest}
@@ -27,7 +61,7 @@ export function AnimatedPressable({ style, children, onPressIn, onPressOut, ...r
         setPressed(false);
         onPressOut?.(event);
       }}
-      style={[style, styles.outer]}
+      style={[outerStyle, styles.outer]}
     >
       <Animated.View style={[style, transitionStyle, pressed && !reduced ? styles.pressed : null]}>{children}</Animated.View>
     </Pressable>
