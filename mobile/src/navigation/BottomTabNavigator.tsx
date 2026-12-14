@@ -46,27 +46,25 @@ export function BottomTabNavigator() {
           tabBarActiveBackgroundColor: 'rgba(14,165,233,0.16)',
           tabBarItemStyle: { borderRadius: 999, marginVertical: 4, marginHorizontal: 4 },
           tabBarButton: CenteredTabButton,
-          // Floating rounded solid: absolute melayang di atas
-          // konten, background putih solid dibatasi radius pill. Jarak bawah minimal 24
-          // dari tepi bawah layar agar tidak terlalu dekat tombol native.
+          // Floating transparan tanpa bar di belakangnya: absolute melayang di atas konten,
+          // tanpa background/border/shadow, sehingga area di belakang ikon kosong dan konten
+          // tetap terlihat. Panjang navbar (inset 32) sama dengan tombol "Buat antrean" di
+          // Kasir (margin kartu 16 + padding kartu 16). Jarak bawah minimal 24 dari tepi
+          // bawah layar agar tidak terlalu dekat tombol native.
           // Layar tab menambah padding bawah sebesar floatingTabBarClearance().
           tabBarStyle: {
             position: 'absolute',
-            left: 16,
-            right: 16,
+            left: 32,
+            right: 32,
             bottom: floatingTabBarBottom(insets.bottom),
             height: FLOATING_TAB_BAR_HEIGHT,
             paddingTop: 6,
             paddingBottom: 6,
             borderRadius: FLOATING_TAB_BAR_HEIGHT / 2,
-            borderWidth: 1,
-            borderColor: colors.line,
-            backgroundColor: colors.tabBarBg,
-            elevation: 12,
-            shadowColor: colors.night,
-            shadowOpacity: 0.16,
-            shadowRadius: 16,
-            shadowOffset: { width: 0, height: 6 },
+            borderWidth: 0,
+            backgroundColor: 'transparent',
+            elevation: 0,
+            shadowOpacity: 0,
           },
           tabBarIcon: ({ color, size }) => <Icon color={color} size={size || 22} />,
         };
