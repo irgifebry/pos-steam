@@ -67,20 +67,21 @@ export function LoginScreen() {
       Animated.parallel([
         Animated.timing(heroOpacity, {
           toValue: 1,
-          duration: 420,
-          easing: Easing.out(Easing.cubic),
+          duration: 300,
+          easing: Easing.bezier(0.23, 1, 0.32, 1),
           useNativeDriver: true,
         }),
         Animated.timing(heroShift, {
           toValue: 0,
-          duration: 520,
-          easing: Easing.out(Easing.cubic),
+          duration: 340,
+          easing: Easing.bezier(0.23, 1, 0.32, 1),
           useNativeDriver: true,
         }),
-        Animated.timing(sheetShift, {
+        Animated.spring(sheetShift, {
           toValue: 0,
-          duration: 560,
-          easing: Easing.out(Easing.cubic),
+          stiffness: 170,
+          damping: 20,
+          mass: 0.9,
           useNativeDriver: true,
         }),
       ]).start();

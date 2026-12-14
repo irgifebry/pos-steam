@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { X } from 'lucide-react-native';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 import type { ConfirmOptions } from '../../components/ConfirmDialog';
 import { useTheme } from '../../theme/ThemeContext';
 import { useStyles } from '../../theme/useStyles';
@@ -57,14 +58,14 @@ export function CrudModal({
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.modalBody}>
             {children}
             {!!error && <Text style={styles.formError}>{error}</Text>}
-            <Pressable
+            <AnimatedPressable
               accessibilityRole="button"
               disabled={saving}
               onPress={onSave}
               style={[styles.saveBtn, saving && styles.disabled]}
             >
               {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveBtnText}>Simpan</Text>}
-            </Pressable>
+            </AnimatedPressable>
           </ScrollView>
         </View>
       </KeyboardAvoidingView>

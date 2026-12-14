@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { AnimatedPressable } from './AnimatedPressable';
 import { useMinuteTick } from '../lib/useMinuteTick';
 import type { Order } from '../types';
 import { useTheme } from '../theme/ThemeContext';
@@ -75,30 +76,30 @@ export function QueueCard({
       </Text>
       {order.status === 'menunggu' && (
         <View style={styles.actions}>
-          <Pressable accessibilityRole="button" onPress={() => onStart(order)} style={[styles.action, styles.primary]}>
+          <AnimatedPressable accessibilityRole="button" onPress={() => onStart(order)} style={[styles.action, styles.primary]}>
             <Text style={styles.primaryText}>Mulai Cuci</Text>
-          </Pressable>
+          </AnimatedPressable>
           {order.paid ? (
             <Text style={styles.completed}>Sudah dibayar</Text>
           ) : (
-            <Pressable accessibilityRole="button" onPress={() => onCancel(order)} style={[styles.action, styles.cancel]}>
+            <AnimatedPressable accessibilityRole="button" onPress={() => onCancel(order)} style={[styles.action, styles.cancel]}>
               <Text style={styles.cancelText}>Batal</Text>
-            </Pressable>
+            </AnimatedPressable>
           )}
         </View>
       )}
       {order.status === 'proses' && (
-        <Pressable accessibilityRole="button" onPress={() => onFinish(order)} style={[styles.action, styles.primary]}>
+        <AnimatedPressable accessibilityRole="button" onPress={() => onFinish(order)} style={[styles.action, styles.primary]}>
           <Text style={styles.primaryText}>Selesai Cuci</Text>
-        </Pressable>
+        </AnimatedPressable>
       )}
       {(order.status === 'selesai' || order.status === 'paid') && (
         order.paid
           ? <Text style={styles.completed}>Lunas</Text>
           : onPay
-            ? <Pressable accessibilityRole="button" onPress={() => onPay(order)} style={[styles.action, styles.primary]}>
+            ? <AnimatedPressable accessibilityRole="button" onPress={() => onPay(order)} style={[styles.action, styles.primary]}>
                 <Text style={styles.primaryText}>Bayar</Text>
-              </Pressable>
+              </AnimatedPressable>
             : <Text style={styles.completed}>Selesai</Text>
       )}
     </View>

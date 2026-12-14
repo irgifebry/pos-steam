@@ -4,7 +4,10 @@ import { Banknote, CarFront, Clock3, CreditCard, FileSpreadsheet, FolderOpen, Mo
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import RAnimated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import { AnimatedPressable } from '../components/AnimatedPressable';
 import { useNoticeDialog } from '../components/NoticeDialog';
+import { EASE_OUT, useReducedMotionFlag } from '../lib/motion';
 import { floatingTabBarClearance, type MainTabParamList } from '../navigation/types';
 import { StatCard } from '../components/StatCard';
 import { api } from '../lib/api';
@@ -13,6 +16,9 @@ import type { Order } from '../types';
 import { useTheme } from '../theme/ThemeContext';
 import { useStyles } from '../theme/useStyles';
 import type { Palette } from '../theme/palettes';
+
+const LAPORAN_ENTER = [0, 1, 2, 3, 4].map((index) => FadeInDown.duration(300).delay(index * 60).easing(EASE_OUT));
+const FADE_ENTER = FadeIn.duration(180);
 
 type OmzetSummary = {
   totalRevenue?: number;
@@ -75,6 +81,7 @@ export function LaporanScreen() {
     dibatalkan: { label: 'Dibatalkan', color: colors.dangerDark, background: colors.dangerSoft },
   };
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotionFlag();
   const navigation = useNavigation<BottomTabNavigationProp<MainTabParamList>>();
   const { notify, dialog } = useNoticeDialog();
   const [periodIndex, setPeriodIndex] = useState(0);
@@ -217,12 +224,12 @@ export function LaporanScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: floatingTabBarClearance(insets.bottom) }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} tintColor={colors.brand} />}
       >
-        <View style={styles.heading}>
+        <RAnimated.View entering={reducedMotion ? FADE_ENTER : LAPORAN_ENTER[0]} style={styles.heading}>
           <View>
             <Text style={styles.eyebrow}>RINGKASAN BISNIS</Text>
             <Text style={styles.title}>Laporan Omzet</Text>
           </View>
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Export laporan ke Excel"
             disabled={exporting}
@@ -235,8 +242,8 @@ export function LaporanScreen() {
               <FileSpreadsheet size={16} color={colors.night} />
             )}
             <Text style={styles.exportText}>{exporting ? 'Mengekspor…' : 'Export Excel'}</Text>
-          </Pressable>
-        </View>
+          </AnimatedPressable>
+        </RAnimated.View>
         <View style={styles.dateRow}>
           <Text style={styles.dateText}>
             {new Date(`${today}T12:00:00+07:00`).toLocaleDateString('id-ID', {
@@ -270,13 +277,13 @@ export function LaporanScreen() {
           <ActivityIndicator style={styles.loading} size="large" color={colors.brand} />
         ) : (
           <>
-            <View style={styles.metricGrid}>
+            <RAnimated.View entering={reducedMotion ? FADE_ENTER : LAPORAN_ENTER[1]} style={styles.metricGrid}>
               <StatCard title={`Total Omzet ${periodTitle}`} value={rupiah(revenue)} subtitle="Transaksi lunas · ketuk ganti periode" icon={Banknote} accentColor={colors.brandDark} onPress={cyclePeriod} />
               <StatCard title="Jumlah Transaksi" value={transactionCount} subtitle="Transaksi lunas" icon={ReceiptText} accentColor={colors.brand} />
               <StatCard title="Total Motor" value={transactions.filter((item) => item.vehicleType === 'motor').length} subtitle="Kendaraan periode ini" icon={Motorbike} accentColor={colors.brand} />
               <StatCard title="Total Mobil" value={transactions.filter((item) => item.vehicleType === 'mobil').length} subtitle="Kendaraan periode ini" icon={CarFront} accentColor={colors.brandDark} />
-            </View>
-            <View style={styles.section}>
+            </RAnimated.View>
+            <RAnimated.View entering={reducedMotion ? FADE_ENTER : LAPORAN_ENTER[2]} style={styles.section}>
               <View style={styles.sectionHeading}>
                 <Text style={styles.sectionTitle}>Metode Pembayaran</Text>
                 <CreditCard size={18} color={colors.brandDark} />
@@ -305,8 +312,8 @@ export function LaporanScreen() {
                 );
               })}
               {!paymentTotal && !loading ? <Text style={styles.muted}>Belum ada pembayaran hari ini.</Text> : null}
-            </View>
-            <View style={styles.section}>
+            </RAnimated.View>
+            <RAnimated.View entering={reducedMotion ? FADE_ENTER : LAPORAN_ENTER[3]} style={styles.section}>
               <Text style={styles.sectionTitle}>Paket Terlaris</Text>
               {packageBreakdown.length ? (
                 packageBreakdown.map((row, index) => (
@@ -327,8 +334,8 @@ export function LaporanScreen() {
               ) : (
                 <Text style={styles.muted}>Belum ada paket terjual hari ini.</Text>
               )}
-            </View>
-            <View style={styles.section}>
+            </RAnimated.View>
+            <RAnimated.View entering={reducedMotion ? FADE_ENTER : LAPORAN_ENTER[4]} style={styles.section}>
               <View style={styles.sectionHeading}>
                 <Text style={styles.sectionTitle}>Transaksi {periodTitle}</Text>
                 <Text style={styles.muted}>{paidTransactions.length} transaksi</Text>
@@ -374,7 +381,7 @@ export function LaporanScreen() {
                   </Pressable>
                 </View>
               )}
-            </View>
+            </RAnimated.View>
           </>
         )}
       </ScrollView>

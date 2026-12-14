@@ -14,6 +14,7 @@ import { KasSettingsScreen } from '../screens/settings/KasSettingsScreen';
 import { useTheme } from '../theme/ThemeContext';
 import { useStyles } from '../theme/useStyles';
 import type { Palette } from '../theme/palettes';
+import { useReducedMotionFlag } from '../lib/motion';
 import { BottomTabNavigator } from './BottomTabNavigator';
 import type { RootStackParamList } from './types';
 
@@ -23,6 +24,8 @@ export function RootNavigator() {
   const { isAuthenticated, isLoading } = useAuth();
   const { colors } = useTheme();
   const styles = useStyles(buildStyles);
+  const reducedMotion = useReducedMotionFlag();
+  const settingsAnimation: 'fade' | 'fade_from_bottom' = reducedMotion ? 'fade' : 'fade_from_bottom';
 
   if (isLoading) {
     return (
@@ -51,13 +54,13 @@ export function RootNavigator() {
       <StatusBar style="dark" />
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Main" component={BottomTabNavigator} />
-        <Stack.Screen name="Paket" component={PaketSettingsScreen} options={{ headerShown: true, title: 'Paket Layanan' }} />
-        <Stack.Screen name="Royalty" component={RoyaltySettingsScreen} options={{ headerShown: true, title: 'Pelanggan ROYALTY' }} />
-        <Stack.Screen name="Ojol" component={OjolSettingsScreen} options={{ headerShown: true, title: 'Pelanggan OJOL' }} />
-        <Stack.Screen name="Addon" component={AddonSettingsScreen} options={{ headerShown: true, title: 'Add-on' }} />
-        <Stack.Screen name="Bank" component={BankSettingsScreen} options={{ headerShown: true, title: 'Rekening Bank' }} />
-        <Stack.Screen name="Pengguna" component={PenggunaSettingsScreen} options={{ headerShown: true, title: 'Pengguna' }} />
-        <Stack.Screen name="Kas" component={KasSettingsScreen} options={{ headerShown: true, title: 'Kas Harian' }} />
+        <Stack.Screen name="Paket" component={PaketSettingsScreen} options={{ animation: settingsAnimation, animationMatchesGesture: true, animationDuration: 350, headerShown: true, title: 'Paket Layanan' }} />
+        <Stack.Screen name="Royalty" component={RoyaltySettingsScreen} options={{ animation: settingsAnimation, animationMatchesGesture: true, animationDuration: 350, headerShown: true, title: 'Pelanggan ROYALTY' }} />
+        <Stack.Screen name="Ojol" component={OjolSettingsScreen} options={{ animation: settingsAnimation, animationMatchesGesture: true, animationDuration: 350, headerShown: true, title: 'Pelanggan OJOL' }} />
+        <Stack.Screen name="Addon" component={AddonSettingsScreen} options={{ animation: settingsAnimation, animationMatchesGesture: true, animationDuration: 350, headerShown: true, title: 'Add-on' }} />
+        <Stack.Screen name="Bank" component={BankSettingsScreen} options={{ animation: settingsAnimation, animationMatchesGesture: true, animationDuration: 350, headerShown: true, title: 'Rekening Bank' }} />
+        <Stack.Screen name="Pengguna" component={PenggunaSettingsScreen} options={{ animation: settingsAnimation, animationMatchesGesture: true, animationDuration: 350, headerShown: true, title: 'Pengguna' }} />
+        <Stack.Screen name="Kas" component={KasSettingsScreen} options={{ animation: settingsAnimation, animationMatchesGesture: true, animationDuration: 350, headerShown: true, title: 'Kas Harian' }} />
       </Stack.Navigator>
     </NavigationContainer>
   );

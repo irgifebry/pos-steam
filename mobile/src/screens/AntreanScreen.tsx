@@ -10,7 +10,14 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Animated, { FadeIn, FadeInDown, FadeOutUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { EASE_OUT, useReducedMotionFlag } from '../lib/motion';
+
+const SCREEN_ENTER = FadeInDown.duration(260).easing(EASE_OUT);
+const SCREEN_FADE = FadeIn.duration(180);
+const TOAST_ENTER = FadeInDown.duration(220).easing(EASE_OUT);
+const TOAST_EXIT = FadeOutUp.duration(180).easing(EASE_OUT);
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useNoticeDialog } from '../components/NoticeDialog';
@@ -49,6 +56,7 @@ export function AntreanScreen() {
   const { colors } = useTheme();
   const styles = useStyles(buildStyles);
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotionFlag();
   const navigation = useNavigation<BottomTabNavigationProp<MainTabParamList>>();
   const { notify, dialog } = useNoticeDialog();
   const loadingRef = useRef(false);
@@ -333,11 +341,13 @@ export function AntreanScreen() {
   };
 
   return (
-    <View style={[styles.screen, { paddingBottom: floatingTabBarClearance(insets.bottom) }]}>
+    <Animated.View entering={reducedMotion ? SCREEN_FADE : SCREEN_ENTER} style={styles.screen}>
       {!!doneNotice && (
-        <Pressable accessibilityRole="button" onPress={() => setDoneNotice('')} style={styles.toast}>
-          <Text style={styles.toastText}>{doneNotice}</Text>
-        </Pressable>
+        <Animated.View entering={reducedMotion ? SCREEN_FADE : TOAST_ENTER} exiting={reducedMotion ? undefined : TOAST_EXIT}>
+          <Pressable accessibilityRole="button" onPress={() => setDoneNotice('')} style={styles.toast}>
+            <Text style={styles.toastText}>{doneNotice}</Text>
+          </Pressable>
+        </Animated.View>
       )}
       <FlatList
         contentInsetAdjustmentBehavior="automatic"
@@ -488,7 +498,7 @@ export function AntreanScreen() {
           )
         }
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={colors.brand} />}
-        contentContainerStyle={[styles.listContent, { paddingBottom: 0 }]}
+        contentContainerStyle={[styles.listContent, { paddingBottom: floatingTabBarClearance(insets.bottom) }]}
       />
       <Modal visible={Boolean(cancelTarget)} transparent animationType="fade" onRequestClose={() => { if (!saving) setCancelTarget(null); }}>
         <View style={[styles.backdrop, { paddingBottom: 20 + insets.bottom }]}>
@@ -529,7 +539,7 @@ export function AntreanScreen() {
         onSubmit={payOrder}
       />
       {dialog}
-    </View>
+    </Animated.View>
   );
 }
 

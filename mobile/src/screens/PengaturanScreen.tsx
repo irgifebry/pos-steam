@@ -3,7 +3,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Bike, Calculator, ChevronRight, Crown, Package, Users, Wallet, Wrench } from 'lucide-react-native';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAuth } from '../context/AuthContext';
+import { EASE_OUT, useReducedMotionFlag } from '../lib/motion';
+
+const PENGATURAN_ENTER = [0, 1, 2].map((index) => FadeInDown.duration(300).delay(index * 70).easing(EASE_OUT));
+const FADE_ENTER = FadeIn.duration(180);
 import { useConfirmDialog } from '../components/ConfirmDialog';
 import { useTheme } from '../theme/ThemeContext';
 import { useStyles } from '../theme/useStyles';
@@ -15,6 +20,7 @@ export function PengaturanScreen() {
   const { colors } = useTheme();
   const styles = useStyles(buildStyles);
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotionFlag();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
   const { confirm, dialog } = useConfirmDialog();
@@ -50,7 +56,7 @@ export function PengaturanScreen() {
       <Text style={styles.title}>Pengaturan</Text>
       <Text style={styles.subtitle}>Kelola layanan, rekening, dan akun aplikasi.</Text>
 
-      <View style={styles.profileCard}>
+      <Animated.View entering={reducedMotion ? FADE_ENTER : PENGATURAN_ENTER[0]} style={styles.profileCard}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{user?.name.trim().charAt(0).toUpperCase() || 'U'}</Text>
         </View>
@@ -61,9 +67,9 @@ export function PengaturanScreen() {
             {user?.role === 'admin' ? 'Admin' : 'Operator'} · {activeOutlet?.name ?? 'Outlet belum dipilih'}
           </Text>
         </View>
-      </View>
+      </Animated.View>
 
-      <View style={styles.menu}>
+      <Animated.View entering={reducedMotion ? FADE_ENTER : PENGATURAN_ENTER[1]} style={styles.menu}>
         {menu.map(({ label, hint, icon: Icon, route }) => (
           <Pressable
             key={route}
@@ -81,11 +87,13 @@ export function PengaturanScreen() {
             <ChevronRight size={18} color={colors.lightMuted} />
           </Pressable>
         ))}
-      </View>
+      </Animated.View>
 
+        <Animated.View entering={reducedMotion ? FADE_ENTER : PENGATURAN_ENTER[2]}>
         <Pressable accessibilityRole="button" onPress={confirmLogout} style={styles.logoutButton}>
           <Text style={styles.logoutText}>Keluar dari akun</Text>
         </Pressable>
+        </Animated.View>
       </ScrollView>
       {dialog}
     </>

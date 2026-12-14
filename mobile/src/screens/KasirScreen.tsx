@@ -5,7 +5,10 @@ import * as Sharing from 'expo-sharing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { randomUUID } from 'expo-crypto';
+import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
+import { AnimatedPressable } from '../components/AnimatedPressable';
 import { useNoticeDialog } from '../components/NoticeDialog';
+import { EASE_OUT, useReducedMotionFlag } from '../lib/motion';
 import { useAuth } from '../context/AuthContext';
 import { PackageList, formatIDR } from '../components/PackageList';
 import { VehicleSelector } from '../components/VehicleSelector';
@@ -15,10 +18,16 @@ import { useTheme } from '../theme/ThemeContext';
 import { useStyles } from '../theme/useStyles';
 import type { Palette } from '../theme/palettes';
 import type { Addon, Order, ServicePackage, VehicleType } from '../types';
-import { floatingTabBarClearance } from '../navigation/types';
+import { FLOATING_TAB_BAR_GAP, floatingTabBarClearance } from '../navigation/types';
 
 // clientId dipakai backend untuk idempotensi offline dan divalidasi sebagai UUID.
 const newClientId = () => randomUUID();
+
+// Entrance berjenjang untuk header + tiga kartu form (module scope agar builder tidak
+// dibangun ulang di setiap render).
+const SECTION_ENTER = [0, 1, 2, 3].map((index) => FadeInDown.duration(300).delay(index * 60).easing(EASE_OUT));
+const FLOAT_BAR_ENTER = FadeInUp.duration(320).delay(180).easing(EASE_OUT);
+const FADE_ENTER = FadeIn.duration(180);
 
 export function KasirScreen() {
   const { colors } = useTheme();
@@ -26,6 +35,7 @@ export function KasirScreen() {
   const { user, activeOutlet } = useAuth();
   const insets = useSafeAreaInsets();
   const { notify, dialog } = useNoticeDialog();
+  const reducedMotion = useReducedMotionFlag();
   const [vehicleType, setVehicleType] = useState<VehicleType>('motor');
   const [packages, setPackages] = useState<ServicePackage[]>([]);
   const [addons, setAddons] = useState<Addon[]>([]);
@@ -43,6 +53,8 @@ export function KasirScreen() {
   const vehicleNameRef = useRef<TextInputInstance>(null);
   const [receipt, setReceipt] = useState<{ order: Order } | null>(null);
   const [shareBusy, setShareBusy] = useState(false);
+  // Tinggi floatBar overlay diukur agar konten bisa scroll melewati tepat di atasnya.
+  const [floatBarHeight, setFloatBarHeight] = useState(120);
   const receiptCardRef = useRef<ElementRef<typeof View>>(null);
 
   const lastMasterLoadRef = useRef(0);
@@ -200,10 +212,10 @@ export function KasirScreen() {
 
   return <KeyboardAvoidingView style={styles.flex} behavior="padding">
     <View style={styles.screen}>
-    <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingTop: 14, paddingBottom: 24 }]}>
-      <View style={styles.header}><View><Text style={styles.eyebrow}>KASIR</Text><Text style={styles.title}>Transaksi baru</Text></View><View style={styles.operator}><Text style={styles.operatorName}>{user?.name ?? 'Operator'}</Text><Text style={styles.outlet}>{activeOutlet?.name ?? 'Outlet'}</Text></View></View>
-      <View style={styles.section}><Text style={styles.sectionTitle}>Jenis kendaraan</Text><VehicleSelector value={vehicleType} onChange={handleVehicleTypeChange} /></View>
-      <View style={styles.section}><Text style={styles.sectionTitle}>Data kendaraan</Text>
+    <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingTop: 14, paddingBottom: floatingTabBarClearance(insets.bottom) + floatBarHeight + FLOATING_TAB_BAR_GAP }]}>
+      <Animated.View entering={reducedMotion ? FADE_ENTER : SECTION_ENTER[0]} style={styles.header}><View><Text style={styles.eyebrow}>KASIR</Text><Text style={styles.title}>Transaksi baru</Text></View><View style={styles.operator}><Text style={styles.operatorName}>{user?.name ?? 'Operator'}</Text><Text style={styles.outlet}>{activeOutlet?.name ?? 'Outlet'}</Text></View></Animated.View>
+      <Animated.View entering={reducedMotion ? FADE_ENTER : SECTION_ENTER[1]} style={styles.section}><Text style={styles.sectionTitle}>Jenis kendaraan</Text><VehicleSelector value={vehicleType} onChange={handleVehicleTypeChange} /></Animated.View>
+      <Animated.View entering={reducedMotion ? FADE_ENTER : SECTION_ENTER[2]} style={styles.section}><Text style={styles.sectionTitle}>Data kendaraan</Text>
         <Text style={styles.label}>Plat Nomor <Text style={styles.requiredMark}>*</Text></Text><TextInput ref={plateRef} accessibilityLabel="Plat Nomor" autoCapitalize="characters" autoCorrect={false} placeholder="B 1234 ABC" placeholderTextColor={colors.lightMuted} value={plate} onChangeText={(value) => { setPlate(value.toUpperCase()); if (fieldError?.field === 'plate') setFieldError(null); }} style={[styles.input, fieldError?.field === 'plate' && styles.inputError]} />
         {fieldError?.field === 'plate' && <Text accessibilityRole="alert" style={styles.fieldError}>{fieldError.message}</Text>}
         <Text style={styles.label}>Nama Kendaraan <Text style={styles.requiredMark}>*</Text></Text><TextInput ref={vehicleNameRef} accessibilityLabel="Nama Kendaraan" placeholder="Contoh: Avanza, Fortuner" placeholderTextColor={colors.lightMuted} value={vehicleName} onChangeText={(value) => { setVehicleName(value); if (fieldError?.field === 'vehicleName') setFieldError(null); }} style={[styles.input, fieldError?.field === 'vehicleName' && styles.inputError]} />
@@ -226,15 +238,15 @@ export function KasirScreen() {
             </View>
           </>
         )}
-      </View>
-      <View style={styles.section}><Text style={styles.sectionTitle}>Paket & add-on</Text>
+      </Animated.View>
+      <Animated.View entering={reducedMotion ? FADE_ENTER : SECTION_ENTER[3]} style={styles.section}><Text style={styles.sectionTitle}>Paket & add-on</Text>
         {fieldError?.field === 'package' && <Text accessibilityRole="alert" style={styles.fieldError}>{fieldError.message}</Text>}
         {loading ? <ActivityIndicator color={colors.brand} /> : error && !packages.length ? <View style={styles.notice}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={() => void loadMasterData(true)} style={styles.retry}><Text style={styles.retryText}>Coba lagi</Text></Pressable></View> : <PackageList vehicleType={vehicleType} packages={packages} addons={addons} packageId={selectedPackage?.id ?? ''} addonIds={validAddonIds} onPackageChange={setPackageId} onAddonToggle={(id) => setAddonIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])} />}
-      </View>
+      </Animated.View>
       {!!error && packages.length > 0 && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     </ScrollView>
 
-    <View style={[styles.floatBar, { paddingBottom: 12, marginBottom: floatingTabBarClearance(insets.bottom) }]}>
+    <Animated.View entering={reducedMotion ? FADE_ENTER : FLOAT_BAR_ENTER} onLayout={(event) => setFloatBarHeight(event.nativeEvent.layout.height)} style={[styles.floatBar, { paddingBottom: 12, bottom: floatingTabBarClearance(insets.bottom) }]}>
       <View style={styles.floatTotals}>
         {(tax > 0 || royalty || (ojol && vehicleType === 'motor')) && (
           <>
@@ -267,8 +279,8 @@ export function KasirScreen() {
           <Text style={styles.totalValue}>{formatIDR(total)}</Text>
         </View>
       </View>
-      <Pressable accessibilityRole="button" disabled={!canSubmit} onPress={() => void completeOrder()} style={[styles.submit, !canSubmit && styles.disabled]}>{submitting ? <ActivityIndicator color={colors.night} /> : <Text style={styles.submitText}>Buat antrean</Text>}</Pressable>
-    </View>
+      <AnimatedPressable accessibilityRole="button" disabled={!canSubmit} onPress={() => void completeOrder()} style={[styles.submit, !canSubmit && styles.disabled]}>{submitting ? <ActivityIndicator color={colors.night} /> : <Text style={styles.submitText}>Buat antrean</Text>}</AnimatedPressable>
+    </Animated.View>
     </View>
     <Modal visible={Boolean(receipt)} transparent animationType="fade" onRequestClose={() => setReceipt(null)}>
       <View style={[styles.modalBackdrop, { paddingBottom: 20 + insets.bottom }]}>
@@ -344,14 +356,17 @@ function buildStyles(colors: Palette) {
   royaltyLabel: { color: colors.ink, fontSize: 12.5, fontWeight: '800' },
   royaltyHint: { color: colors.muted, fontSize: 11 },
   discountLabel: { color: colors.successDark },
-  // Kartu melayang membulat di atas navbar transparan, agar "Buat antrean" tidak
-  // terasa menabrak ikon navbar di bawahnya.
+  // Kartu melayang betulan (overlay absolut di atas ScrollView, bukan layer di layout):
+  // konten scroll lewat di belakangnya dan area di sekitar kartu transparan.
+  // Lebarnya (start/end 16) sama dengan navbar, sehingga tepi-tepinya segaris vertikal.
   floatBar: {
+    position: 'absolute',
+    start: 16,
+    end: 16,
     backgroundColor: colors.tabBarBg,
     borderWidth: 1,
     borderColor: colors.line,
     borderRadius: 14,
-    marginHorizontal: 16,
     paddingHorizontal: 16,
     paddingTop: 14,
     gap: 12,
