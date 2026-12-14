@@ -22,6 +22,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useNoticeDialog } from '../components/NoticeDialog';
 import { floatingTabBarClearance, type MainTabParamList } from '../navigation/types';
+import { NavbarTouchBlocker } from '../components/NavbarTouchBlocker';
 import { QueueCard } from '../components/QueueCard';
 import { PaymentModal } from '../components/PaymentModal';
 import { api } from '../lib/api';
@@ -538,6 +539,7 @@ export function AntreanScreen() {
         onClose={() => { setPayTarget(null); setStartAfterPay(false); }}
         onSubmit={payOrder}
       />
+      <NavbarTouchBlocker />
       {dialog}
     </Animated.View>
   );

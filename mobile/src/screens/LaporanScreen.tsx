@@ -9,6 +9,7 @@ import { AnimatedPressable } from '../components/AnimatedPressable';
 import { useNoticeDialog } from '../components/NoticeDialog';
 import { EASE_OUT, useReducedMotionFlag } from '../lib/motion';
 import { floatingTabBarClearance, type MainTabParamList } from '../navigation/types';
+import { NavbarTouchBlocker } from '../components/NavbarTouchBlocker';
 import { StatCard } from '../components/StatCard';
 import { api } from '../lib/api';
 import { downloadReportExcel, openExportedFile, shareExportedFile, type ExportResult } from '../lib/report-export';
@@ -385,6 +386,7 @@ export function LaporanScreen() {
           </>
         )}
       </ScrollView>
+      <NavbarTouchBlocker />
 
       <Modal visible={rangeModal} transparent animationType="fade" onRequestClose={() => setRangeModal(false)}>
         <Pressable style={[styles.modalBackdrop, { paddingBottom: 20 + insets.bottom }]} onPress={() => setRangeModal(false)}>

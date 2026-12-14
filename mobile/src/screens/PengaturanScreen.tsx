@@ -10,6 +10,7 @@ import { EASE_OUT, useReducedMotionFlag } from '../lib/motion';
 const PENGATURAN_ENTER = [0, 1, 2].map((index) => FadeInDown.duration(300).delay(index * 70).easing(EASE_OUT));
 const FADE_ENTER = FadeIn.duration(180);
 import { useConfirmDialog } from '../components/ConfirmDialog';
+import { NavbarTouchBlocker } from '../components/NavbarTouchBlocker';
 import { useTheme } from '../theme/ThemeContext';
 import { useStyles } from '../theme/useStyles';
 import type { Palette } from '../theme/palettes';
@@ -95,6 +96,7 @@ export function PengaturanScreen() {
         </Pressable>
         </Animated.View>
       </ScrollView>
+      <NavbarTouchBlocker />
       {dialog}
     </>
   );
