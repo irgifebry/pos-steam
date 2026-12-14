@@ -174,4 +174,14 @@ Tugas yang diminta (belum dikerjakan):
 
 - [ ] Backend: pertimbangkan `Cache-Control` pendek (mis. `private, max-age=60` + stale-while-revalidate) **hanya** untuk endpoint master data yang jarang berubah (`packages`, `addons`, `banks`, `outlets`), lalu ukur di device apakah client React Native/Vercel benar-benar memanfaatkannya. Jangan cache endpoint orders/reports/cash (data status dan uang yang harus selalu mutakhir).
 - [ ] Frontend (koordinasikan dengan Irgi bila dikerjakan dari mobile): cache persisten AsyncStorage pola stale-while-revalidate untuk master data per outlet (tampil instan dari cache, refresh di background, kunci per outlet) dan cache outlet aktif bersama user di `AuthContext` agar header dan perhitungan pajak tidak menunggu jaringan saat cold start.
-- [ ] Ukur dulu sebelum optimasi lanjutan: catat durasi TTFB endpoint master data (`packages`/`addons`/`banks`/`outlets`) dari jaringan outlet pada cold start Vercel vs sesi hangat, lalu dokumentasikan di sini apakah perlu langkah ekstra (mis. keep-warm berkala) atau cukup cache di client.
+- [x] Ukur dulu sebelum optimasi lanjutan: catat durasi TTFB endpoint master data (`packages`/`addons`/`banks`/`outlets`) dari jaringan outlet pada cold start Vercel vs sesi hangat, lalu dokumentasikan di sini apakah perlu langkah ekstra (mis. keep-warm berkala) atau cukup cache di client. **Hasil ukur 14 Des 2026** (production `https://pos-cuci-steam.vercel.app`, 1× login lalu 5 request berurutan per endpoint, TTFB ms):
+
+  | Endpoint | Request 1 | Median request 5 (hangat) | Cache-Control saat ini |
+  |---|---|---|---|
+  | `/api/packages` | 1097 | ~991 | `public, max-age=0, must-revalidate` |
+  | `/api/addons` | 982 | ~982 | sama |
+  | `/api/banks` | 982 | ~992 | sama |
+  | `/api/outlets` | 1022 | ~967 | sama |
+  | `/api/health` (pembanding) | 511 | ~529 | sama |
+
+  Kesimpulan ukur: (1) beda cold-vs-hangat kecil di pengukuran ini karena function sudah hangat sejak login dan runtime Next berbagi bundle — cold start sesudah idle panjang tidak ikut tertangkap penuh; (2) dominan biaya justru **latency warm ~1 detik** di semua endpoint master data karena function Vercel berjalan di `iad1` (US East) sedangkan Supabase di `ap-southeast-1` (Singapore) — health yang query-nya satu `select 1` pun ~0,5 detik; (3) `Cache-Control` HTTP saja diperkirakan tidak menolong client React Native (OkHttp tanpa HTTP cache secara default), jadi prioritasnya: pindahkan region function ke dekat database (mis. `sin1`) lalu ukur ulang, dan cache persisten stale-while-revalidate di client (item frontend di atas) untuk cold start instan. Keep-warm berkala tidak direkomendasikan sebelum region diperbaiki.
