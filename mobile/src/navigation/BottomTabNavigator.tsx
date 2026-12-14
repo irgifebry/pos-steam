@@ -49,14 +49,14 @@ export function BottomTabNavigator() {
           // Floating pill solid: absolute melayang di atas konten. Di luar pill tidak ada
           // bar/strip sama sekali — area di sekitar pill kosong dan konten tetap terlihat
           // (yang tertutup hanya permukaan pill itu sendiri, bukan bar selebar layar).
-          // Panjang navbar (inset 32) sama dengan tombol "Buat antrean" di Kasir
-          // (margin kartu 16 + padding kartu 16). Jarak bawah minimal 24 dari tepi bawah
-          // layar agar tidak terlalu dekat tombol native.
+          // Panjang navbar (inset 16) sama dengan layout "Buat antrean" di Kasir (kartu
+          // Total + tombol, sama-sama inset 16), sehingga tepi-tepinya segaris vertikal.
+          // Jarak bawah minimal 24 dari tepi bawah layar agar tidak terlalu dekat tombol native.
           // Layar tab menambah padding bawah sebesar floatingTabBarClearance().
           tabBarStyle: {
             position: 'absolute',
-            left: 32,
-            right: 32,
+            left: 16,
+            right: 16,
             bottom: floatingTabBarBottom(insets.bottom),
             height: FLOATING_TAB_BAR_HEIGHT,
             paddingTop: 6,
