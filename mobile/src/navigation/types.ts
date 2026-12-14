@@ -5,7 +5,7 @@ export type MainTabParamList = {
   Pengaturan: undefined;
 };
 
-/** Tinggi tab bar melayang transparan dan jarak minimalnya dari tombol native bawah. */
+/** Tinggi tab bar melayang (floating pill solid) dan jarak minimalnya dari tombol native bawah. */
 export const FLOATING_TAB_BAR_HEIGHT = 68;
 export const floatingTabBarBottom = (bottomInset: number) => Math.max(bottomInset, 24);
 /** Jarak seragam antara konten terbawah layar tab dan tepi atas tab bar melayang. */

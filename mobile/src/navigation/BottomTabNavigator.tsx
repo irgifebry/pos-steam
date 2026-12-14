@@ -46,11 +46,12 @@ export function BottomTabNavigator() {
           tabBarActiveBackgroundColor: 'rgba(14,165,233,0.16)',
           tabBarItemStyle: { borderRadius: 999, marginVertical: 4, marginHorizontal: 4 },
           tabBarButton: CenteredTabButton,
-          // Floating transparan tanpa bar di belakangnya: absolute melayang di atas konten,
-          // tanpa background/border/shadow, sehingga area di belakang ikon kosong dan konten
-          // tetap terlihat. Panjang navbar (inset 32) sama dengan tombol "Buat antrean" di
-          // Kasir (margin kartu 16 + padding kartu 16). Jarak bawah minimal 24 dari tepi
-          // bawah layar agar tidak terlalu dekat tombol native.
+          // Floating pill solid: absolute melayang di atas konten. Di luar pill tidak ada
+          // bar/strip sama sekali — area di sekitar pill kosong dan konten tetap terlihat
+          // (yang tertutup hanya permukaan pill itu sendiri, bukan bar selebar layar).
+          // Panjang navbar (inset 32) sama dengan tombol "Buat antrean" di Kasir
+          // (margin kartu 16 + padding kartu 16). Jarak bawah minimal 24 dari tepi bawah
+          // layar agar tidak terlalu dekat tombol native.
           // Layar tab menambah padding bawah sebesar floatingTabBarClearance().
           tabBarStyle: {
             position: 'absolute',
@@ -61,14 +62,18 @@ export function BottomTabNavigator() {
             paddingTop: 6,
             paddingBottom: 6,
             borderRadius: FLOATING_TAB_BAR_HEIGHT / 2,
-            borderWidth: 0,
-            borderTopWidth: 0,
-            borderBottomWidth: 0,
-            borderLeftWidth: 0,
-            borderRightWidth: 0,
-            backgroundColor: 'transparent',
-            elevation: 0,
-            shadowOpacity: 0,
+            borderWidth: 1,
+            borderTopWidth: 1,
+            borderBottomWidth: 1,
+            borderLeftWidth: 1,
+            borderRightWidth: 1,
+            borderColor: colors.line,
+            backgroundColor: colors.tabBarBg,
+            elevation: 12,
+            shadowColor: colors.night,
+            shadowOpacity: 0.16,
+            shadowRadius: 16,
+            shadowOffset: { width: 0, height: 6 },
           },
           tabBarIcon: ({ color, size }) => <Icon color={color} size={size || 22} />,
         };
