@@ -45,9 +45,9 @@ export function AnimatedPressable({ style, children, onPressIn, onPressOut, ...r
   const [pressed, setPressed] = useState(false);
   const reduced = useReducedMotion();
   const flat = StyleSheet.flatten(style) ?? {};
-  const outerStyle: ViewStyle = {};
+  const outerStyle: Record<string, unknown> = {};
   for (const key of LAYOUT_KEYS) {
-    if (flat[key] !== undefined) outerStyle[key] = flat[key] as never;
+    if (flat[key] !== undefined) outerStyle[key] = flat[key];
   }
   return (
     <Pressable
@@ -61,7 +61,7 @@ export function AnimatedPressable({ style, children, onPressIn, onPressOut, ...r
         setPressed(false);
         onPressOut?.(event);
       }}
-      style={[outerStyle, styles.outer]}
+      style={[outerStyle as ViewStyle, styles.outer]}
     >
       <Animated.View style={[style, transitionStyle, pressed && !reduced ? styles.pressed : null]}>{children}</Animated.View>
     </Pressable>
