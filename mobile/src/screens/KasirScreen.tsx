@@ -246,6 +246,15 @@ export function KasirScreen() {
       {!!error && packages.length > 0 && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     </ScrollView>
 
+    {/* Layer penahan sentuh transparan di bawah floatBar: konten yang terlihat di celah
+        antara kartu dan navbar (serta di sisi kartu) tidak bisa tertekan tidak sengaja.
+        Kartu floatBar sendiri dan navbar (layer navigator di atasnya) tetap bisa dipencet. */}
+    <Pressable
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+      onPress={() => undefined}
+      style={[styles.touchBlocker, { height: floatingTabBarClearance(insets.bottom) + floatBarHeight }]}
+    />
     <Animated.View entering={reducedMotion ? FADE_ENTER : FLOAT_BAR_ENTER} onLayout={(event) => setFloatBarHeight(event.nativeEvent.layout.height)} style={[styles.floatBar, { paddingBottom: 12, bottom: floatingTabBarClearance(insets.bottom) }]}>
       <View style={styles.floatTotals}>
         {(tax > 0 || royalty || (ojol && vehicleType === 'motor')) && (
@@ -356,6 +365,13 @@ function buildStyles(colors: Palette) {
   royaltyLabel: { color: colors.ink, fontSize: 12.5, fontWeight: '800' },
   royaltyHint: { color: colors.muted, fontSize: 11 },
   discountLabel: { color: colors.successDark },
+  touchBlocker: {
+    position: 'absolute',
+    start: 0,
+    end: 0,
+    bottom: 0,
+    backgroundColor: 'transparent',
+  },
   // Kartu melayang betulan (overlay absolut di atas ScrollView, bukan layer di layout):
   // konten scroll lewat di belakangnya dan area di sekitar kartu transparan.
   // Lebarnya (start/end 16) sama dengan navbar, sehingga tepi-tepinya segaris vertikal.
