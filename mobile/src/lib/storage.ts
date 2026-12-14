@@ -2,9 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import type { Session, User } from '../types';
+import type { Outlet, Session, User } from '../types';
 
-const KEYS = { session: '@pos/session', user: '@pos/user' } as const;
+const KEYS = { session: '@pos/session', user: '@pos/user', outlet: '@pos/outlet' } as const;
 // SecureStore hanya mengizinkan huruf/angka dan . - _ pada nama key.
 const SECURE_KEYS = { token: 'pos.session.token', cookie: 'pos.session.cookie' } as const;
 
@@ -141,8 +141,24 @@ export async function setActiveUser(user: User | null): Promise<void> {
   else await AsyncStorage.removeItem(KEYS.user);
 }
 
+export async function getCachedOutlet(): Promise<Outlet | null> {
+  const value = await AsyncStorage.getItem(KEYS.outlet);
+  if (!value) return null;
+  try {
+    return JSON.parse(value) as Outlet;
+  } catch {
+    await AsyncStorage.removeItem(KEYS.outlet);
+    return null;
+  }
+}
+
+export async function setCachedOutlet(outlet: Outlet | null): Promise<void> {
+  if (outlet) await AsyncStorage.setItem(KEYS.outlet, JSON.stringify(outlet));
+  else await AsyncStorage.removeItem(KEYS.outlet);
+}
+
 export async function clearAuthStorage(): Promise<void> {
-  await AsyncStorage.multiRemove([KEYS.session, KEYS.user]);
+  await AsyncStorage.multiRemove([KEYS.session, KEYS.user, KEYS.outlet]);
   await Promise.all([
     secureSet(SECURE_KEYS.token, null),
     secureSet(SECURE_KEYS.cookie, null),

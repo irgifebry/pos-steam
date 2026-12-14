@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useEffect, useMemo, useState } from 'react';
 import { api, setUnauthorizedHandler } from '../lib/api';
-import { clearAuthStorage, getActiveUser, getSession, setActiveUser, setSession } from '../lib/storage';
+import { clearAuthStorage, getActiveUser, getCachedOutlet, getSession, setActiveUser, setCachedOutlet, setSession } from '../lib/storage';
 import type { Outlet, Session, User } from '../types';
 
 type AuthResponse = Session & { token?: string; session?: { token?: string; cookie?: string; expiresAt?: string }; user: User; outlet?: Outlet | null; activeOutlet?: Outlet | null };
@@ -56,10 +56,11 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
         const stored = await getSession();
         if (!stored) return;
         // Tampilkan UI dari cache lebih dulu agar tidak menunggu jaringan.
-        const cachedUser = await getActiveUser();
+        const [cachedUser, cachedOutlet] = await Promise.all([getActiveUser(), getCachedOutlet()]);
         if (mounted && cachedUser) {
           setSessionState(stored);
           setUser(cachedUser);
+          if (cachedOutlet) setActiveOutlet(cachedOutlet);
           setIsLoading(false);
         }
         const result = await api.auth.getSession() as AuthResponse | null;
@@ -77,6 +78,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
           setActiveUser(result.user),
           resolveOutlet(result),
         ]);
+        await setCachedOutlet(outlet);
         if (mounted) {
           setSessionState(restored);
           setUser(result.user);
@@ -110,6 +112,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       setActiveUser(normalized.user),
       resolveOutlet(result),
     ]);
+    await setCachedOutlet(outlet);
     setSessionState(normalized);
     setUser(normalized.user);
     setActiveOutlet(outlet);
@@ -124,7 +127,10 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     }
   }, []);
 
-  const updateActiveOutlet = useCallback((outlet: Outlet) => setActiveOutlet(outlet), []);
+  const updateActiveOutlet = useCallback((outlet: Outlet) => {
+    setActiveOutlet(outlet);
+    void setCachedOutlet(outlet);
+  }, []);
 
   const value = useMemo(() => ({
     user, session, activeOutlet, isAuthenticated: Boolean(user && session), isLoading, login, logout, updateActiveOutlet,

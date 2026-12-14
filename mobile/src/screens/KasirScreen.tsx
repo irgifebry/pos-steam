@@ -13,6 +13,7 @@ import { useAuth } from '../context/AuthContext';
 import { PackageList, formatIDR } from '../components/PackageList';
 import { VehicleSelector } from '../components/VehicleSelector';
 import { api, isNetworkError } from '../lib/api';
+import { getCachedData, setCachedData } from '../lib/data-cache';
 import { flushOutbox, queueOfflineOrder, toOrderView } from '../lib/sync';
 import { useTheme } from '../theme/ThemeContext';
 import { useStyles } from '../theme/useStyles';
@@ -71,18 +72,30 @@ export function KasirScreen() {
 
   const lastMasterLoadRef = useRef(0);
   const loadMasterData = useCallback(async (force = false) => {
-    // Data master jarang berubah; hindari spinner + dua request setiap fokus.
+    // Data master jarang berubah: tampilkan cache persisten lebih dulu
+    // (stale-while-revalidate), lalu segarkan dari jaringan di background.
+    // Guard 60 detik tetap berlaku agar fokus tab berulang tidak memicu request.
     if (!force && lastMasterLoadRef.current > 0 && Date.now() - lastMasterLoadRef.current < 60_000) {
       return;
     }
-    setLoading(true); setError('');
+    const cacheKey = `master:${activeOutlet?.id ?? 'global'}`;
+    const cached = await getCachedData<{ packages: ServicePackage[]; addons: Addon[] }>(cacheKey);
+    if (cached) {
+      setPackages(cached.packages);
+      setAddons(cached.addons);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    setError('');
     try {
       const [packageData, addonData] = await Promise.all([api.packages.list(), api.addons.list()]);
       setPackages(packageData); setAddons(addonData);
       lastMasterLoadRef.current = Date.now();
+      await setCachedData(cacheKey, { packages: packageData, addons: addonData });
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal memuat paket dan add-on.'); }
     finally { setLoading(false); }
-  }, []);
+  }, [activeOutlet?.id]);
   useFocusEffect(
     useCallback(() => {
       void loadMasterData();

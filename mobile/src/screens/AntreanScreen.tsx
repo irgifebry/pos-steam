@@ -26,6 +26,7 @@ import { NavbarTouchBlocker } from '../components/NavbarTouchBlocker';
 import { QueueCard } from '../components/QueueCard';
 import { PaymentModal } from '../components/PaymentModal';
 import { api } from '../lib/api';
+import { getCachedData, setCachedData } from '../lib/data-cache';
 import { listOfflineOrders, type OfflineOrder } from '../lib/offline';
 import {
   discardOfflineOrder,
@@ -173,7 +174,17 @@ export function AntreanScreen() {
       void loadOrders();
       void refreshOffline();
       void syncPending();
-      api.banks.list().then(setBanks).catch(() => setBanks([]));
+      void (async () => {
+        const cached = await getCachedData<Bank[]>('banks');
+        if (cached) setBanks(cached);
+        try {
+          const fresh = await api.banks.list();
+          setBanks(fresh);
+          await setCachedData('banks', fresh);
+        } catch {
+          if (!cached) setBanks([]);
+        }
+      })();
       const timer = setInterval(() => void loadOrders(), 10_000);
       return () => clearInterval(timer);
     }, [loadOrders, refreshOffline, syncPending]),

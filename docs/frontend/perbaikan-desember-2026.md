@@ -224,7 +224,7 @@ Awalnya setiap refresh memuat papan antrean **dan** seluruh daftar order (sampai
 - Jalur utama hanya memuat `/api/board`; daftar lengkap hanya dimuat saat tab **Selesai/Dibatalkan** dibuka atau board gagal.
 - Perubahan status dan pembayaran bersifat **optimistis**: kartu langsung berubah, reload berjalan di latar.
 - Polling papan 10 detik (hanya saat tab fokus).
-- Data master Kasir (paket/add-on) di-cache 60 detik agar pindah tab tidak memicu spinner dan request ulang; tombol **Coba lagi** tetap memaksa muat ulang.
+- Data master Kasir (paket/add-on per outlet) dan daftar bank di-cache persisten di AsyncStorage ([`data-cache.ts`](../../mobile/src/lib/data-cache.ts), pola stale-while-revalidate): tampil instan dari cache lalu refresh di background, dengan guard segar 60 detik di memori agar pindah tab tidak memicu request ulang; tombol **Coba lagi** tetap memaksa muat ulang. Outlet aktif ikut di-cache bersama profil user di `AuthContext` agar header dan perhitungan pajak tidak menunggu jaringan saat cold start. Antrean dan laporan sengaja tidak dipersistenkan (status real-time dan angka harus akurat) — state-nya tertahan di memori selama aplikasi hidup dan selalu di-refresh saat fokus.
 
 ## 15. Yang belum dikerjakan
 
