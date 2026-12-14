@@ -55,8 +55,10 @@ export function BottomTabNavigator() {
           // Layar tab menambah padding bawah sebesar floatingTabBarClearance().
           tabBarStyle: {
             position: 'absolute',
-            left: 16,
-            right: 16,
+            // start/end (bukan left/right): BottomTabBar internal memakai start/end 0 yang
+            // menang atas left/right di Yoga, jadi inset harus lewat start/end agar berlaku.
+            start: 16,
+            end: 16,
             bottom: floatingTabBarBottom(insets.bottom),
             height: FLOATING_TAB_BAR_HEIGHT,
             paddingTop: 6,
