@@ -115,7 +115,7 @@ function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBar
                     <View
                       style={[
                         styles.pill,
-                        { left: layout.x + 8, width: Math.max(layout.width - 16, 0), backgroundColor: colors.brandSoft, opacity: 0.55 },
+                        { left: 8, width: Math.max(layout.width - 16, 0), backgroundColor: colors.brandSoft, opacity: 0.55 },
                       ]}
                     />
                   ) : null}
