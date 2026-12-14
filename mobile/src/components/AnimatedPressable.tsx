@@ -45,6 +45,9 @@ const styles = StyleSheet.create({
   outer: {
     backgroundColor: 'transparent',
     borderWidth: 0,
+    // alignItems dari style tombol (mis. 'center') tidak boleh menyusutkan Animated.View
+    // dalam; ia harus stretch selebar Pressable luar.
+    alignItems: 'stretch',
   },
   pressed: {
     transform: [{ scale: 0.97 }],
