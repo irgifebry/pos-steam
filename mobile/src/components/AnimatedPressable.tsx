@@ -1,26 +1,36 @@
-import { Pressable, StyleSheet, type PressableProps, type PressableStateCallbackType, type StyleProp, type ViewStyle } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { cubicBezier, useReducedMotion } from 'react-native-reanimated';
 
-const AnimatedPressableBase = Animated.createAnimatedComponent(Pressable);
-
-type AnimatedPressableProps = Omit<PressableProps, 'style'> & {
+type AnimatedPressableProps = Omit<PressableProps, 'style' | 'children'> & {
   style?: StyleProp<ViewStyle>;
+  children?: ReactNode;
 };
 
 /**
  * Pressable dengan feedback tekan yang fluid: scale 0.97 dengan transisi CSS
- * 120ms ease-out di UI thread (bukan animasi JS per frame).
+ * 120ms ease-out di UI thread. Pressable luar hanya membawa layout (visual
+ * transparan), Animated.View dalam membawa style tombol sepenuhnya.
  */
-export function AnimatedPressable({ style, children, ...rest }: AnimatedPressableProps) {
+export function AnimatedPressable({ style, children, onPressIn, onPressOut, ...rest }: AnimatedPressableProps) {
+  const [pressed, setPressed] = useState(false);
   const reduced = useReducedMotion();
   return (
-    <AnimatedPressableBase
+    <Pressable
       {...rest}
       pressRetentionOffset={rest.pressRetentionOffset ?? 16}
-      style={({ pressed }: PressableStateCallbackType) => [style, transitionStyle, pressed && !reduced ? styles.pressed : null]}
+      onPressIn={(event) => {
+        setPressed(true);
+        onPressIn?.(event);
+      }}
+      onPressOut={(event) => {
+        setPressed(false);
+        onPressOut?.(event);
+      }}
+      style={[style, styles.outer]}
     >
-      {children}
-    </AnimatedPressableBase>
+      <Animated.View style={[style, transitionStyle, pressed && !reduced ? styles.pressed : null]}>{children}</Animated.View>
+    </Pressable>
   );
 }
 
@@ -32,6 +42,10 @@ const transitionStyle = {
 } as unknown as ViewStyle;
 
 const styles = StyleSheet.create({
+  outer: {
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+  },
   pressed: {
     transform: [{ scale: 0.97 }],
   },
