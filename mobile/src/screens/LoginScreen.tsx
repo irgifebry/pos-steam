@@ -240,6 +240,7 @@ export function LoginScreen() {
                     onBlur={() => setFocused(null)}
                     onChangeText={setEmail}
                     onFocus={() => setFocused('email')}
+                    blurOnSubmit={false}
                     onSubmitEditing={() => pinRef.current?.focus()}
                     placeholder="nama@contoh.id"
                     placeholderTextColor={colors.lightMuted}
