@@ -15,6 +15,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { useStyles } from '../theme/useStyles';
 import type { Palette } from '../theme/palettes';
 import type { Addon, Order, ServicePackage, VehicleType } from '../types';
+import { floatingTabBarClearance } from '../navigation/types';
 
 // clientId dipakai backend untuk idempotensi offline dan divalidasi sebagai UUID.
 const newClientId = () => randomUUID();
@@ -233,7 +234,7 @@ export function KasirScreen() {
       {!!error && packages.length > 0 && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     </ScrollView>
 
-    <View style={[styles.floatBar, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
+    <View style={[styles.floatBar, { paddingBottom: 12, marginBottom: floatingTabBarClearance(insets.bottom) }]}>
       <View style={styles.floatTotals}>
         {(tax > 0 || royalty || (ojol && vehicleType === 'motor')) && (
           <>

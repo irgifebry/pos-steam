@@ -8,7 +8,7 @@ import { useConfirmDialog } from '../components/ConfirmDialog';
 import { useTheme } from '../theme/ThemeContext';
 import { useStyles } from '../theme/useStyles';
 import type { Palette } from '../theme/palettes';
-import type { RootStackParamList } from '../navigation/types';
+import { floatingTabBarClearance, type RootStackParamList } from '../navigation/types';
 
 export function PengaturanScreen() {
   const { user, activeOutlet, logout } = useAuth();
@@ -44,7 +44,7 @@ export function PengaturanScreen() {
     <>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 18) + 24 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: floatingTabBarClearance(insets.bottom) + 8 }]}
       >
       <Text style={styles.eyebrow}>PREFERENSI APLIKASI</Text>
       <Text style={styles.title}>Pengaturan</Text>

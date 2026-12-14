@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useNoticeDialog } from '../components/NoticeDialog';
-import type { MainTabParamList } from '../navigation/types';
+import { floatingTabBarClearance, type MainTabParamList } from '../navigation/types';
 import { StatCard } from '../components/StatCard';
 import { api } from '../lib/api';
 import { downloadReportExcel, openExportedFile, shareExportedFile, type ExportResult } from '../lib/report-export';
@@ -214,7 +214,7 @@ export function LaporanScreen() {
     <View style={styles.screen}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 18) + 18 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: floatingTabBarClearance(insets.bottom) + 8 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} tintColor={colors.brand} />}
       >
         <View style={styles.heading}>

@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useNoticeDialog } from '../components/NoticeDialog';
-import type { MainTabParamList } from '../navigation/types';
+import { floatingTabBarClearance, type MainTabParamList } from '../navigation/types';
 import { QueueCard } from '../components/QueueCard';
 import { PaymentModal } from '../components/PaymentModal';
 import { api } from '../lib/api';
@@ -333,7 +333,7 @@ export function AntreanScreen() {
   };
 
   return (
-    <View style={[styles.screen, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+    <View style={[styles.screen, { paddingBottom: floatingTabBarClearance(insets.bottom) }]}>
       {!!doneNotice && (
         <Pressable accessibilityRole="button" onPress={() => setDoneNotice('')} style={styles.toast}>
           <Text style={styles.toastText}>{doneNotice}</Text>

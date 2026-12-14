@@ -191,9 +191,11 @@ Sebelumnya API client sudah memiliki `api.cashShifts`, tetapi **tidak ada layar*
 - Tutup kas dengan memasukkan uang fisik; dialog konfirmasi menampilkan kas diharapkan; hasil tutup menampilkan selisih.
 - Riwayat shift (tanggal, operator, awal, akhir fisik, diharapkan, selisih, status) tampil di layar yang sama dan menjadi isi sheet Kas pada Excel.
 
-### Navigation bar melayang (floating rounded)
+### Navigation bar melayang liquid glass
 
-Tab bar bawah sekarang tampil melayang: margin kiri/kanan 16, jarak bawah mengikuti safe-area (minimal 12), sudut membulat 28, border penuh, dan bayangan (`elevation`/shadow). Diterapkan in-flow lewat margin pada `tabBarStyle` di [`BottomTabNavigator.tsx`](../../mobile/src/navigation/BottomTabNavigator.tsx) — bukan `position: 'absolute'` — sehingga konten layar dan floatBar Kasir tetap ter-layout di atas tab bar dan tidak tertutup. Area di sekeliling tab bar memperlihatkan background navigator (`colors.bg`), sama dengan background semua layar.
+Tab bar bawah sekarang melayang di atas konten dengan efek **liquid glass** (`expo-blur`): `position: 'absolute'` tanpa background penutup, blur konten di belakangnya (`tint="light"`, `intensity={80}`; Android memakai blur asli `dimezisBlurViewSdk31Plus` pada SDK 31+, fallback translusen di bawahnya), lapisan putih translusen, border putih transparan, sudut membulat penuh (32), bayangan lembut, serta indikator tab aktif berbentuk pil biru transparan. Jarak bawah dari tepi layar minimal 24 (mengikuti safe-area) agar tidak terlalu dekat tombol navigasi native Android.
+
+Karena tab bar kini menimpa area bawah layar, semua layar tab menambah ruang kosong bawah sebesar `floatingTabBarClearance()` dari [`navigation/types.ts`](../../mobile/src/navigation/types.ts) (floatBar Kasir diangkat lewat `marginBottom`; Antrean/Laporan/Pengaturan lewat padding bawah konten). Modal RN `<Modal>` tidak terpengaruh karena dirender native di atas tab bar.
 
 ### Desain struk thermal ritel
 
