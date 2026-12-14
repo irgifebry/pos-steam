@@ -1,6 +1,6 @@
 import { requireOutlet, requireUser } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db/provider";
-import { HttpError, jsonError } from "@/lib/http";
+import { HttpError, jsonCachedMasterData, jsonError } from "@/lib/http";
 import { outletUpdateSchema } from "@/lib/schemas";
 import { listOutlets, updateOutlet } from "@/lib/services/outlets";
 import { initializeServer } from "@/lib/server-init";
@@ -11,7 +11,7 @@ export async function GET() {
     const user = await requireUser();
     const outletId = requireOutlet(user);
     const data = await listOutlets(getDatabase(), outletId);
-    return Response.json({ data });
+    return jsonCachedMasterData(data);
   } catch (error) {
     return jsonError(error);
   }

@@ -113,6 +113,16 @@ describe("/api/packages", () => {
     expect((await response.json()).error.code).toBe("VALIDATION_ERROR");
   });
 
+  it("memberi Cache-Control private untuk daftar master data", async () => {
+    state.headers = new Headers({ cookie: adminCookie });
+    const response = await GET(new Request("http://localhost/api/packages"));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe(
+      "private, max-age=60, stale-while-revalidate=300",
+    );
+    expect(response.headers.get("vary")).toContain("Cookie");
+  });
+
   it("memfilter daftar berdasarkan tipe kendaraan", async () => {
     state.headers = new Headers({ cookie: kasirCookie });
     const response = await GET(

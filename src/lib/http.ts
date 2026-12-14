@@ -39,6 +39,21 @@ export function jsonError(error: unknown): Response {
   );
 }
 
+export const MASTER_DATA_CACHE_CONTROL =
+  "private, max-age=60, stale-while-revalidate=300";
+
+export function jsonCachedMasterData(data: unknown): Response {
+  return Response.json(
+    { data },
+    {
+      headers: {
+        "Cache-Control": MASTER_DATA_CACHE_CONTROL,
+        Vary: "Cookie, Authorization",
+      },
+    },
+  );
+}
+
 export function isUniqueViolation(error: unknown): boolean {
   let current: unknown = error;
   for (let depth = 0; depth < 5; depth += 1) {

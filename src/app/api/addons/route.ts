@@ -1,6 +1,6 @@
 import { requireOutlet, requireUser } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db/provider";
-import { HttpError, jsonError } from "@/lib/http";
+import { HttpError, jsonCachedMasterData, jsonError } from "@/lib/http";
 import { addonInputSchema } from "@/lib/schemas";
 import { createAddon, listAddons } from "@/lib/services/addons";
 import { initializeServer } from "@/lib/server-init";
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
       includeInactive: url.searchParams.get("includeInactive") === "true",
     });
 
-    return Response.json({ data });
+    return jsonCachedMasterData(data);
   } catch (error) {
     return jsonError(error);
   }

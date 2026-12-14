@@ -1,6 +1,6 @@
 import { requireOutlet, requireUser } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db/provider";
-import { HttpError, jsonError } from "@/lib/http";
+import { HttpError, jsonCachedMasterData, jsonError } from "@/lib/http";
 import { bankInputSchema } from "@/lib/schemas";
 import { createBank, listBanks } from "@/lib/services/banks";
 import { initializeServer } from "@/lib/server-init";
@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     const includeInactive =
       new URL(request.url).searchParams.get("includeInactive") === "true";
     const data = await listBanks(getDatabase(), outletId, { includeInactive });
-    return Response.json({ data });
+    return jsonCachedMasterData(data);
   } catch (error) {
     return jsonError(error);
   }
