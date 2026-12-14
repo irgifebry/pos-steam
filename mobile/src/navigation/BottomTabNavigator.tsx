@@ -6,11 +6,9 @@ import {
 import { CommonActions } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
 import { BarChart3, ListChecks, Settings, ShoppingCart } from 'lucide-react-native';
-import { useContext, useEffect, useRef, useState } from 'react';
-import { Easing as RnEasing, Pressable, StyleSheet, Text, View } from 'react-native';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Easing as RnEasing, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
 import { AntreanScreen } from '../screens/AntreanScreen';
 import { KasirScreen } from '../screens/KasirScreen';
 import { LaporanScreen } from '../screens/LaporanScreen';
@@ -78,58 +76,78 @@ function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBar
     navigation.dispatch({ ...CommonActions.navigate(route.name, route.params), target: state.key });
   };
 
-  // Tahan pill tab aktif lalu geser: setelah 350ms pan aktif, pill mengikuti jari;
-  // lepas di dekat tab lain akan berpindah ke tab tersebut, lepas di tempat semula
-  // pill kembali dengan animasi. Tap biasa (<350ms) tetap lewat Pressable item.
-  const dragStartX = useSharedValue(0);
+  // Tahan pill tab aktif lalu geser: sentuhan ditahan >=350ms lalu bergerak >8dp
+  // mengambil alih responder dari Pressable item; pill mengikuti jari (clamp dalam
+  // rentang tab pertama-terakhir); lepas di dekat tab lain berpindah ke sana, lepas
+  // di tempat semula pill kembali dengan animasi. Tap biasa tetap lewat Pressable.
+  const focusedLayout = layouts[state.routes[state.index]?.key ?? ''];
+  const focusedPillX = focusedLayout ? focusedLayout.x + 8 : 0;
+  const focusedPillW = focusedLayout ? Math.max(focusedLayout.width - 16, 0) : 0;
   const firstLayout = layouts[state.routes[0]?.key ?? ''];
   const lastLayout = layouts[state.routes[state.routes.length - 1]?.key ?? ''];
   const minPillX = firstLayout ? firstLayout.x + 8 : 0;
   const maxPillX = lastLayout ? lastLayout.x + 8 : 0;
-  const dragGesture = usePanGesture({
-    enabled: !reduced,
-    activateAfterLongPress: 350,
-    activeOffsetX: [-8, 8],
-    failOffsetY: [-18, 18],
-    onBegin: () => {
-      dragStartX.set(pillX.get());
-    },
-    onActivate: () => {
-      dragStartX.set(pillX.get());
-    },
-    onUpdate: (event) => {
-      const next = dragStartX.get() + event.translationX;
-      pillX.set(Math.min(maxPillX, Math.max(minPillX, next)));
-    },
-    onDeactivate: (event) => {
-      const currentLayout = layouts[state.routes[state.index]?.key ?? ''];
-      if (event.canceled || !currentLayout) {
-        if (currentLayout) pillX.set(withTiming(currentLayout.x + 8, { duration: 220, easing: EASE_OUT }));
-        return;
-      }
-      const centerX = pillX.get() + pillW.get() / 2 + (event.velocityX ?? 0) * 0.12;
-      let nearest = state.index;
-      let best = Infinity;
-      state.routes.forEach((route, index) => {
-        const layout = layouts[route.key];
-        if (!layout) return;
-        const distance = Math.abs(layout.x + layout.width / 2 - centerX);
-        if (distance < best) {
-          best = distance;
-          nearest = index;
+  const touchStartRef = useRef({ time: 0 });
+  const dragStartRef = useRef(0);
+  const dragHandlersRef = useRef<{
+    grant: () => void;
+    move: (dx: number) => void;
+    release: (dx: number, vx: number) => void;
+    terminate: () => void;
+  } | null>(null);
+  useEffect(() => {
+    dragHandlersRef.current = {
+      grant: () => {
+        dragStartRef.current = focusedPillX;
+      },
+      move: (dx) => {
+        pillX.set(Math.min(maxPillX, Math.max(minPillX, dragStartRef.current + dx)));
+      },
+      release: (dx, vx) => {
+        const clamped = Math.min(maxPillX, Math.max(minPillX, dragStartRef.current + dx));
+        const centerX = clamped + focusedPillW / 2 + vx * 0.12;
+        let nearest = state.index;
+        let best = Infinity;
+        state.routes.forEach((route, index) => {
+          const layout = layouts[route.key];
+          if (!layout) return;
+          const distance = Math.abs(layout.x + layout.width / 2 - centerX);
+          if (distance < best) {
+            best = distance;
+            nearest = index;
+          }
+        });
+        if (nearest === state.index) {
+          pillX.set(withTiming(focusedPillX, { duration: 220, easing: EASE_OUT }));
+        } else {
+          navigateToIndex(nearest);
         }
-      });
-      if (nearest === state.index) {
-        pillX.set(withTiming(currentLayout.x + 8, { duration: 220, easing: EASE_OUT }));
-      } else {
-        scheduleOnRN(navigateToIndex, nearest);
-      }
-    },
+      },
+      terminate: () => {
+        pillX.set(withTiming(focusedPillX, { duration: 220, easing: EASE_OUT }));
+      },
+    };
   });
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponder: (_event, gestureState) =>
+          !reduced && Date.now() - touchStartRef.current.time >= 350 && Math.abs(gestureState.dx) > 8,
+        onPanResponderGrant: () => dragHandlersRef.current?.grant(),
+        onPanResponderMove: (_event, gestureState) => dragHandlersRef.current?.move(gestureState.dx),
+        onPanResponderRelease: (_event, gestureState) => dragHandlersRef.current?.release(gestureState.dx, gestureState.vx),
+        onPanResponderTerminate: () => dragHandlersRef.current?.terminate(),
+      }),
+    [reduced],
+  );
 
   return (
-    <GestureDetector gesture={dragGesture}>
     <View
+      {...panResponder.panHandlers}
+      onTouchStart={() => {
+        touchStartRef.current = { time: Date.now() };
+      }}
       style={[styles.bar, { bottom: floatingTabBarBottom(insets.bottom), borderColor: colors.line, backgroundColor: colors.tabBarBg, shadowColor: colors.night }]}
       onLayout={(event) => reportHeight?.(event.nativeEvent.layout.height)}
     >
@@ -189,7 +207,6 @@ function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBar
         );
       })}
     </View>
-    </GestureDetector>
   );
 }
 
