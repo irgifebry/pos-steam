@@ -156,7 +156,7 @@ Suite saat ini (6 suite, 18 test):
 
 - [`mobile/eas.json`](../../mobile/eas.json): profil `development`, `preview` (APK), `production` (`autoIncrement`).
 - `extra.eas.projectId` dan `expo-updates` **belum dikonfigurasi** karena membutuhkan akun EAS; jalankan `eas init` lalu tambahkan project id.
-- [`.github/workflows/mobile.yml`](../../.github/workflows/mobile.yml): job typecheck + test dan job lint mobile.
+- CI GitHub (`.github/workflows/mobile.yml`, sebelumnya job typecheck + test dan lint mobile) sudah **dihapus dari repo**; checks mobile sekarang dijalankan lokal sebelum commit.
 - [`mobile/.maestro/`](../../mobile/.maestro/): flow smoke dan login. Belum dijalankan di CI karena butuh emulator dan build native; lihat README di folder tersebut.
 
 ## 13. Verifikasi
