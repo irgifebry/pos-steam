@@ -1,11 +1,11 @@
-import { useCallback, useMemo, useRef, useState, type ElementRef } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ElementRef } from 'react';
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { randomUUID } from 'expo-crypto';
-import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeInUp, FadeOutDown } from 'react-native-reanimated';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { useNoticeDialog } from '../components/NoticeDialog';
 import { EASE_OUT, useReducedMotionFlag } from '../lib/motion';
@@ -27,6 +27,7 @@ const newClientId = () => randomUUID();
 // dibangun ulang di setiap render).
 const SECTION_ENTER = [0, 1, 2, 3].map((index) => FadeInDown.duration(300).delay(index * 60).easing(EASE_OUT));
 const FLOAT_BAR_ENTER = FadeInUp.duration(320).delay(180).easing(EASE_OUT);
+const FLOAT_BAR_EXIT = FadeOutDown.duration(180).easing(EASE_OUT);
 const FADE_ENTER = FadeIn.duration(180);
 
 export function KasirScreen() {
@@ -55,6 +56,17 @@ export function KasirScreen() {
   const [shareBusy, setShareBusy] = useState(false);
   // Tinggi floatBar overlay diukur agar konten bisa scroll melewati tepat di atasnya.
   const [floatBarHeight, setFloatBarHeight] = useState(120);
+  // Saat keyboard terbuka floatBar + touch-blocker disembunyikan agar field yang
+  // difokuskan (Plat/Nama) tidak tertutup kartu; muncul lagi saat keyboard tertutup.
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  useEffect(() => {
+    const showSub = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
   const receiptCardRef = useRef<ElementRef<typeof View>>(null);
 
   const lastMasterLoadRef = useRef(0);
@@ -246,6 +258,8 @@ export function KasirScreen() {
       {!!error && packages.length > 0 && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     </ScrollView>
 
+    {!keyboardVisible && (
+      <>
     {/* Layer penahan sentuh transparan di bawah floatBar: konten yang terlihat di celah
         antara kartu dan navbar (serta di sisi kartu) tidak bisa tertekan tidak sengaja.
         Kartu floatBar sendiri dan navbar (layer navigator di atasnya) tetap bisa dipencet. */}
@@ -255,7 +269,7 @@ export function KasirScreen() {
       onPress={() => undefined}
       style={[styles.touchBlocker, { height: floatingTabBarClearance(insets.bottom) + floatBarHeight }]}
     />
-    <Animated.View entering={reducedMotion ? FADE_ENTER : FLOAT_BAR_ENTER} onLayout={(event) => setFloatBarHeight(event.nativeEvent.layout.height)} style={[styles.floatBar, { paddingBottom: 12, bottom: floatingTabBarClearance(insets.bottom) }]}>
+    <Animated.View entering={reducedMotion ? FADE_ENTER : FLOAT_BAR_ENTER} exiting={reducedMotion ? undefined : FLOAT_BAR_EXIT} onLayout={(event) => setFloatBarHeight(event.nativeEvent.layout.height)} style={[styles.floatBar, { paddingBottom: 12, bottom: floatingTabBarClearance(insets.bottom) }]}>
       <View style={styles.floatTotals}>
         {(tax > 0 || royalty || (ojol && vehicleType === 'motor')) && (
           <>
@@ -290,6 +304,8 @@ export function KasirScreen() {
       </View>
       <AnimatedPressable accessibilityRole="button" disabled={!canSubmit} onPress={() => void completeOrder()} style={[styles.submit, !canSubmit && styles.disabled]}>{submitting ? <ActivityIndicator color={colors.night} /> : <Text style={styles.submitText}>Buat antrean</Text>}</AnimatedPressable>
     </Animated.View>
+      </>
+    )}
     </View>
     <Modal visible={Boolean(receipt)} transparent animationType="fade" onRequestClose={() => setReceipt(null)}>
       <View style={[styles.modalBackdrop, { paddingBottom: 20 + insets.bottom }]}>
