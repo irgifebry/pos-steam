@@ -15,7 +15,7 @@ akun pertama, lihat catatan di bagian 2.
 | Field | Isi |
 |---|---|
 | Nama outlet | KYANE POS (listing Google Maps: Kyane Car Wash — https://maps.app.goo.gl/K6XqpwqEY1UHeKLYA) |
-| Alamat | Jalan Tumenggung Wiradiredja, Cimahpar, Bogor Utara, Bogor, Jawa Barat 16155 (dari koordinat listing Maps di atas; nomor rumah/gedung belum terkonfirmasi — lengkapi bila ada) |
+| Alamat | Jl. Tumenggung Wiradireja No.91, RT.03/RW.05, Cimahpar, Kec. Bogor Utara, Kota Bogor, Jawa Barat 16154 |
 | Telepon | |
 | Pajak (%) | |
 | Footer struk | |
