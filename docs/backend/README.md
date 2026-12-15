@@ -193,6 +193,7 @@ Route Handler  ->  Service  ->  Drizzle  ->  PostgreSQL
 - `payments.shift_id` (nullable FK ke `cash_shifts.id`) menautkan pembayaran ke shift kas yang sedang terbuka, sementara `cash_shifts_outlet_open_unique` membatasi maksimal satu shift terbuka per outlet.
 - Index jalur panas (`order_items_order_idx`, `audit_logs_outlet_created_idx`, `audit_logs_entity_idx`, `orders_outlet_date_status_idx`, `payments_shift_idx`) menghindari full scan pada antrean, hydrate, audit, dan laporan.
 - `orders.client_id` disiapkan unik untuk idempotensi offline (F6).
+- `customers` dan `vehicles` ter-scope `outlet_id` (NOT NULL, FK ke `outlets`); plat unik per outlet (`vehicles_outlet_plate_unique`), dan lookup/insert pelanggan-kendaraan selalu difilter `outlet_id` milik user yang login.
 - Tabel transaksi dan operasional **sudah punya endpoint** (lihat bagian 6.2).
 
 ### 4.3 Migrasi

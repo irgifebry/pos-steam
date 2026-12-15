@@ -241,6 +241,55 @@ describe("order service", () => {
     expect(again.id).toBe(second.id);
   });
 
+  it("plat yang sama di outlet lain membuat kendaraan dan pelanggan terpisah", async () => {
+    const plate = "B 7777 TST";
+    async function customerVehicleOf(orderId: string) {
+      const [row] = await db
+        .select({ vehicleId: orders.vehicleId, customerId: orders.customerId })
+        .from(orders)
+        .where(eq(orders.id, orderId));
+      return row;
+    }
+    const first = await createOrder(db, outletId, actor, orderInput({ plate, customerName: "Satu" }));
+    const firstIds = await customerVehicleOf(first.id);
+    expect(firstIds.vehicleId).toBeTruthy();
+    expect(firstIds.customerId).toBeTruthy();
+
+    const outlet2Id = "outlet-plat-2";
+    await db.insert(outlets).values({ id: outlet2Id, name: "Outlet Plat Dua", taxPercent: "0" });
+    const actor2: SessionUser = { ...actor, id: "actor-plat-2", outletId: outlet2Id };
+    await db.insert(userTable).values({
+      id: actor2.id,
+      name: actor2.name,
+      email: "kasir-plat-2@contoh.id",
+      role: "admin",
+      outletId: outlet2Id,
+      active: true,
+    });
+    const [pkg2] = await db
+      .insert(servicePackages)
+      .values({ outletId: outlet2Id, name: "Paket Plat Dua", vehicleType: "motor", price: 20000, durationMin: 20, active: true })
+      .returning({ id: servicePackages.id });
+
+    const second = await createOrder(db, outlet2Id, actor2, {
+      vehicleType: "motor",
+      packageId: pkg2.id,
+      addons: [],
+      customerName: "Dua",
+      customerPhone: "",
+      plate,
+    });
+    const secondIds = await customerVehicleOf(second.id);
+    expect(secondIds.vehicleId).toBeTruthy();
+    expect(secondIds.vehicleId).not.toBe(firstIds.vehicleId);
+    expect(secondIds.customerId).not.toBe(firstIds.customerId);
+
+    const again = await createOrder(db, outletId, actor, orderInput({ plate, customerName: "Satu Lagi" }));
+    const againIds = await customerVehicleOf(again.id);
+    expect(againIds.vehicleId).toBe(firstIds.vehicleId);
+    expect(againIds.customerId).toBe(firstIds.customerId);
+  });
+
   it("mengubah status menunggu → proses → selesai, otomatis paid jika sudah bayar", async () => {
     const order = await createOrder(db, outletId, actor, orderInput({
       customerName: "Alur Status",

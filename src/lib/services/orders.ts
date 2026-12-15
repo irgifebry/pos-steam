@@ -264,6 +264,7 @@ async function resolvePayment(
 
 async function saveCustomerAndVehicle(
   tx: Tx,
+  outletId: string,
   input: OrderCreate,
 ): Promise<{
   customerId: string | null;
@@ -284,7 +285,7 @@ async function saveCustomerAndVehicle(
     const [vehicle] = await tx
       .select()
       .from(vehicles)
-      .where(eq(vehicles.plate, plate))
+      .where(and(eq(vehicles.plate, plate), eq(vehicles.outletId, outletId)))
       .limit(1);
 
     if (vehicle) {
@@ -295,7 +296,7 @@ async function saveCustomerAndVehicle(
         const [customer] = await tx
           .select()
           .from(customers)
-          .where(eq(customers.id, customerId))
+          .where(and(eq(customers.id, customerId), eq(customers.outletId, outletId)))
           .limit(1);
 
         if (customer) {
@@ -311,7 +312,7 @@ async function saveCustomerAndVehicle(
                 name: customerName || customer.name,
                 phone: customerPhone || null,
               })
-              .where(eq(customers.id, customer.id));
+              .where(and(eq(customers.id, customer.id), eq(customers.outletId, outletId)));
           }
         }
       }
@@ -320,19 +321,20 @@ async function saveCustomerAndVehicle(
         await tx
           .update(vehicles)
           .set({ vehicleType: input.vehicleType, ...(vehicleName ? { brand: vehicleName } : {}) })
-          .where(eq(vehicles.id, vehicle.id));
+          .where(and(eq(vehicles.id, vehicle.id), eq(vehicles.outletId, outletId)));
       }
     } else {
       if (!customerName) customerName = "Pelanggan";
       const [customer] = await tx
         .insert(customers)
-        .values({ name: customerName, phone: customerPhone || null })
+        .values({ outletId, name: customerName, phone: customerPhone || null })
         .returning();
       customerId = customer.id;
 
       const [createdVehicle] = await tx
         .insert(vehicles)
         .values({
+          outletId,
           customerId,
           plate,
           vehicleType: input.vehicleType,
@@ -344,7 +346,7 @@ async function saveCustomerAndVehicle(
   } else if (customerName || customerPhone) {
     const [customer] = await tx
       .insert(customers)
-      .values({ name: customerName || "Pelanggan", phone: customerPhone || null })
+      .values({ outletId, name: customerName || "Pelanggan", phone: customerPhone || null })
       .returning();
     customerId = customer.id;
   }
@@ -626,7 +628,7 @@ export async function createOrder(
         const invoiceSeq = (await getMaxInvoiceSeq(tx, outletId, businessDate)) + 1;
         const invoiceNo = `S-${businessDate.replaceAll("-", "")}-${String(invoiceSeq).padStart(3, "0")}`;
 
-        const customer = await saveCustomerAndVehicle(tx, data);
+        const customer = await saveCustomerAndVehicle(tx, outletId, data);
 
         const addonSubtotal = data.addons.reduce((sum, line) => {
           const addon = addonById.get(line.addonId);

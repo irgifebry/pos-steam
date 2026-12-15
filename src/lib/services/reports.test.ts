@@ -328,6 +328,7 @@ describe("reports service", () => {
 
     await db.insert(vehicles).values({
       id: "vehicle-bukti-1",
+      outletId: proofOutletId,
       plate: "B 9000 XYZ",
       vehicleType: "motor",
       brand: "Honda Beat",

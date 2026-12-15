@@ -167,6 +167,9 @@ export const banks = pgTable("banks", {
 
 export const customers = pgTable("customers", {
   id: id(),
+  outletId: text("outlet_id")
+    .notNull()
+    .references(() => outlets.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   phone: text("phone"),
   notes: text("notes"),
@@ -177,14 +180,18 @@ export const vehicles = pgTable(
   "vehicles",
   {
     id: id(),
+    outletId: text("outlet_id")
+      .notNull()
+      .references(() => outlets.id, { onDelete: "cascade" }),
     customerId: text("customer_id").references(() => customers.id, { onDelete: "set null" }),
-    plate: text("plate").notNull().unique(),
+    plate: text("plate").notNull(),
     vehicleType: text("vehicle_type").notNull(),
     brand: text("brand"),
     color: text("color"),
     ...timestamps(),
   },
   (table) => [
+    unique("vehicles_outlet_plate_unique").on(table.outletId, table.plate),
     check("vehicles_vehicle_type_valid", sql`${table.vehicleType} in ('motor', 'mobil')`),
   ],
 );
