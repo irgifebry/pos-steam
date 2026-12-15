@@ -18,7 +18,7 @@ akun pertama, lihat catatan di bagian 2.
 | Alamat | Jl. Tumenggung Wiradireja No.91, RT.03/RW.05, Cimahpar, Kec. Bogor Utara, Kota Bogor, Jawa Barat 16154 |
 | Telepon | +62 878-2285-5054 |
 | Pajak (%) | 0 (tidak ada pajak) |
-| Footer struk | Follow IG @kyane_garage (https://www.instagram.com/kyane_garage) |
+| Footer struk | @kyane_garage |
 
 ## 2. Akun pengguna — hanya role Admin
 
