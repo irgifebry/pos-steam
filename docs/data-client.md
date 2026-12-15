@@ -1,7 +1,7 @@
 # Data yang diperlukan dari client (production)
 
 Checklist pengisian ulang production setelah Najwan menghapus total data lama
-(menyisakan hanya baris outlet `KYANE POS`). Minta data berikut ke client,
+(menyisakan hanya baris outlet `Kyane Car Wash`). Minta data berikut ke client,
 isi di salinan file ini, lalu masukkan lewat aplikasi (Pengaturan) — kecuali
 akun pertama, lihat catatan di bagian 2.
 
@@ -37,19 +37,20 @@ sendiri oleh pemilik dari menu Pengaturan → Pengguna.
 
 **Pakai persis data yang sekarang sudah ada** (tidak perlu minta ulang ke
 client — daftar di bawah adalah isi production saat ini, tinggal disalin
-ulang apa adanya setelah wipe). Harga ROYALTY/OJOL kosong berarti tidak ada
-harga khusus (pelanggan ROYALTY: reguler gratis, paket lain memakai harga
-ROYALTY bila diisi, selain itu harga normal; OJOL memakai harga OJOL bila diisi).
+ulang apa adanya setelah wipe). Harga khusus ROYALTY/OJOL tidak diisi dulu
+(di data production saat ini memang kosong semua), jadi kolomnya sengaja
+tidak ada di template ini — toggle ROYALTY/OJOL di Kasir tetap memakai
+harga normal selama harga khususnya kosong.
 
-| Nama paket | Jenis | Harga (Rp) | Harga ROYALTY (Rp) | Harga OJOL (Rp) | Durasi (menit) | Deskripsi | Aktif |
-|---|---|---|---|---|---|---|---|
-| Motor Kecil (Matic, Bebek dll) | Motor | 17000 | | | 0 | Matic, bebek, dan sejenisnya. | Ya |
-| Matic Besar (N-Max, PCX, X-Max, 250cc dll) | Motor | 20000 | | | 0 | N-Max, PCX, X-Max, 250cc dll. | Ya |
-| Motor Besar 400cc Up | Motor | 45000 | | | 0 | Motor 400cc ke atas. | Ya |
-| Harley Davidson Detailing | Motor | 450000 | | | 0 | Cleaning, polishing, wax, engine degreasing. | Ya |
-| Regular Wash | Mobil | 50000 | | | 0 | Exterior snow wash & underbody cleaning; interior, dashboard cleaning & cabin vacuum. | Ya |
-| Standard Detailing | Mobil | 75000 | | | 0 | Regular wash + engine bay cleaning + body wax treatment. | Ya |
-| Premium Wash | Mobil | 145000 | | | 0 | Standard detailing + glass treatment (wiper fluid included). | Ya |
+| Nama paket | Jenis | Harga (Rp) | Durasi (menit) | Deskripsi | Aktif |
+|---|---|---|---|---|---|
+| Motor Kecil (Matic, Bebek dll) | Motor | 17000 | 0 | Matic, bebek, dan sejenisnya. | Ya |
+| Matic Besar (N-Max, PCX, X-Max, 250cc dll) | Motor | 20000 | 0 | N-Max, PCX, X-Max, 250cc dll. | Ya |
+| Motor Besar 400cc Up | Motor | 45000 | 0 | Motor 400cc ke atas. | Ya |
+| Harley Davidson Detailing | Motor | 450000 | 0 | Cleaning, polishing, wax, engine degreasing. | Ya |
+| Regular Wash | Mobil | 50000 | 0 | Exterior snow wash & underbody cleaning; interior, dashboard cleaning & cabin vacuum. | Ya |
+| Standard Detailing | Mobil | 75000 | 0 | Regular wash + engine bay cleaning + body wax treatment. | Ya |
+| Premium Wash | Mobil | 145000 | 0 | Standard detailing + glass treatment (wiper fluid included). | Ya |
 
 ## 4. Add-on (layanan tambahan)
 
