@@ -35,25 +35,32 @@ sendiri oleh pemilik dari menu Pengaturan → Pengguna.
 
 ## 3. Paket layanan
 
-Isi satu baris per paket. Harga ROYALTY/OJOL boleh kosong bila tidak ada
+**Pakai persis data yang sekarang sudah ada** (tidak perlu minta ulang ke
+client — daftar di bawah adalah isi production saat ini, tinggal disalin
+ulang apa adanya setelah wipe). Harga ROYALTY/OJOL kosong berarti tidak ada
 harga khusus (pelanggan ROYALTY: reguler gratis, paket lain memakai harga
 ROYALTY bila diisi, selain itu harga normal; OJOL memakai harga OJOL bila diisi).
 
 | Nama paket | Jenis | Harga (Rp) | Harga ROYALTY (Rp) | Harga OJOL (Rp) | Durasi (menit) | Deskripsi | Aktif |
 |---|---|---|---|---|---|---|---|
-| | Motor/Mobil | | | | | | |
-| | Motor/Mobil | | | | | | |
-| | Motor/Mobil | | | | | | |
-
-Contoh baris (data lama, hapus bila tidak dipakai):
-`Motor Kecil (Matic, Bebek dll) | Motor | 17000 | | | 30 | Matic, bebek, dan sejenisnya.`
+| Motor Kecil (Matic, Bebek dll) | Motor | 17000 | | | 0 | Matic, bebek, dan sejenisnya. | Ya |
+| Matic Besar (N-Max, PCX, X-Max, 250cc dll) | Motor | 20000 | | | 0 | N-Max, PCX, X-Max, 250cc dll. | Ya |
+| Motor Besar 400cc Up | Motor | 45000 | | | 0 | Motor 400cc ke atas. | Ya |
+| Harley Davidson Detailing | Motor | 450000 | | | 0 | Cleaning, polishing, wax, engine degreasing. | Ya |
+| Regular Wash | Mobil | 50000 | | | 0 | Exterior snow wash & underbody cleaning; interior, dashboard cleaning & cabin vacuum. | Ya |
+| Standard Detailing | Mobil | 75000 | | | 0 | Regular wash + engine bay cleaning + body wax treatment. | Ya |
+| Premium Wash | Mobil | 145000 | | | 0 | Standard detailing + glass treatment (wiper fluid included). | Ya |
 
 ## 4. Add-on (layanan tambahan)
 
+**Pakai persis data yang sekarang sudah ada** — ketiganya khusus Mobil
+(satuan "jasa"), karena itu di Kasir motor tampil "Tidak ada add-on tersedia".
+
 | Nama add-on | Harga (Rp) | Satuan | Berlaku untuk | Aktif |
 |---|---|---|---|---|
-| | | pcs | Motor/Mobil/keduanya | |
-| | | pcs | Motor/Mobil/keduanya | |
+| Body Polish | 750000 | jasa | Mobil | Ya |
+| Glass Moldy (Jamur Kaca) Treatment | 210000 | jasa | Mobil | Ya |
+| Odor Eliminator | 180000 | jasa | Mobil | Ya |
 
 ## 5. Rekening bank tujuan transfer
 
