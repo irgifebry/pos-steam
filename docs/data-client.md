@@ -1,0 +1,79 @@
+# Data yang diperlukan dari client (production)
+
+Checklist pengisian ulang production setelah Najwan menghapus total data lama
+(menyisakan hanya baris outlet `KYANE POS`). Minta data berikut ke client,
+isi di salinan file ini, lalu masukkan lewat aplikasi (Pengaturan) — kecuali
+akun pertama, lihat catatan di bagian 2.
+
+> **Keamanan:** jangan pernah mengisi PIN/password di file ini dan jangan
+> commit file yang sudah terisi data asli (terutama nomor rekening). File
+> yang ter-commit di repo hanya template kosong ini; salinan terisi simpan
+> lokal/catatan aman pemilik.
+
+## 1. Outlet (sudah ada, verifikasi/koreksi saja)
+
+| Field | Isi |
+|---|---|
+| Nama outlet | |
+| Alamat | |
+| Telepon | |
+| Pajak (%) | |
+| Footer struk | |
+
+## 2. Akun pengguna — hanya role Admin
+
+| Nama | Email | No. HP | Aktif |
+|---|---|---|---|
+| | | | |
+
+Catatan: bisnis ini hanya memakai role **Admin** (tidak ada role kasir/operator —
+sudah ditegakkan di database dan API). PIN dibuat langsung saat akun dibuat
+dan **tidak ditulis di file ini**. Karena setelah wipe tidak ada satu pun akun
+yang bisa login, akun admin pertama harus dibuatkan dulu lewat seed/API oleh
+Najwan (kredensial dikirim terpisah secara aman), akun berikutnya dibuat
+sendiri oleh pemilik dari menu Pengaturan → Pengguna.
+
+## 3. Paket layanan
+
+Isi satu baris per paket. Harga ROYALTY/OJOL boleh kosong bila tidak ada
+harga khusus (pelanggan ROYALTY: reguler gratis, paket lain memakai harga
+ROYALTY bila diisi, selain itu harga normal; OJOL memakai harga OJOL bila diisi).
+
+| Nama paket | Jenis | Harga (Rp) | Harga ROYALTY (Rp) | Harga OJOL (Rp) | Durasi (menit) | Deskripsi | Aktif |
+|---|---|---|---|---|---|---|---|
+| | Motor/Mobil | | | | | | |
+| | Motor/Mobil | | | | | | |
+| | Motor/Mobil | | | | | | |
+
+Contoh baris (data lama, hapus bila tidak dipakai):
+`Motor Kecil (Matic, Bebek dll) | Motor | 17000 | | | 30 | Matic, bebek, dan sejenisnya.`
+
+## 4. Add-on (layanan tambahan)
+
+| Nama add-on | Harga (Rp) | Satuan | Berlaku untuk | Aktif |
+|---|---|---|---|---|
+| | | pcs | Motor/Mobil/keduanya | |
+| | | pcs | Motor/Mobil/keduanya | |
+
+## 5. Rekening bank tujuan transfer
+
+| Nama bank | Nomor rekening | Atas nama | Aktif |
+|---|---|---|---|
+| | | | |
+
+## 6. Tidak perlu disiapkan
+
+- **Customers/vehicles**: terbentuk otomatis dari transaksi pertama
+  (plat + nama kendaraan diisi kasir saat membuat antrean), tidak perlu daftar awal.
+- **Transaksi/order**: mulai dari nol setelah wipe; nomor invoice urut per hari.
+
+## Urutan pengisian ulang setelah wipe
+
+1. Najwan backup/export, lalu hapus total semua tabel selain `outlets`
+   (termasuk akun `testing`) dan verifikasi hitungannya (lihat tugas di
+   `docs/backend/tugas-desember-2026.md`).
+2. Buat akun admin pertama (seed/API, kredensial aman terpisah dari file ini).
+3. Login, lalu isi berurutan: Setting outlet (bagian 1) → Paket (3) →
+   Add-on (4) → Rekening bank (5) → akun tambahan bila ada (2).
+4. Tes satu transaksi sampai pembayaran + struk untuk memastikan semua
+   master tampil benar, lalu cek Laporan mulai dari transaksi tes itu.
