@@ -156,6 +156,7 @@ Suite saat ini (6 suite, 18 test):
 
 - [`mobile/eas.json`](../../mobile/eas.json): profil `development`, `preview` (APK), `production` (`autoIncrement`).
 - `extra.eas.projectId` dan `expo-updates` **belum dikonfigurasi** karena membutuhkan akun EAS; jalankan `eas init` lalu tambahkan project id.
+- Build testing ke server lokal: build **tanpa** `EXPO_PUBLIC_API_BASE_URL` dan dengan `EXPO_PUBLIC_DEV_API_BASE_URL=http://<IP-LAN>:3001` (AndroidManifest/`app.json` mengaktifkan `usesCleartextTraffic` agar HTTP ke server lokal tidak diblokir Android). Hati-hati Gradle daemon me-cache env dari build sebelumnya — hentikan daemon (`./gradlew --stop`) dan hapus output bundle saat mengganti env, lalu verifikasi string URL di dalam `assets/index.android.bundle` APK.
 - CI GitHub (`.github/workflows/mobile.yml`, sebelumnya job typecheck + test dan lint mobile) sudah **dihapus dari repo**; checks mobile sekarang dijalankan lokal sebelum commit.
 - [`mobile/.maestro/`](../../mobile/.maestro/): flow smoke dan login. Belum dijalankan di CI karena butuh emulator dan build native; lihat README di folder tersebut.
 
