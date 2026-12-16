@@ -30,7 +30,9 @@ Catatan: bisnis ini hanya memakai role **Admin** (tidak ada role kasir/operator 
 sudah ditegakkan di database dan API). PIN dibuat langsung saat akun dibuat
 dan **tidak ditulis di file ini**. Karena setelah wipe tidak ada satu pun akun
 yang bisa login, akun admin pertama harus dibuatkan dulu lewat seed/API oleh
-Najwan (kredensial dikirim terpisah secara aman), akun berikutnya dibuat
+Najwan (PIN yang diminta client sudah dikomunikasikan terpisah secara aman
+— jangan ditulis di file ini — dan dipakai Najwan saat membuat akunnya),
+akun berikutnya dibuat
 sendiri oleh pemilik dari menu Pengaturan → Pengguna.
 
 ## 3. Paket layanan
