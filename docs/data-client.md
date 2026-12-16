@@ -65,6 +65,9 @@ harga normal selama harga khususnya kosong.
 
 ## 5. Rekening bank tujuan transfer
 
+Disi manual langsung sama client (tidak lewat perantara) dari menu
+Pengaturan → Rekening Bank setelah akun asli bisa login.
+
 | Nama bank | Nomor rekening | Atas nama | Aktif |
 |---|---|---|---|
 | | | | |
