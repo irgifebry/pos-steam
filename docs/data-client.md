@@ -37,10 +37,10 @@ sendiri oleh pemilik dari menu Pengaturan → Pengguna.
 
 **Pakai persis data yang sekarang sudah ada** (tidak perlu minta ulang ke
 client — daftar di bawah adalah isi production saat ini, tinggal disalin
-ulang apa adanya setelah wipe). Harga khusus ROYALTY/OJOL tidak diisi dulu
-(di data production saat ini memang kosong semua), jadi kolomnya sengaja
-tidak ada di template ini — toggle ROYALTY/OJOL di Kasir tetap memakai
-harga normal selama harga khususnya kosong.
+ulang apa adanya setelah wipe). Harga khusus ROYALTY/OJOL tidak diisi dari template ini — diisi manual
+langsung sama client nanti dari menu Pengaturan → ROYALTY / OJOL (sama
+seperti rekening bank di bagian 5). Toggle ROYALTY/OJOL di Kasir tetap
+memakai harga normal selama harga khususnya kosong.
 
 | Nama paket | Jenis | Harga (Rp) | Durasi (menit) | Deskripsi | Aktif |
 |---|---|---|---|---|---|
@@ -85,6 +85,7 @@ Pengaturan → Rekening Bank setelah akun asli bisa login.
    `docs/backend/tugas-desember-2026.md`).
 2. Buat akun admin pertama (seed/API, kredensial aman terpisah dari file ini).
 3. Login, lalu isi berurutan: Setting outlet (bagian 1) → Paket (3) →
-   Add-on (4) → Rekening bank (5) → akun tambahan bila ada (2).
+   Add-on (4) → lalu yang manual sama client: Rekening bank (5), harga
+   ROYALTY/OJOL (menu Pengaturan masing-masing) → akun tambahan bila ada (2).
 4. Tes satu transaksi sampai pembayaran + struk untuk memastikan semua
    master tampil benar, lalu cek Laporan mulai dari transaksi tes itu.
