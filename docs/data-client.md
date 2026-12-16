@@ -24,7 +24,7 @@ akun pertama, lihat catatan di bagian 2.
 
 | Nama | Email | No. HP | Aktif |
 |---|---|---|---|
-| | | | |
+| Izra | itsmussslam@gmail.com | +62 812-8923-8947 | Ya |
 
 Catatan: bisnis ini hanya memakai role **Admin** (tidak ada role kasir/operator —
 sudah ditegakkan di database dan API). PIN dibuat langsung saat akun dibuat
