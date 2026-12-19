@@ -3,7 +3,6 @@ import { pathToFileURL } from "node:url";
 import { hashPassword } from "better-auth/crypto";
 import { outlets, user as userTable } from "./schema";
 import type { AppDatabase } from "./schema";
-import type { Auth } from "@/lib/auth/config";
 import { createCredentialUser } from "@/lib/auth/credential-user";
 
 const OUTLET_ID = "00000000-4000-8000-000000000001";
@@ -15,7 +14,7 @@ const ADMIN_PIN = "123456";
 // Nama outlet bisa diisi lewat env; hanya placeholder netral, bukan data contoh.
 const OUTLET_NAME = process.env.SEED_OUTLET_NAME?.trim() || "KYANE POS";
 
-export async function seed(db: AppDatabase, _auth?: Auth): Promise<void> {
+export async function seed(db: AppDatabase): Promise<void> {
   if (process.env.NODE_ENV === "production" && process.env.SEED_ALLOW_PRODUCTION !== "1") {
     throw new Error("Seed diblokir pada NODE_ENV=production tanpa SEED_ALLOW_PRODUCTION=1");
   }
@@ -53,13 +52,11 @@ export async function seed(db: AppDatabase, _auth?: Auth): Promise<void> {
 
 async function runFromCli(): Promise<void> {
   const { createDatabase } = await import("./client");
-  const { createAuth } = await import("@/lib/auth/config");
   const { getEnv } = await import("@/lib/env");
 
   const env = getEnv();
   const db = createDatabase(env.DATABASE_URL);
-  const auth = createAuth(db, { nextCookies: false });
-  await seed(db, auth);
+  await seed(db);
   console.log("Seed selesai: outlet kosong dan satu akun demo siap.");
 }
 

@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
 import { createTestDatabase } from "@/lib/db/test-db";
 import { setDatabase } from "@/lib/db/provider";
-import { account, outlets, user as userTable } from "@/lib/db/schema";
+import { account, outlets } from "@/lib/db/schema";
 import type { AppDatabase } from "@/lib/db/schema";
 import { createAuth } from "./config";
 import { setAuth } from "./provider";

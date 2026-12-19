@@ -98,7 +98,6 @@ describe("/api/users", () => {
     state.headers = new Headers({ cookie: adminCookie });
     const response = await GET(new Request("http://localhost/api/users"));
     expect(response.status).toBe(200);
-    const body = await response.json();
   });
 
   it("membuat pengguna baru lewat admin", async () => {

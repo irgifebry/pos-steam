@@ -28,8 +28,8 @@ describe("seed", () => {
   });
 
   it("menjalankan seed dua kali tanpa menduplikasi data", async () => {
-    await seed(db, auth);
-    await seed(db, auth);
+    await seed(db);
+    await seed(db);
 
     const outletRows = await db.select().from(outlets);
     expect(outletRows).toHaveLength(1);
@@ -67,7 +67,7 @@ describe("seed", () => {
       .limit(1);
     await resetPin(db, auth, admin.id, "654321", admin.id, outlet.id);
 
-    await seed(db, auth);
+    await seed(db);
 
     const [afterOutlet] = await db
       .select()
@@ -91,10 +91,9 @@ describe("seed", () => {
 
   async function withProductionEnv(
     allowProduction: boolean,
-    run: (prodDb: AppDatabase, prodAuth: ReturnType<typeof createAuth>) => Promise<void>,
+    run: (prodDb: AppDatabase) => Promise<void>,
   ): Promise<void> {
     const prodDb = await createTestDatabase();
-    const prodAuth = createAuth(prodDb, { nextCookies: false });
     const prevNodeEnv = process.env.NODE_ENV;
     const prevAllow = process.env.SEED_ALLOW_PRODUCTION;
 
@@ -106,7 +105,7 @@ describe("seed", () => {
         delete process.env.SEED_ALLOW_PRODUCTION;
       }
 
-      await run(prodDb, prodAuth);
+      await run(prodDb);
     } finally {
       (process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv;
       if (prevAllow === undefined) {
@@ -119,16 +118,16 @@ describe("seed", () => {
   }
 
   it("menolak seed di NODE_ENV=production tanpa SEED_ALLOW_PRODUCTION", async () => {
-    await withProductionEnv(false, async (prodDb, prodAuth) => {
-      await expect(seed(prodDb, prodAuth)).rejects.toThrow();
+    await withProductionEnv(false, async (prodDb) => {
+      await expect(seed(prodDb)).rejects.toThrow();
       expect(await prodDb.select().from(outlets)).toHaveLength(0);
       expect(await prodDb.select().from(userTable)).toHaveLength(0);
     });
   });
 
   it("mengizinkan seed di NODE_ENV=production bila SEED_ALLOW_PRODUCTION=1", async () => {
-    await withProductionEnv(true, async (prodDb, prodAuth) => {
-      await seed(prodDb, prodAuth);
+    await withProductionEnv(true, async (prodDb) => {
+      await seed(prodDb);
       expect(await prodDb.select().from(outlets)).toHaveLength(1);
       expect(await prodDb.select().from(userTable)).toHaveLength(1);
     });
