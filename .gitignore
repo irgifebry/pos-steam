@@ -13,3 +13,6 @@ next-env.d.ts
 .superpowers/
 .taste-skill/
 /DOKUMEN IRGI/
+
+# macOS Finder metadata
+.DS_Store
