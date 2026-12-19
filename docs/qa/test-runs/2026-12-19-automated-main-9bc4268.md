@@ -3,8 +3,8 @@
 | Field | Detail |
 |---|---|
 | Tanggal | 19/12/2026 |
-| Commit yang diuji | `9bc4268` (`fix(mobile): bereskan temuan audit frontend batch screens/navigation`) |
-| Branch saat run | `main`, sama dengan `origin/main` saat diagnosis dimulai |
+| Commit yang diuji | Baseline diagnosis `9bc4268` (`fix(mobile): bereskan temuan audit frontend batch screens/navigation`); pengulangan tes setelahnya menggunakan kode yang sama sebelum upstream `12bc3be` digabung |
+| Branch saat run | `main`; baseline diagnosis sama dengan `origin/main` saat diagnosis dimulai |
 | Environment | Windows; Node/npm dependencies terpasang; backend dijalankan dari root, mobile dari `mobile/` |
 | Jenis pengujian | Backend/mobile unit tests, typecheck, backend build/lint, Expo Doctor; tanpa UI manual/native |
 | Hasil keseluruhan | Parsial: tests/typecheck/backend lint dan build PASS; Expo Doctor FAIL pada schema config dan dependency versions; health endpoint lokal tidak tersedia; uji UI/native tidak dilakukan |
@@ -27,6 +27,10 @@
 ### Pengulangan backend tests
 
 Setelah laporan diagnosis dibuat, `npm test` dijalankan ulang dari root pada `main`. Hasilnya kembali **34 file / 197 test PASS**, durasi **179,74 detik** (mulai 22:55:39), dengan peringatan `vite-tsconfig-paths` yang sama. Pengulangan ini mengonfirmasi hasil backend tests; perubahan sejak diagnosis hanya dokumentasi QA, sehingga kode aplikasi tetap pada `9bc4268`.
+
+### Verifikasi setelah upstream digabung
+
+Sebelum push, `origin/main` maju ke `12bc3be` dan commit tersebut digabung ke `main` tanpa konflik. Pada hasil gabungan `d2e6db7`, pemeriksaan ulang mobile lulus: **9 suite / 42 test PASS** (`npm test`, 11,631 detik) dan typecheck (`npx tsc --noEmit`) selesai dengan exit code 0. Ini adalah verifikasi tambahan pada kode upstream terbaru, bukan perubahan terhadap baseline laporan `9bc4268` di atas.
 
 ## Temuan QA
 
