@@ -153,6 +153,23 @@ export function KasirScreen() {
     if (value !== 'motor') setOjol(false);
   }
 
+  function handlePackageChange(id: string) {
+    setPackageId(id);
+    if (fieldError?.field === 'package') setFieldError(null);
+  }
+
+  function resetOrderForm() {
+    setReceipt(null);
+    setVehicleType('motor');
+    setPackageId('');
+    setPlate('');
+    setVehicleName('');
+    setRoyalty(false);
+    setOjol(false);
+    setAddonIds([]);
+    setFieldError(null);
+  }
+
   async function completeOrder() {
     setFieldError(null);
     if (!selectedPackage) { setFieldError({ field: 'package', message: 'Pilih paket cuci terlebih dahulu.' }); return; }
@@ -268,7 +285,7 @@ export function KasirScreen() {
       </Animated.View>
       <Animated.View entering={reducedMotion ? FADE_ENTER : SECTION_ENTER[3]} style={styles.section}><Text style={styles.sectionTitle}>Paket & add-on</Text>
         {fieldError?.field === 'package' && <Text accessibilityRole="alert" style={styles.fieldError}>{fieldError.message}</Text>}
-        {loading ? <ActivityIndicator color={colors.brand} /> : error && !packages.length ? <View style={styles.notice}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={() => void loadMasterData(true)} style={styles.retry}><Text style={styles.retryText}>Coba lagi</Text></Pressable></View> : <PackageList vehicleType={vehicleType} packages={packages} addons={addons} packageId={selectedPackage?.id ?? ''} addonIds={validAddonIds} onPackageChange={setPackageId} onAddonToggle={(id) => setAddonIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])} />}
+        {loading ? <ActivityIndicator color={colors.brand} /> : error && !packages.length ? <View style={styles.notice}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={() => void loadMasterData(true)} style={styles.retry}><Text style={styles.retryText}>Coba lagi</Text></Pressable></View> : <PackageList vehicleType={vehicleType} packages={packages} addons={addons} packageId={selectedPackage?.id ?? ''} addonIds={validAddonIds} onPackageChange={handlePackageChange} onAddonToggle={(id) => setAddonIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])} />}
       </Animated.View>
       {!!error && packages.length > 0 && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     </ScrollView>
@@ -322,7 +339,7 @@ export function KasirScreen() {
       </>
     )}
     </View>
-    <Modal visible={Boolean(receipt)} transparent animationType="fade" onRequestClose={() => setReceipt(null)}>
+    <Modal visible={Boolean(receipt)} transparent animationType="fade" onRequestClose={() => resetOrderForm()}>
       <View style={[styles.modalBackdrop, { paddingBottom: 20 + insets.bottom }]}>
         <View style={styles.receiptCard}>
           <View ref={receiptCardRef} collapsable={false} style={styles.receiptPaper}>
@@ -368,7 +385,7 @@ export function KasirScreen() {
             <Text style={styles.receiptCenter}>{activeOutlet?.receiptFooter || 'Terima kasih atas kunjungan Anda.'}</Text>
           </View>
         <Pressable accessibilityRole="button" disabled={shareBusy} onPress={() => void shareReceipt()} style={styles.submit}>{shareBusy ? <ActivityIndicator color={colors.night} /> : <Text style={styles.submitText}>Bagikan struk</Text>}</Pressable>
-        <Pressable accessibilityRole="button" onPress={() => { setReceipt(null); setVehicleType('motor'); setPlate(''); setVehicleName(''); setRoyalty(false); setOjol(false); setAddonIds([]); }} style={styles.done}><Text style={styles.doneText}>Selesai</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => resetOrderForm()} style={styles.done}><Text style={styles.doneText}>Selesai</Text></Pressable>
       </View></View>
     </Modal>
       {dialog}
