@@ -16,7 +16,9 @@ Dokumen pengujian untuk proyek POS Cuci Steam. QA bertanggung jawab memastikan a
 | [`test-runs/2026-11-26-p0-api.md`](./test-runs/2026-11-26-p0-api.md) | Hasil run P0 API 26/11/2026: 25/25 PASS |
 | [`test-runs/2026-11-26-mobile-expo-web.md`](./test-runs/2026-11-26-mobile-expo-web.md) | Hasil Expo Web 26 & 29/11/2026 dan retest native Android: order gratis, harga/add-on, struktur XLSX, serta QA-MOB-001 |
 | [`test-runs/2026-12-19-automated-main-9904efb.md`](./test-runs/2026-12-19-automated-main-9904efb.md) | Pemeriksaan otomatis pada commit `9904efb`: backend 34/197, mobile 8/22, typecheck/build PASS; lint FAIL; Expo Doctor 18/20 |
+| [`test-runs/2026-12-19-automated-main-9bc4268.md`](./test-runs/2026-12-19-automated-main-9bc4268.md) | Diagnosis otomatis pada `main` `9bc4268`: tests, typecheck, backend build/lint PASS; Expo lint tanpa error (ada warning struktur Pages); Expo Doctor 18/20 dengan schema config invalid dan lima mismatch dependency |
 | [`bugs/2026-11-29-mobile-cancelled-filter.md`](./bugs/2026-11-29-mobile-cancelled-filter.md) | QA-MOB-001: perbaikan dilaporkan lulus di Expo Go pada Samsung Galaxy A05; platform lain belum diverifikasi |
+| [`bugs/2026-12-19-mobile-invalid-android-config.md`](./bugs/2026-12-19-mobile-invalid-android-config.md) | Expo Doctor pada `9bc4268` mengonfirmasi `android.usesCleartextTraffic` tidak didukung oleh schema app config SDK 58 |
 
 Versi Microsoft Word (`.docx`) untuk dokumen yang bisa diisi/dibagikan:
 
