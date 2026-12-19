@@ -13,7 +13,14 @@ type Props = { visible: boolean; total: number; banks: Bank[]; onClose: () => vo
 type Method = 'cash' | 'transfer';
 const nominalButtons = [{ label: 'Pas', value: 0 }, { label: '20rb', value: 20000 }, { label: '50rb', value: 50000 }, { label: '100rb', value: 100000 }];
 
-export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props) {
+export function PaymentModal(props: Props) {
+  // Key internal membuat state form (nominal, bank, bukti) segar untuk setiap
+  // sesi/order baru meski pemanggil tidak memberi key. Reset lewat useEffect
+  // ditolak oleh aturan react-hooks/set-state-in-effect di proyek ini.
+  return <PaymentModalBody key={`${props.visible ? 'open' : 'closed'}:${props.total}`} {...props} />;
+}
+
+function PaymentModalBody({ visible, total, banks, onClose, onSubmit }: Props) {
   const { colors } = useTheme();
   const styles = useStyles(buildStyles);
   const insets = useSafeAreaInsets();
@@ -25,6 +32,11 @@ export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props
   const [capturing, setCapturing] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Bank pilihan bisa dinonaktifkan/dihapus dari Pengaturan saat modal terbuka.
+  // Pilihan dihitung ulang dari daftar aktif, jadi bank basi tidak pernah
+  // tampil terpilih maupun ikut terkirim.
+  const selectedBank = banks.find((bank) => bank.active && bank.id === bankId) ?? null;
 
   const amount = Number(cash.replace(/[^\d]/g, '')) || 0;
   const change = amount - total;
@@ -67,11 +79,14 @@ export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props
   async function submit() {
     setError('');
     if (method === 'cash' && amount < total) { setError('Uang diterima kurang dari total.'); return; }
-    if (method === 'transfer' && !bankId) { setError('Pilih bank tujuan transfer.'); return; }
-    if (method === 'transfer' && !proofUrl) { setError('Foto bukti pembayaran wajib diambil.'); return; }
+    if (method === 'transfer') {
+      if (!bankId) { setError('Pilih bank tujuan transfer.'); return; }
+      if (!selectedBank) { setError('Bank tujuan tidak lagi aktif. Pilih bank lain.'); return; }
+      if (!proofUrl) { setError('Foto bukti pembayaran wajib diambil.'); return; }
+    }
     setSaving(true);
     try {
-      await onSubmit(method === 'cash' ? { method: 'tunai', cashReceived: amount } : { method: 'transfer', bankId, proofUrl });
+      await onSubmit(method === 'cash' ? { method: 'tunai', cashReceived: amount } : { method: 'transfer', bankId: selectedBank?.id ?? bankId, proofUrl });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Pembayaran gagal. Silakan coba lagi.');
     } finally {
@@ -140,20 +155,23 @@ export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props
             ) : (
               <>
                 <Text style={styles.label}>Pilih bank tujuan</Text>
-                {banks.filter((bank) => bank.active).map((bank) => (
-                  <Pressable
-                    key={bank.id}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: bankId === bank.id }}
-                    onPress={() => setBankId(bank.id)}
-                    style={[styles.bank, bankId === bank.id && styles.active]}
-                  >
-                    <Text style={[styles.name, bankId === bank.id && styles.activeText]}>
-                      {bank.name} · {bank.accountNumber}
-                    </Text>
-                    <Text style={styles.bankSub}>{bank.accountName}</Text>
-                  </Pressable>
-                ))}
+                {banks.filter((bank) => bank.active).map((bank) => {
+                  const selected = selectedBank?.id === bank.id;
+                  return (
+                    <Pressable
+                      key={bank.id}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                      onPress={() => setBankId(bank.id)}
+                      style={[styles.bank, selected && styles.active]}
+                    >
+                      <Text style={[styles.name, selected && styles.activeText]}>
+                        {bank.name} · {bank.accountNumber}
+                      </Text>
+                      <Text style={styles.bankSub}>{bank.accountName}</Text>
+                    </Pressable>
+                  );
+                })}
                 {!banks.some((bank) => bank.active) && (
                   <Text style={styles.hint}>Belum ada bank aktif. Tambahkan bank melalui Pengaturan.</Text>
                 )}
@@ -161,6 +179,7 @@ export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props
                 {!!proofUrl && <Image alt="Pratinjau bukti pembayaran" source={{ uri: proofUrl }} style={styles.proofPreview} resizeMode="cover" />}
                 <Pressable
                   accessibilityRole="button"
+                  accessibilityState={{ disabled: capturing }}
                   disabled={capturing}
                   onPress={() => void takeProof()}
                   style={styles.proofButton}
@@ -178,10 +197,18 @@ export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props
             {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
 
             <View style={styles.row}>
-              <Pressable disabled={saving} onPress={onClose} style={styles.cancel}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: saving }}
+                disabled={saving}
+                onPress={onClose}
+                style={[styles.cancel, saving && styles.disabled]}
+              >
                 <Text style={styles.cancelText}>Batal</Text>
               </Pressable>
               <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: saving }}
                 disabled={saving}
                 onPress={() => void submit()}
                 style={[styles.confirm, saving && styles.disabled]}

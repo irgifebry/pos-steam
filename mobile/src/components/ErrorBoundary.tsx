@@ -1,15 +1,15 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, Fragment, type ErrorInfo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { palette } from '../theme/palettes';
 
 type ErrorBoundaryProps = { children: ReactNode };
-type ErrorBoundaryState = { error: Error | null };
+type ErrorBoundaryState = { error: Error | null; retryKey: number };
 
 /** Menangkap error render agar aplikasi tidak berhenti di red screen. */
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
-  state: ErrorBoundaryState = { error: null };
+  state: ErrorBoundaryState = { error: null, retryKey: 0 };
 
-  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+  static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
     return { error };
   }
 
@@ -18,12 +18,16 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   private reset = (): void => {
-    this.setState({ error: null });
+    // Ganti key child supaya React memount ulang subtree, bukan merender ulang
+    // child yang sama dalam keadaan error.
+    this.setState((previous) => ({ error: null, retryKey: previous.retryKey + 1 }));
   };
 
   render(): ReactNode {
-    const { error } = this.state;
-    if (!error) return this.props.children;
+    const { error, retryKey } = this.state;
+    if (!error) {
+      return <Fragment key={retryKey}>{this.props.children}</Fragment>;
+    }
 
     return (
       <View style={styles.screen}>

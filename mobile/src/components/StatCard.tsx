@@ -11,6 +11,7 @@ export function StatCard({
   icon: Icon,
   accentColor: accentColorProp,
   onPress,
+  accessibilityHint,
 }: {
   title: string;
   value: string | number;
@@ -18,6 +19,7 @@ export function StatCard({
   icon: LucideIcon;
   accentColor?: string;
   onPress?: () => void;
+  accessibilityHint?: string;
 }) {
   const { colors } = useTheme();
   const styles = useStyles(buildStyles);
@@ -37,7 +39,9 @@ export function StatCard({
   return onPress ? (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${title}. Ketuk untuk ganti periode`}
+      // Label harus memuat isi kartu: label menimpa teks anak untuk screen reader.
+      accessibilityLabel={[title, value, subtitle].filter(Boolean).join('. ')}
+      accessibilityHint={accessibilityHint}
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
     >

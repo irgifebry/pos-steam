@@ -8,7 +8,7 @@ type Props = { value: VehicleType; onChange: (value: VehicleType) => void };
 export function VehicleSelector({ value, onChange }: Props) {
   const styles = useStyles(buildStyles);
   return (
-    <View accessibilityRole="radiogroup" style={styles.row}>
+    <View accessibilityRole="radiogroup" accessibilityLabel="Jenis kendaraan" style={styles.row}>
       {(['motor', 'mobil'] as const).map((vehicle) => (
         <Pressable
           key={vehicle}

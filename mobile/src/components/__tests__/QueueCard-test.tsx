@@ -59,4 +59,51 @@ describe('<QueueCard />', () => {
 
     expect(props.onCancel).toHaveBeenCalledWith(baseOrder);
   });
+
+  it('menampilkan aksi selesai cuci untuk order proses dan memanggil onFinish', async () => {
+    const props = handlers();
+    const { getByText } = await render(
+      <QueueCard order={{ ...baseOrder, status: 'proses', startedAt: '2026-12-07T01:10:00.000Z' }} {...props} />,
+    );
+
+    expect(getByText(/Berjalan/)).toBeTruthy();
+    fireEvent.press(getByText('Selesai Cuci'));
+
+    expect(props.onFinish).toHaveBeenCalledWith(expect.objectContaining({ id: 'order-1' }));
+  });
+
+  it('menawarkan Bayar untuk order selesai yang belum dibayar', async () => {
+    const props = handlers();
+    const { getByText } = await render(
+      <QueueCard order={{ ...baseOrder, status: 'selesai' }} {...props} />,
+    );
+
+    fireEvent.press(getByText('Bayar'));
+
+    expect(props.onPay).toHaveBeenCalledWith(expect.objectContaining({ id: 'order-1' }));
+  });
+
+  it('menampilkan Selesai tanpa aksi bayar bila onPay tidak diberikan', async () => {
+    const { getAllByText, queryByText } = await render(
+      <QueueCard order={{ ...baseOrder, status: 'selesai' }} onStart={jest.fn()} onFinish={jest.fn()} onCancel={jest.fn()} />,
+    );
+
+    // Badge status dan teks aksi sama-sama "Selesai".
+    expect(getAllByText('Selesai')).toHaveLength(2);
+    expect(queryByText('Bayar')).toBeNull();
+  });
+
+  it('menandai order offline yang belum tersinkron', async () => {
+    const { getByText } = await render(<QueueCard order={{ ...baseOrder, offline: true }} {...handlers()} />);
+
+    expect(getByText('Belum sinkron')).toBeTruthy();
+  });
+
+  it('tetap render saat status dari server tidak dikenal', async () => {
+    const { getByText } = await render(
+      <QueueCard order={{ ...baseOrder, status: 'refund' as Order['status'] }} {...handlers()} />,
+    );
+
+    expect(getByText('refund')).toBeTruthy();
+  });
 });

@@ -47,7 +47,8 @@ export const QueueCard = memo(function QueueCard({
   useMinuteTick();
   const elapsed = elapsedSince(order.startedAt ?? order.createdAt);
 
-  const status = statusInfo[order.status];
+  // Status dari server bisa lebih baru dari tipe klien: jangan crash saat tak dikenal.
+  const status = statusInfo[order.status] ?? { label: order.status, color: colors.muted, background: colors.bg };
 
   return (
     <View style={styles.card}>
@@ -147,7 +148,7 @@ function buildStyles(colors: Palette) {
     package: { color: colors.muted, fontSize: 14, fontWeight: '600' },
     time: { color: colors.muted, fontSize: 12 },
     actions: { flexDirection: 'row', gap: 9, marginTop: 4 },
-    action: { minHeight: 42, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 5, paddingHorizontal: 12 },
+    action: { minHeight: 44, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 5, paddingHorizontal: 12 },
     primary: { backgroundColor: colors.brand },
     primaryText: { color: colors.onBrand, fontWeight: '800' },
     cancel: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.dangerSoft },
