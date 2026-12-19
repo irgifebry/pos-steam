@@ -7,7 +7,6 @@ import { useFocusEffect } from '@react-navigation/native';
 import { randomUUID } from 'expo-crypto';
 import Animated, { FadeIn, FadeInDown, FadeInUp, FadeOutDown } from 'react-native-reanimated';
 import { AnimatedPressable } from '../components/AnimatedPressable';
-import { useNoticeDialog } from '../components/NoticeDialog';
 import { EASE_OUT, useReducedMotionFlag } from '../lib/motion';
 import { useAuth } from '../context/AuthContext';
 import { PackageList, formatIDR } from '../components/PackageList';
@@ -24,6 +23,9 @@ import { FLOATING_TAB_BAR_GAP, floatingTabBarClearance } from '../navigation/typ
 // clientId dipakai backend untuk idempotensi offline dan divalidasi sebagai UUID.
 const newClientId = () => randomUUID();
 
+// Font struk dipasang per Text: fontFamily pada View tidak diwarisi anak di RN.
+const MONO_FONT = Platform.select({ ios: 'Courier', android: 'monospace', default: 'monospace' });
+
 // Entrance berjenjang untuk header + tiga kartu form (module scope agar builder tidak
 // dibangun ulang di setiap render).
 const SECTION_ENTER = [0, 1, 2, 3].map((index) => FadeInDown.duration(300).delay(index * 60).easing(EASE_OUT));
@@ -36,7 +38,6 @@ export function KasirScreen() {
   const styles = useStyles(buildStyles);
   const { user, activeOutlet } = useAuth();
   const insets = useSafeAreaInsets();
-  const { notify, dialog } = useNoticeDialog();
   const reducedMotion = useReducedMotionFlag();
   const [vehicleType, setVehicleType] = useState<VehicleType>('motor');
   const [packages, setPackages] = useState<ServicePackage[]>([]);
@@ -54,6 +55,9 @@ export function KasirScreen() {
   const plateRef = useRef<TextInputInstance>(null);
   const vehicleNameRef = useRef<TextInputInstance>(null);
   const [receipt, setReceipt] = useState<{ order: Order } | null>(null);
+  // Error berbagi struk ditampilkan di dalam modal struk: NoticeDialog tidak
+  // boleh dibuka saat Modal struk masih visible (iOS hanya satu Modal).
+  const [receiptError, setReceiptError] = useState('');
   const [shareBusy, setShareBusy] = useState(false);
   // Tinggi floatBar overlay diukur agar konten bisa scroll melewati tepat di atasnya.
   const [floatBarHeight, setFloatBarHeight] = useState(120);
@@ -61,8 +65,12 @@ export function KasirScreen() {
   // difokuskan (Plat/Nama) tidak tertutup kartu; muncul lagi saat keyboard tertutup.
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   useEffect(() => {
-    const showSub = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
-    const hideSub = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    // iOS mengirim willShow/willHide lebih awal sehingga layout tidak berkedip;
+    // Android hanya menyediakan event did*.
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, () => setKeyboardVisible(true));
+    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false));
     return () => {
       showSub.remove();
       hideSub.remove();
@@ -70,31 +78,42 @@ export function KasirScreen() {
   }, []);
   const receiptCardRef = useRef<ElementRef<typeof View>>(null);
 
-  const lastMasterLoadRef = useRef(0);
-  const loadMasterData = useCallback(async (force = false) => {
+  const masterLoadedRef = useRef(false);
+  const masterCacheKeyRef = useRef('');
+  const masterRequestRef = useRef(0);
+  const loadMasterData = useCallback(async () => {
     // Data master jarang berubah: tampilkan cache persisten lebih dulu
-    // (stale-while-revalidate), lalu segarkan dari jaringan di background.
-    // Guard 60 detik tetap berlaku agar fokus tab berulang tidak memicu request.
-    if (!force && lastMasterLoadRef.current > 0 && Date.now() - lastMasterLoadRef.current < 60_000) {
-      return;
-    }
+    // (stale-while-revalidate), lalu selalu segarkan dari jaringan saat fokus.
+    // Tanpa guard waktu: perubahan paket/add-on di Pengaturan langsung terlihat,
+    // dan spinner hanya muncul bila belum ada data sama sekali.
+    const requestId = ++masterRequestRef.current;
     const cacheKey = `master:${activeOutlet?.id ?? 'global'}`;
+    // Outlet berganti: jangan tampilkan data outlet lama tanpa spinner.
+    if (masterCacheKeyRef.current !== cacheKey) {
+      masterCacheKeyRef.current = cacheKey;
+      masterLoadedRef.current = false;
+    }
     const cached = await getCachedData<{ packages: ServicePackage[]; addons: Addon[] }>(cacheKey);
     if (cached && Array.isArray(cached.packages) && Array.isArray(cached.addons)) {
       setPackages(cached.packages);
       setAddons(cached.addons);
-      setLoading(false);
-    } else {
-      setLoading(true);
+      masterLoadedRef.current = true;
     }
+    if (!masterLoadedRef.current) setLoading(true);
     setError('');
     try {
       const [packageData, addonData] = await Promise.all([api.packages.list(), api.addons.list()]);
+      if (requestId !== masterRequestRef.current) return;
       setPackages(packageData); setAddons(addonData);
-      lastMasterLoadRef.current = Date.now();
+      masterLoadedRef.current = true;
       await setCachedData(cacheKey, { packages: packageData, addons: addonData });
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal memuat paket dan add-on.'); }
-    finally { setLoading(false); }
+    } catch (cause) {
+      if (requestId === masterRequestRef.current) {
+        setError(cause instanceof Error ? cause.message : 'Gagal memuat paket dan add-on.');
+      }
+    } finally {
+      if (requestId === masterRequestRef.current) setLoading(false);
+    }
   }, [activeOutlet?.id]);
   useFocusEffect(
     useCallback(() => {
@@ -160,6 +179,7 @@ export function KasirScreen() {
 
   function resetOrderForm() {
     setReceipt(null);
+    setReceiptError('');
     setVehicleType('motor');
     setPackageId('');
     setPlate('');
@@ -195,6 +215,7 @@ export function KasirScreen() {
     };
     try {
       const order = await api.orders.create(payload);
+      setReceiptError('');
       setReceipt({ order });
     } catch (cause) {
       if (isNetworkError(cause)) {
@@ -248,28 +269,28 @@ export function KasirScreen() {
       const uri = await captureRef(receiptCardRef, { format: 'png', quality: 1, fileName: `struk-${invoice}.png` });
       await Sharing.shareAsync(`file://${uri}`, { mimeType: 'image/png', dialogTitle: `Struk ${invoice}` });
     } catch (cause) {
-      notify({ title: 'Gagal membagikan struk', message: cause instanceof Error ? cause.message : 'Silakan coba lagi.' });
+      setReceiptError(cause instanceof Error ? cause.message : 'Gagal membagikan struk. Silakan coba lagi.');
     } finally {
       setShareBusy(false);
     }
   }
 
-  return <KeyboardAvoidingView style={styles.flex} behavior="padding">
+  return <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <View style={styles.screen}>
-    <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingTop: 14, paddingBottom: floatingTabBarClearance(insets.bottom) + floatBarHeight + FLOATING_TAB_BAR_GAP }]}>
+    <ScrollView contentInsetAdjustmentBehavior="never" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingTop: 14, paddingBottom: floatingTabBarClearance(insets.bottom) + floatBarHeight + FLOATING_TAB_BAR_GAP }]}>
       <Animated.View entering={reducedMotion ? FADE_ENTER : SECTION_ENTER[0]} style={styles.header}><View><Text style={styles.eyebrow}>KASIR</Text><Text style={styles.title}>Transaksi baru</Text></View><View style={styles.operator}><Text style={styles.operatorName}>{user?.name ?? 'Operator'}</Text><Text style={styles.outlet}>{activeOutlet?.name ?? 'Outlet'}</Text></View></Animated.View>
       <Animated.View entering={reducedMotion ? FADE_ENTER : SECTION_ENTER[1]} style={styles.section}><Text style={styles.sectionTitle}>Jenis kendaraan</Text><VehicleSelector value={vehicleType} onChange={handleVehicleTypeChange} /></Animated.View>
       <Animated.View entering={reducedMotion ? FADE_ENTER : SECTION_ENTER[2]} style={styles.section}><Text style={styles.sectionTitle}>Data kendaraan</Text>
-        <Text style={styles.label}>Plat Nomor <Text style={styles.requiredMark}>*</Text></Text><TextInput ref={plateRef} accessibilityLabel="Plat Nomor" autoCapitalize="characters" autoCorrect={false} placeholder="B 1234 ABC" placeholderTextColor={colors.lightMuted} value={plate} onChangeText={(value) => { setPlate(value.toUpperCase()); if (fieldError?.field === 'plate') setFieldError(null); }} style={[styles.input, fieldError?.field === 'plate' && styles.inputError]} />
+        <Text style={styles.label}>Plat Nomor <Text style={styles.requiredMark}>*</Text></Text><TextInput ref={plateRef} accessibilityLabel="Plat Nomor" autoCapitalize="characters" autoCorrect={false} placeholder="B 1234 ABC" placeholderTextColor={colors.muted} value={plate} onChangeText={(value) => { setPlate(value.toUpperCase()); if (fieldError?.field === 'plate') setFieldError(null); }} style={[styles.input, fieldError?.field === 'plate' && styles.inputError]} />
         {fieldError?.field === 'plate' && <Text accessibilityRole="alert" style={styles.fieldError}>{fieldError.message}</Text>}
-        <Text style={styles.label}>Nama Kendaraan <Text style={styles.requiredMark}>*</Text></Text><TextInput ref={vehicleNameRef} accessibilityLabel="Nama Kendaraan" placeholder="Contoh: Avanza, Fortuner" placeholderTextColor={colors.lightMuted} value={vehicleName} onChangeText={(value) => { setVehicleName(value); if (fieldError?.field === 'vehicleName') setFieldError(null); }} style={[styles.input, fieldError?.field === 'vehicleName' && styles.inputError]} />
+        <Text style={styles.label}>Nama Kendaraan <Text style={styles.requiredMark}>*</Text></Text><TextInput ref={vehicleNameRef} accessibilityLabel="Nama Kendaraan" placeholder="Contoh: Avanza, Fortuner" placeholderTextColor={colors.muted} value={vehicleName} onChangeText={(value) => { setVehicleName(value); if (fieldError?.field === 'vehicleName') setFieldError(null); }} style={[styles.input, fieldError?.field === 'vehicleName' && styles.inputError]} />
         {fieldError?.field === 'vehicleName' && <Text accessibilityRole="alert" style={styles.fieldError}>{fieldError.message}</Text>}
         <View style={styles.royaltyRow}>
           <View style={styles.royaltyCopy}>
             <Text style={styles.royaltyLabel}>Pelanggan ROYALTY</Text>
             <Text style={styles.royaltyHint}>Reguler gratis · paket lain sesuai harga ROYALTY · add-on tetap bayar</Text>
           </View>
-          <Switch value={royalty} onValueChange={handleRoyaltyChange} trackColor={{ false: colors.lineMuted, true: colors.brand }} thumbColor={colors.surface} />
+          <Switch accessibilityLabel="Pelanggan ROYALTY" accessibilityHint="Aktifkan harga khusus pelanggan ROYALTY" value={royalty} onValueChange={handleRoyaltyChange} trackColor={{ false: colors.lineMuted, true: colors.brand }} thumbColor={colors.surface} />
         </View>
         {vehicleType === 'motor' && (
           <>
@@ -278,14 +299,14 @@ export function KasirScreen() {
                 <Text style={styles.royaltyLabel}>Pelanggan OJOL</Text>
                 <Text style={styles.royaltyHint}>Harga khusus ojol per paket · add-on tetap bayar</Text>
               </View>
-              <Switch value={ojol} onValueChange={handleOjolChange} trackColor={{ false: colors.lineMuted, true: colors.brand }} thumbColor={colors.surface} />
+              <Switch accessibilityLabel="Pelanggan OJOL" accessibilityHint="Aktifkan harga khusus pengemudi ojol untuk motor" value={ojol} onValueChange={handleOjolChange} trackColor={{ false: colors.lineMuted, true: colors.brand }} thumbColor={colors.surface} />
             </View>
           </>
         )}
       </Animated.View>
       <Animated.View entering={reducedMotion ? FADE_ENTER : SECTION_ENTER[3]} style={styles.section}><Text style={styles.sectionTitle}>Paket & add-on</Text>
         {fieldError?.field === 'package' && <Text accessibilityRole="alert" style={styles.fieldError}>{fieldError.message}</Text>}
-        {loading ? <ActivityIndicator color={colors.brand} /> : error && !packages.length ? <View style={styles.notice}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={() => void loadMasterData(true)} style={styles.retry}><Text style={styles.retryText}>Coba lagi</Text></Pressable></View> : <PackageList vehicleType={vehicleType} packages={packages} addons={addons} packageId={selectedPackage?.id ?? ''} addonIds={validAddonIds} onPackageChange={handlePackageChange} onAddonToggle={(id) => setAddonIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])} />}
+        {loading ? <ActivityIndicator color={colors.brand} /> : error && !packages.length ? <View style={styles.notice}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={() => void loadMasterData()} style={styles.retry}><Text style={styles.retryText}>Coba lagi</Text></Pressable></View> : <PackageList vehicleType={vehicleType} packages={packages} addons={addons} packageId={selectedPackage?.id ?? ''} addonIds={validAddonIds} onPackageChange={handlePackageChange} onAddonToggle={(id) => setAddonIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])} />}
       </Animated.View>
       {!!error && packages.length > 0 && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     </ScrollView>
@@ -315,7 +336,7 @@ export function KasirScreen() {
                 <Text style={[styles.summaryValue, styles.discountLabel]}>−{formatIDR(royaltyDiscount)}</Text>
               </View>
             )}
-            {ojol && vehicleType === 'motor' && (
+            {ojolDiscount > 0 && (
               <View style={styles.summaryLine}>
                 <Text style={[styles.summaryLabel, styles.discountLabel]}>Diskon OJOL</Text>
                 <Text style={[styles.summaryValue, styles.discountLabel]}>−{formatIDR(ojolDiscount)}</Text>
@@ -342,7 +363,9 @@ export function KasirScreen() {
     <Modal visible={Boolean(receipt)} transparent animationType="fade" onRequestClose={() => resetOrderForm()}>
       <View style={[styles.modalBackdrop, { paddingBottom: 20 + insets.bottom }]}>
         <View style={styles.receiptCard}>
-          <View ref={receiptCardRef} collapsable={false} style={styles.receiptPaper}>
+          {/* Struk panjang di-scroll di dalam kartu; tombol Bagikan/Selesai tetap terlihat. */}
+          <ScrollView style={styles.receiptScroll} contentContainerStyle={styles.receiptScrollContent}>
+            <View ref={receiptCardRef} collapsable={false} style={styles.receiptPaper}>
             <Text style={styles.receiptStore}>{(activeOutlet?.name ?? 'KYANE POS').toUpperCase()}</Text>
             {!!activeOutlet?.address && <Text style={styles.receiptCenter}>{activeOutlet.address}</Text>}
             {!!activeOutlet?.phone && <Text style={styles.receiptCenter}>{activeOutlet.phone}</Text>}
@@ -383,12 +406,13 @@ export function KasirScreen() {
             {receipt?.order.offline && <Text style={styles.receiptCenter}>(Tersimpan offline, disinkronkan otomatis)</Text>}
             <View style={styles.receiptDash} />
             <Text style={styles.receiptCenter}>{activeOutlet?.receiptFooter || 'Terima kasih atas kunjungan Anda.'}</Text>
-          </View>
+            </View>
+          </ScrollView>
+          {!!receiptError && <Text accessibilityRole="alert" style={styles.error}>{receiptError}</Text>}
         <Pressable accessibilityRole="button" disabled={shareBusy} onPress={() => void shareReceipt()} style={styles.submit}>{shareBusy ? <ActivityIndicator color={colors.night} /> : <Text style={styles.submitText}>Bagikan struk</Text>}</Pressable>
         <Pressable accessibilityRole="button" onPress={() => resetOrderForm()} style={styles.done}><Text style={styles.doneText}>Selesai</Text></Pressable>
       </View></View>
     </Modal>
-      {dialog}
   </KeyboardAvoidingView>;
 }
 function buildStyles(colors: Palette) {
@@ -405,7 +429,7 @@ function buildStyles(colors: Palette) {
   section: { backgroundColor: colors.surface, borderRadius: 8, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 10 },
   sectionTitle: { color: colors.ink, fontSize: 15, fontWeight: '800' },
   label: { color: colors.muted, fontSize: 12, fontWeight: '700', marginTop: 2 },
-  optional: { color: colors.lightMuted, fontWeight: '400' },
+  optional: { color: colors.muted, fontWeight: '400' },
   requiredMark: { color: colors.dangerDark, fontWeight: '800' },
   input: { borderWidth: 1, borderColor: colors.inputBorder, borderRadius: 5, height: 46, paddingHorizontal: 12, color: colors.ink, backgroundColor: colors.surface, fontSize: 15 },
   royaltyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderColor: colors.line, paddingTop: 12, marginTop: 2 },
@@ -448,7 +472,7 @@ function buildStyles(colors: Palette) {
   totalLabel: { color: colors.ink, fontSize: 16, fontWeight: '800' },
   totalValue: { color: colors.brand, fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
   submit: { minHeight: 48, borderRadius: 999, backgroundColor: colors.brand, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12 },
-  submitText: { color: '#ffffff', fontWeight: '800', fontSize: 15, textAlign: 'center' },
+  submitText: { color: colors.onBrand, fontWeight: '800', fontSize: 15, textAlign: 'center' },
   disabled: { opacity: 0.55 },
   notice: { gap: 10 },
   error: { color: colors.dangerDark, backgroundColor: colors.dangerSoft, padding: 10, borderRadius: 5, fontSize: 13 },
@@ -456,12 +480,13 @@ function buildStyles(colors: Palette) {
   inputError: { borderColor: colors.danger },
   retry: { padding: 10, backgroundColor: colors.brandSoft, alignItems: 'center', borderRadius: 5 },
   retryText: { color: colors.brand, fontWeight: '700' },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 20 },
+  modalBackdrop: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', padding: 20 },
   receiptCard: {
     backgroundColor: colors.surface,
     borderRadius: 10,
     padding: 22,
     gap: 12,
+    maxHeight: '90%',
     borderWidth: 1,
     borderColor: colors.line,
     shadowColor: colors.night,
@@ -470,20 +495,21 @@ function buildStyles(colors: Palette) {
     shadowRadius: 24,
     elevation: 12,
   },
+  receiptScroll: { flexShrink: 1 },
+  receiptScrollContent: { flexGrow: 0 },
   // Struk thermal ritel standar: putih, hitam, monospace, pemisah putus-putus.
   receiptPaper: {
     backgroundColor: '#ffffff',
     paddingHorizontal: 16,
     paddingVertical: 18,
-    fontFamily: Platform.select({ ios: 'Courier', android: 'monospace', default: 'monospace' }),
   },
-  receiptStore: { color: '#000000', fontSize: 17, fontWeight: '700', textAlign: 'center', marginBottom: 4 },
-  receiptCenter: { color: '#000000', fontSize: 11, textAlign: 'center' },
+  receiptStore: { color: '#000000', fontFamily: MONO_FONT, fontSize: 17, fontWeight: '700', textAlign: 'center', marginBottom: 4 },
+  receiptCenter: { color: '#000000', fontFamily: MONO_FONT, fontSize: 11, textAlign: 'center' },
   receiptDash: { borderTopWidth: 1, borderColor: '#000000', borderStyle: 'dashed', marginVertical: 10 },
   receiptRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  receiptText: { color: '#000000', fontSize: 12 },
-  receiptTotalLabel: { color: '#000000', fontSize: 13, fontWeight: '700' },
-  receiptTotalValue: { color: '#000000', fontSize: 13, fontWeight: '700' },
+  receiptText: { color: '#000000', fontFamily: MONO_FONT, fontSize: 12 },
+  receiptTotalLabel: { color: '#000000', fontFamily: MONO_FONT, fontSize: 13, fontWeight: '700' },
+  receiptTotalValue: { color: '#000000', fontFamily: MONO_FONT, fontSize: 13, fontWeight: '700' },
   done: { alignItems: 'center', padding: 12 },
   doneText: { color: colors.brand, fontWeight: '700' }
   });

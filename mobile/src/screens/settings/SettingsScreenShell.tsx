@@ -14,7 +14,7 @@ export function SettingsScreenShell({ children }: { children: React.ReactNode })
   const reducedMotion = useReducedMotionFlag();
   return (
     <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
+      contentInsetAdjustmentBehavior="never"
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 24 }]}
     >

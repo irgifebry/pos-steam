@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -8,18 +8,19 @@ import {
   StyleSheet,
   Text,
   View,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
 } from 'react-native';
 import { X } from 'lucide-react-native';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
-import type { ConfirmOptions } from '../../components/ConfirmDialog';
 import { useTheme } from '../../theme/ThemeContext';
 import { useStyles } from '../../theme/useStyles';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Palette } from '../../theme/palettes';
 
-export const rupiah = (amount: number) => `Rp ${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(amount)}`;
-export const digitsOnly = (value: string) => value.replace(/\D/g, '');
-export const groupNumber = (value: string) => digitsOnly(value).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+export type SettingsStyles = ReturnType<typeof buildStyles>;
+
 export const roleName = (role: string) => (role === 'admin' ? 'Admin' : role);
 export const vehicleLabel = (vehicleType: string) => (vehicleType === 'mobil' ? 'Mobil' : 'Motor');
 
@@ -45,26 +46,43 @@ export function CrudModal({
   const { colors } = useTheme();
   const styles = useStyles(buildStyles);
   const insets = useSafeAreaInsets();
+  const close = () => {
+    if (!saving) onClose();
+  };
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
       <KeyboardAvoidingView style={[styles.modalOverlay, { paddingBottom: insets.bottom }]} behavior="padding">
         <View style={styles.modalSheet}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>{title}</Text>
-            <Pressable onPress={onClose} style={styles.modalClose}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tutup"
+              disabled={saving}
+              onPress={close}
+              style={styles.modalClose}
+            >
               <X size={16} color={colors.muted} />
             </Pressable>
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.modalBody}>
             {children}
-            {!!error && <Text style={styles.formError}>{error}</Text>}
+            {!!error && (
+              <Text accessibilityRole="alert" style={styles.formError}>
+                {error}
+              </Text>
+            )}
             <AnimatedPressable
               accessibilityRole="button"
               disabled={saving}
               onPress={onSave}
               style={[styles.saveBtn, saving && styles.disabled]}
             >
-              {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveBtnText}>Simpan</Text>}
+              {saving ? (
+                <ActivityIndicator color={colors.onBrand} />
+              ) : (
+                <Text style={styles.saveBtnText}>Simpan</Text>
+              )}
             </AnimatedPressable>
           </ScrollView>
         </View>
@@ -73,17 +91,75 @@ export function CrudModal({
   );
 }
 
-export function makeConfirmDelete(confirm: (options: ConfirmOptions) => void) {
-  return (label: string, onConfirm: () => Promise<void>) => {
-    confirm({
-      title: `Hapus ${label}?`,
-      message: 'Data yang dihapus tidak bisa dikembalikan.',
-      confirmLabel: 'Hapus',
-      cancelLabel: 'Batal',
-      destructive: true,
-      onConfirm,
-    });
-  };
+// ─── Konfirmasi hapus inline ──────────────────────────────────────────────────
+// Konfirmasi dirender di dalam CrudModal, bukan sebagai Modal kedua: iOS hanya
+// menampilkan satu Modal sehingga dialog bertumpuk bisa tidak terlihat.
+export function DeleteAction({
+  label,
+  onDelete,
+  styles,
+}: {
+  label: string;
+  onDelete: () => Promise<void>;
+  styles: SettingsStyles;
+}) {
+  const [armed, setArmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!armed) {
+    return (
+      <Pressable accessibilityRole="button" style={styles.deleteBtn} onPress={() => setArmed(true)}>
+        <Text style={styles.deleteBtnText}>{label}</Text>
+      </Pressable>
+    );
+  }
+  return (
+    <View style={styles.deleteConfirm}>
+      <Text style={styles.deleteConfirmText}>Hapus permanen? Tindakan ini tidak bisa dibatalkan.</Text>
+      {!!error && <Text accessibilityRole="alert" style={styles.deleteConfirmText}>{error}</Text>}
+      <View style={styles.rowActions2}>
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy}
+          onPress={() => { setArmed(false); setError(''); }}
+          style={[styles.textBtn, busy && styles.disabled]}
+        >
+          <Text style={styles.textBtnText}>Batal</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: busy }}
+          disabled={busy}
+          onPress={() => {
+            setBusy(true);
+            setError('');
+            onDelete()
+              .catch((cause) => setError(cause instanceof Error ? cause.message : 'Gagal menghapus. Silakan coba lagi.'))
+              .finally(() => setBusy(false));
+          }}
+          style={[styles.textBtn, styles.textBtnDanger, busy && styles.disabled]}
+        >
+          <Text style={styles.textBtnTextDanger}>{busy ? 'Menghapus…' : 'Hapus'}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+// ─── Error state dengan aksi coba lagi ───────────────────────────────────────
+
+export function ErrorNotice({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const styles = useStyles(buildStyles);
+  return (
+    <View style={styles.errorBox}>
+      <Text accessibilityRole="alert" style={styles.errorText}>
+        {message}
+      </Text>
+      <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retryBtn}>
+        <Text style={styles.retryText}>Coba lagi</Text>
+      </Pressable>
+    </View>
+  );
 }
 
 // ─── Tab kendaraan ────────────────────────────────────────────────────────────
@@ -112,6 +188,7 @@ export function VehicleTabs({
         <Pressable
           key={tab.key}
           accessibilityRole="button"
+          accessibilityState={{ selected: value === tab.key }}
           onPress={() => onChange(tab.key)}
           style={[styles.vehicleTab, value === tab.key && styles.vehicleTabActive]}
         >
@@ -123,10 +200,17 @@ export function VehicleTabs({
     </View>
   );
 }
+
 // ─── Helper kecil ─────────────────────────────────────────────────────────────
 
-export function Field({ label, children }: React.PropsWithChildren<{ label: string }>) {
-  const styles = useStyles(buildStyles);
+export function Field({
+  label,
+  children,
+  styles,
+}: React.PropsWithChildren<{
+  label: string;
+  styles: { field: StyleProp<ViewStyle>; label: StyleProp<TextStyle> };
+}>) {
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
@@ -156,7 +240,7 @@ export function buildStyles(colors: Palette) {
     vehicleTabs: { flexDirection: 'row', gap: 8, marginTop: 10 },
     vehicleTab: {
       flex: 1,
-      minHeight: 42,
+      minHeight: 44,
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: 6,
@@ -168,8 +252,8 @@ export function buildStyles(colors: Palette) {
     vehicleTabText: { color: colors.muted, fontSize: 12.5, fontWeight: '800' },
     vehicleTabTextActive: { color: colors.brandDark },
     tabRows: { gap: 8, marginTop: 10 },
-    addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.brand, borderRadius: 4, paddingHorizontal: 10, paddingVertical: 6 },
-    addBtnText: { color: '#fff', fontSize: 12, fontWeight: '800' },
+    addBtn: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: colors.brand, borderRadius: 4, paddingHorizontal: 12, paddingVertical: 6 },
+    addBtnText: { color: colors.onBrand, fontSize: 12, fontWeight: '800' },
     field: { gap: 6 },
     label: { color: colors.ink, fontSize: 12, fontWeight: '700' },
     input: { minHeight: 46, borderWidth: 1, borderColor: colors.inputBorder, borderRadius: 5, paddingHorizontal: 12, color: colors.ink, backgroundColor: colors.surface, fontSize: 14 },
@@ -184,13 +268,17 @@ export function buildStyles(colors: Palette) {
     badgeText: { fontSize: 10, fontWeight: '800' },
     vehicleBadge: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, backgroundColor: colors.brandSoft, borderWidth: 1, borderColor: colors.line },
     vehicleBadgeText: { color: colors.brandDark, fontSize: 10, fontWeight: '800' },
-    textBtn: { minHeight: 34, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 4, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+    inactiveBadge: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, backgroundColor: colors.warningSoft, borderWidth: 1, borderColor: colors.warning },
+    inactiveBadgeText: { color: colors.warningDark, fontSize: 10, fontWeight: '800' },
+    textBtn: { minHeight: 44, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 4, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
     textBtnPrimary: { borderColor: colors.brandSoft, backgroundColor: colors.brandSoft },
     textBtnWarning: { borderColor: colors.warningSoft, backgroundColor: colors.warningSoft },
+    textBtnDanger: { borderColor: colors.dangerSoft, backgroundColor: colors.dangerSoft },
     textBtnText: { fontSize: 12, fontWeight: '800', color: colors.brandDark },
     textBtnTextWarning: { fontSize: 12, fontWeight: '800', color: colors.warningDark },
+    textBtnTextDanger: { fontSize: 12, fontWeight: '800', color: colors.dangerDark },
     deleteBtn: {
-      minHeight: 42,
+      minHeight: 44,
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: 5,
@@ -199,6 +287,8 @@ export function buildStyles(colors: Palette) {
       backgroundColor: colors.dangerSoft,
     },
     deleteBtnText: { color: colors.dangerDark, fontSize: 13, fontWeight: '800' },
+    deleteConfirm: { gap: 8, backgroundColor: colors.dangerSoft, borderRadius: 5, padding: 10 },
+    deleteConfirmText: { color: colors.dangerDark, fontSize: 12, fontWeight: '700' },
     summaryList: { marginTop: 8 },
     summaryRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: colors.line },
     summaryCopy: { flex: 1, gap: 3 },
@@ -206,29 +296,33 @@ export function buildStyles(colors: Palette) {
     summaryMeta: { color: colors.muted, fontSize: 11 },
     summaryAction: { alignItems: 'flex-end', gap: 6 },
     summaryValue: { color: colors.brandDark, fontSize: 13, fontWeight: '800' },
-    summaryValueEmpty: { color: colors.lightMuted, fontSize: 12, fontWeight: '600' },
+    summaryValueEmpty: { color: colors.muted, fontSize: 12, fontWeight: '600' },
     royaltyFormHint: { color: colors.muted, fontSize: 11, lineHeight: 15 },
     banner: { backgroundColor: colors.brandSoft, borderWidth: 1, borderColor: colors.line, borderRadius: 6, padding: 12 },
     bannerText: { color: colors.brandDeep, fontSize: 12, lineHeight: 17 },
     specialInputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 6 },
     specialInputWrap: { flex: 1, gap: 5 },
     specialInput: { minHeight: 42, fontSize: 13 },
-    specialSaveBtn: { minHeight: 42 },
+    specialSaveBtn: { minHeight: 44 },
     specialHint: { color: colors.muted, fontSize: 11, lineHeight: 15 },
     rowActions2: { flexDirection: 'row', gap: 6 },
     saveBtn: { minHeight: 46, backgroundColor: colors.brand, borderRadius: 5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-    saveBtnText: { color: '#fff', fontSize: 13, fontWeight: '800' },
+    saveBtnText: { color: colors.onBrand, fontSize: 13, fontWeight: '800' },
     disabled: { opacity: 0.55 },
     logoutButton: { minHeight: 48, justifyContent: 'center', alignItems: 'center', borderRadius: 6, borderWidth: 1, borderColor: colors.dangerSoft, backgroundColor: colors.surface, paddingHorizontal: 14 },
     logoutText: { color: colors.danger, fontWeight: '800' },
     // Modal styles
-    modalOverlay: { flex: 1, backgroundColor: 'rgba(15,23,42,0.5)', justifyContent: 'flex-end' },
+    modalOverlay: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' },
     modalSheet: { backgroundColor: colors.surface, borderTopLeftRadius: 12, borderTopRightRadius: 12, maxHeight: '90%' },
     modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: colors.line },
     modalTitle: { color: colors.ink, fontSize: 18, fontWeight: '800' },
-    modalClose: { width: 34, height: 34, borderRadius: 8, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
+    modalClose: { width: 44, height: 44, borderRadius: 8, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
     modalBody: { padding: 20, gap: 14 },
     formError: { color: colors.dangerDark, backgroundColor: colors.dangerSoft, padding: 10, borderRadius: 4, fontSize: 13 },
+    errorBox: { backgroundColor: colors.dangerSoft, borderRadius: 5, padding: 11, gap: 6 },
+    errorText: { color: colors.dangerDark, fontSize: 13 },
+    retryBtn: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+    retryText: { color: colors.brandDark, fontWeight: '800' },
     // Segment control
     segmentRow: { flexDirection: 'row', gap: 8 },
     segment: { flex: 1, minHeight: 44, borderWidth: 1, borderColor: colors.inputBorder, borderRadius: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
@@ -238,9 +332,9 @@ export function buildStyles(colors: Palette) {
     // 2-col row
     row2: { flexDirection: 'row', gap: 10 },
     muted: { color: colors.muted, fontSize: 12 },
+    successText: { color: colors.successDark, fontSize: 12, fontWeight: '700' },
     emptyState: { alignItems: 'flex-start', gap: 10, paddingVertical: 12 },
-    emptyCta: { alignSelf: 'flex-start', backgroundColor: colors.brandSoft, borderRadius: 4, paddingHorizontal: 12, paddingVertical: 8 },
+    emptyCta: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', backgroundColor: colors.brandSoft, borderRadius: 4, paddingHorizontal: 12, paddingVertical: 8 },
     emptyCtaText: { color: colors.brandDark, fontWeight: '800', fontSize: 13 },
   });
 }
-

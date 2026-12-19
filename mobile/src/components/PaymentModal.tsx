@@ -202,7 +202,7 @@ export function PaymentModal({ visible, total, banks, onClose, onSubmit }: Props
 
 function buildStyles(colors: Palette) {
   return StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.48)', justifyContent: 'flex-end' },
+  backdrop: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' },
   card: { maxHeight: '90%', backgroundColor: colors.surface, borderTopLeftRadius: 12, borderTopRightRadius: 12 },
   content: { padding: 22, gap: 14 },
   title: { color: colors.ink, fontSize: 22, fontWeight: '800' },

@@ -25,6 +25,10 @@ export const palette = {
   nightMid: '#0a3a61',
   nightSoft: '#0e5c8f',
   brandDeep: '#0369a1',
+  /** Teks/ikon di atas latar brand: putih gagal kontras (~2,8:1), night lolos. */
+  onBrand: '#04182b',
+  /** Latar gelap transparan di belakang modal/sheet. */
+  scrim: 'rgba(15,23,42,0.5)',
   brandPressed: '#075985',
   field: '#f8fafc',
   headerBg: '#ffffff',

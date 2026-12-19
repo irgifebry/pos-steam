@@ -65,5 +65,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 12,
   },
-  buttonText: { color: '#fff', fontWeight: '800' },
+  buttonText: { color: palette.onBrand, fontWeight: '800' },
 });

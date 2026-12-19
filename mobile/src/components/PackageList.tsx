@@ -116,7 +116,7 @@ function buildStyles(colors: Palette) {
     borderColor: colors.brand,
     backgroundColor: colors.brand,
   },
-  checkmark: { color: '#ffffff', fontSize: 14, fontWeight: '800', lineHeight: 16 },
+  checkmark: { color: colors.onBrand, fontSize: 14, fontWeight: '800', lineHeight: 16 },
   name: { color: colors.ink, fontWeight: '700', fontSize: 14, flexShrink: 1 },
   detail: { color: colors.muted, fontSize: 12 },
   price: { color: colors.brandDark, fontSize: 13, fontWeight: '800', flexShrink: 0, textAlign: 'right' },

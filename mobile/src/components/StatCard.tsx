@@ -71,6 +71,6 @@ function buildStyles(colors: Palette) {
   },
   title: { color: colors.muted, fontSize: 12, fontWeight: '700' },
   value: { color: colors.ink, fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  subtitle: { color: colors.lightMuted, fontSize: 11, fontWeight: '600' },
+  subtitle: { color: colors.muted, fontSize: 11, fontWeight: '600' },
   });
 }

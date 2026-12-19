@@ -54,7 +54,7 @@ export function useNoticeDialog() {
 
 function buildStyles(colors: Palette) {
   return StyleSheet.create({
-    backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.48)', alignItems: 'center', justifyContent: 'center', padding: 20 },
+    backdrop: { flex: 1, backgroundColor: colors.scrim, alignItems: 'center', justifyContent: 'center', padding: 20 },
     card: { width: '100%', maxWidth: 360, backgroundColor: colors.surface, borderRadius: 9, padding: 20, gap: 12 },
     title: { color: colors.ink, fontSize: 18, fontWeight: '800' },
     message: { color: colors.muted, fontSize: 14, lineHeight: 20 },

@@ -5,8 +5,8 @@ import {
 } from '@react-navigation/bottom-tabs';
 import { CommonActions } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
-import { BarChart3, ListChecks, Settings, ShoppingCart } from 'lucide-react-native';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { BarChart3, Circle, ListChecks, Settings, ShoppingCart } from 'lucide-react-native';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Easing as RnEasing, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { AntreanScreen } from '../screens/AntreanScreen';
@@ -61,20 +61,15 @@ function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBar
       return;
     }
     pillX.set(withTiming(targetX, { duration: 260, easing: EASE_IN_OUT }));
-    pillW.set(withTiming(targetW, { duration: 260, easing: EASE_IN_OUT }));
+    // Lebar semua item sama (flex: 1), jadi lebar pill cukup diset langsung:
+    // hanya posisi yang dianimasikan dan pill tetap simetris di tiap tab.
+    pillW.set(targetW);
   }, [state.index, state.routes, layouts, reduced, pillX, pillW]);
 
   const pillStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: pillX.get() }],
     width: pillW.get(),
   }));
-
-  const navigateToIndex = (index: number) => {
-    const route = state.routes[index];
-    if (!route || index === state.index) return;
-    void Haptics.selectionAsync().catch(() => undefined);
-    navigation.dispatch({ ...CommonActions.navigate(route.name, route.params), target: state.key });
-  };
 
   // Tahan pill tab aktif lalu geser: sentuhan ditahan >=350ms lalu bergerak >8dp
   // mengambil alih responder dari Pressable item; pill mengikuti jari (clamp dalam
@@ -89,7 +84,9 @@ function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBar
   const maxPillX = lastLayout ? lastLayout.x + 8 : 0;
   const touchStartSv = useSharedValue(0);
   const dragStartSv = useSharedValue(0);
-  const panResponder = PanResponder.create({
+  // PanResponder di-memo: dibuat ulang hanya saat layout/indeks tab berubah,
+  // bukan di setiap render (mis. saat hover/press).
+  const panResponder = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => false,
     onMoveShouldSetPanResponder: (event, gestureState) =>
       !reduced && event.nativeEvent.timestamp - touchStartSv.get() >= 350 && Math.abs(gestureState.dx) > 8,
@@ -116,13 +113,16 @@ function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBar
       if (nearest === state.index) {
         pillX.set(withTiming(focusedPillX, { duration: 220, easing: EASE_OUT }));
       } else {
-        navigateToIndex(nearest);
+        const route = state.routes[nearest];
+        if (!route) return;
+        void Haptics.selectionAsync().catch(() => undefined);
+        navigation.dispatch({ ...CommonActions.navigate(route.name, route.params), target: state.key });
       }
     },
     onPanResponderTerminate: () => {
       pillX.set(withTiming(focusedPillX, { duration: 220, easing: EASE_OUT }));
     },
-  });
+  }), [reduced, pillX, dragStartSv, touchStartSv, focusedPillX, focusedPillW, minPillX, maxPillX, state, layouts, navigation]);
 
   return (
     <View
@@ -137,8 +137,8 @@ function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBar
       {state.routes.map((route, index) => {
         const { options } = descriptors[route.key];
         const focused = state.index === index;
-        const Icon = tabIcons[route.name as keyof typeof tabIcons];
-        const color = focused ? colors.brand : colors.lightMuted;
+        const Icon = tabIcons[route.name as keyof typeof tabIcons] ?? Circle;
+        const color = focused ? colors.brand : colors.muted;
         const label = typeof options.tabBarLabel === 'string' ? options.tabBarLabel : (options.title ?? route.name);
         const layout = layouts[route.key];
         const onPress = () => {
@@ -154,7 +154,7 @@ function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBar
             key={route.key}
             accessibilityRole="tab"
             accessibilityState={{ selected: focused }}
-            accessibilityLabel={options.tabBarAccessibilityLabel ?? `${label}, tab, ${index + 1} of ${state.routes.length}`}
+            accessibilityLabel={options.tabBarAccessibilityLabel ?? `${label}, tab ${index + 1} dari ${state.routes.length}`}
             onPress={onPress}
             onLongPress={onLongPress}
             onLayout={(event) => {
@@ -205,7 +205,6 @@ export function BottomTabNavigator() {
       tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        tabBarStyle: { height: FLOATING_TAB_BAR_HEIGHT },
         transitionSpec: { animation: 'timing', config: { duration, easing: RnEasing.bezier(0.23, 1, 0.32, 1) } },
         sceneStyleInterpolator: ({ current }) => ({
           sceneStyle: {

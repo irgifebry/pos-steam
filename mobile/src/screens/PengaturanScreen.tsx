@@ -50,7 +50,7 @@ export function PengaturanScreen() {
   return (
     <>
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+        contentInsetAdjustmentBehavior="never"
         contentContainerStyle={[styles.content, { paddingBottom: floatingTabBarClearance(insets.bottom) }]}
       >
       <Text style={styles.eyebrow}>PREFERENSI APLIKASI</Text>
@@ -59,13 +59,13 @@ export function PengaturanScreen() {
 
       <Animated.View entering={reducedMotion ? FADE_ENTER : PENGATURAN_ENTER[0]} style={styles.profileCard}>
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{user?.name.trim().charAt(0).toUpperCase() || 'U'}</Text>
+          <Text style={styles.avatarText}>{user?.name?.trim().charAt(0).toUpperCase() || 'U'}</Text>
         </View>
         <View style={styles.profileDetails}>
           <Text style={styles.profileName}>{user?.name || 'Pengguna'}</Text>
           <Text selectable style={styles.profileEmail}>{user?.email || 'Email tidak tersedia'}</Text>
           <Text style={styles.profileMeta}>
-            {user?.role === 'admin' ? 'Admin' : 'Operator'} · {activeOutlet?.name ?? 'Outlet belum dipilih'}
+            {user?.role === 'admin' ? 'Admin' : 'Pengguna'} · {activeOutlet?.name ?? 'Outlet belum dipilih'}
           </Text>
         </View>
       </Animated.View>
@@ -85,7 +85,7 @@ export function PengaturanScreen() {
               <Text style={styles.menuLabel}>{label}</Text>
               <Text style={styles.menuHint}>{hint}</Text>
             </View>
-            <ChevronRight size={18} color={colors.lightMuted} />
+            <ChevronRight size={18} color={colors.muted} />
           </Pressable>
         ))}
       </Animated.View>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Image, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Banknote, CarFront, Clock3, CreditCard, FileSpreadsheet, FolderOpen, Motorbike, ReceiptText, Share2 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,6 +12,7 @@ import { floatingTabBarClearance, type MainTabParamList } from '../navigation/ty
 import { NavbarTouchBlocker } from '../components/NavbarTouchBlocker';
 import { StatCard } from '../components/StatCard';
 import { api } from '../lib/api';
+import { jakartaDateKey, jakartaTime, rupiah } from '../lib/format';
 import { downloadReportExcel, openExportedFile, shareExportedFile, type ExportResult } from '../lib/report-export';
 import type { Order } from '../types';
 import { useTheme } from '../theme/ThemeContext';
@@ -20,17 +21,15 @@ import type { Palette } from '../theme/palettes';
 
 const LAPORAN_ENTER = [0, 1, 2, 3, 4].map((index) => FadeInDown.duration(300).delay(index * 60).easing(EASE_OUT));
 const FADE_ENTER = FadeIn.duration(180);
+// API mengembalikan maksimal 500 transaksi per periode.
+const MAX_REPORT_ROWS = 500;
+// Daftar transaksi dirender bertahap agar ScrollView tidak memasang ratusan baris sekaligus.
+const TRANSACTION_PAGE_SIZE = 50;
 
 type OmzetSummary = {
   totalRevenue?: number;
   totalTransactions?: number;
   items?: Array<{ period: string; revenue: number; count: number; cash: number; transfer: number }>;
-};
-const rupiah = (amount: number) => `Rp ${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(amount)}`;
-const dateKey = (date: Date) => {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
-  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? '';
-  return `${part('year')}-${part('month')}-${part('day')}`;
 };
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 function buildExportRanges(today: string) {
@@ -71,16 +70,19 @@ function calendarCells(month: Date): Array<string | null> {
 function shiftMonth(month: Date, delta: number): Date {
   return new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + delta, 1));
 }
-export function LaporanScreen() {
-  const { colors } = useTheme();
-  const styles = useStyles(buildStyles);
-  const statusStyle: Record<string, { label: string; color: string; background: string }> = {
+function buildStatusStyle(colors: Palette): Record<string, { label: string; color: string; background: string }> {
+  return {
     menunggu: { label: 'Menunggu', color: colors.warningDark, background: colors.warningSoft },
     proses: { label: 'Proses', color: colors.brandDark, background: colors.brandSoft },
     selesai: { label: 'Selesai', color: colors.successDark, background: colors.successSoft },
     paid: { label: 'Lunas', color: colors.successDark, background: colors.successSoft },
     dibatalkan: { label: 'Dibatalkan', color: colors.dangerDark, background: colors.dangerSoft },
   };
+}
+export function LaporanScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles(buildStyles);
+  const statusStyle = useMemo(() => buildStatusStyle(colors), [colors]);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotionFlag();
   const navigation = useNavigation<BottomTabNavigationProp<MainTabParamList>>();
@@ -94,9 +96,18 @@ export function LaporanScreen() {
   const [rangeModal, setRangeModal] = useState(false);
   const [resultModal, setResultModal] = useState(false);
   const [exportResult, setExportResult] = useState<ExportResult | null>(null);
+  const [rangeError, setRangeError] = useState('');
+  const [resultError, setResultError] = useState('');
   const [proofPreview, setProofPreview] = useState<{ uri: string; invoiceNo: string } | null>(null);
   const [error, setError] = useState('');
-  const today = useMemo(() => dateKey(new Date()), []);
+  // today dihitung ulang saat layar fokus agar laporan tidak basi melewati tengah malam.
+  const [today, setToday] = useState(() => jakartaDateKey());
+  useFocusEffect(
+    useCallback(() => {
+      const next = jakartaDateKey();
+      setToday((current) => (current === next ? current : next));
+    }, []),
+  );
   const exportRanges = useMemo(() => buildExportRanges(today), [today]);
   const periodKeys = ['today', 'week', 'month'] as const;
   const periodRange = exportRanges.find((range) => range.key === periodKeys[periodIndex]) ?? exportRanges[0];
@@ -113,6 +124,9 @@ export function LaporanScreen() {
   const [slideDirection, setSlideDirection] = useState(1);
   const calendarFade = useMemo(() => new Animated.Value(0), []);
   const calendarSlide = useMemo(() => new Animated.Value(0), []);
+  // Request terakhir menang: respons lama yang datang terlambat diabaikan.
+  const requestIdRef = useRef(0);
+  const [visibleCount, setVisibleCount] = useState(TRANSACTION_PAGE_SIZE);
 
   useEffect(() => {
     if (!calendarTarget) return;
@@ -131,18 +145,23 @@ export function LaporanScreen() {
   }
 
   const load = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     try {
       const [omzetReport, orders] = await Promise.all([
         api.reports.omzet(periodRange.from, periodRange.to),
         api.orders.list({ from: periodRange.from, to: periodRange.to, includePaid: true }),
       ]);
+      // Tap periode cepat bisa membuat respons lama tiba setelah yang baru.
+      if (requestId !== requestIdRef.current) return;
       setOmzet(omzetReport as OmzetSummary);
       setTransactions(orders);
+      setVisibleCount(TRANSACTION_PAGE_SIZE);
       setError('');
     } catch (cause) {
+      if (requestId !== requestIdRef.current) return;
       setError(cause instanceof Error ? cause.message : 'Gagal memuat laporan.');
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) setLoading(false);
     }
   }, [periodRange.from, periodRange.to]);
 
@@ -153,15 +172,23 @@ export function LaporanScreen() {
     setPeriodIndex((index) => (index + 1) % 3);
   }
 
+  function closeRangeModal() {
+    setRangeModal(false);
+    setCalendarTarget(null);
+  }
+
   async function handleExport(from: string, to: string) {
     if (to < from) {
-      notify({ title: 'Periode tidak valid', message: 'Tanggal akhir harus sama atau setelah tanggal awal.' });
+      // Error ditampilkan di dalam modal range, bukan NoticeDialog bertumpuk.
+      setRangeError('Tanggal akhir harus sama atau setelah tanggal awal.');
       return;
     }
-    setRangeModal(false);
+    setRangeError('');
+    closeRangeModal();
     setExporting(true);
     try {
       setExportResult(await downloadReportExcel('transactions', from, to));
+      setResultError('');
       setResultModal(true);
     } catch (cause) {
       notify({ title: 'Gagal mengekspor', message: cause instanceof Error ? cause.message : 'Silakan coba lagi.' });
@@ -191,7 +218,7 @@ export function LaporanScreen() {
     try {
       await openExportedFile(exportResult);
     } catch (cause) {
-      notify({ title: 'Gagal membuka file', message: cause instanceof Error ? cause.message : 'Silakan coba lagi.' });
+      setResultError(cause instanceof Error ? cause.message : 'Gagal membuka file. Silakan coba lagi.');
     }
   }
 
@@ -200,11 +227,17 @@ export function LaporanScreen() {
     try {
       await shareExportedFile(exportResult);
     } catch (cause) {
-      notify({ title: 'Gagal membagikan', message: cause instanceof Error ? cause.message : 'Silakan coba lagi.' });
+      setResultError(cause instanceof Error ? cause.message : 'Gagal membagikan file. Silakan coba lagi.');
     }
   }
 
   const paidTransactions = useMemo(() => transactions.filter((order) => order.paid), [transactions]);
+  const visibleTransactions = useMemo(
+    () => paidTransactions.slice(0, visibleCount),
+    [paidTransactions, visibleCount],
+  );
+  const motorCount = useMemo(() => transactions.filter((item) => item.vehicleType === 'motor').length, [transactions]);
+  const mobilCount = useMemo(() => transactions.filter((item) => item.vehicleType === 'mobil').length, [transactions]);
   const packageBreakdown = useMemo(() => {
     const counts = new Map<string, number>();
     paidTransactions.forEach((order) => counts.set(order.packageName || 'Paket lain', (counts.get(order.packageName || 'Paket lain') ?? 0) + 1));
@@ -216,12 +249,11 @@ export function LaporanScreen() {
   const cash = omzet?.items?.reduce((sum, item) => sum + item.cash, 0) ?? 0;
   const transfer = omzet?.items?.reduce((sum, item) => sum + item.transfer, 0) ?? 0;
   const paymentTotal = cash + transfer;
-  const formatTime = (createdAt: string) => new Date(createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 
   return (
     <View style={styles.screen}>
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+        contentInsetAdjustmentBehavior="never"
         contentContainerStyle={[styles.content, { paddingBottom: floatingTabBarClearance(insets.bottom) }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} tintColor={colors.brand} />}
       >
@@ -260,7 +292,7 @@ export function LaporanScreen() {
             <Text style={styles.todayText}>{periodLabel}</Text>
           </View>
         </View>
-        {transactions.length >= 500 ? (
+        {transactions.length >= MAX_REPORT_ROWS ? (
           <View style={styles.warningBox}>
             <Text style={styles.warningText}>
               Data mungkin terpotong: API mengembalikan maksimal 500 transaksi per periode.
@@ -281,8 +313,8 @@ export function LaporanScreen() {
             <RAnimated.View entering={reducedMotion ? FADE_ENTER : LAPORAN_ENTER[1]} style={styles.metricGrid}>
               <StatCard title={`Total Omzet ${periodTitle}`} value={rupiah(revenue)} subtitle="Transaksi lunas · ketuk ganti periode" icon={Banknote} accentColor={colors.brandDark} onPress={cyclePeriod} />
               <StatCard title="Jumlah Transaksi" value={transactionCount} subtitle="Transaksi lunas" icon={ReceiptText} accentColor={colors.brand} />
-              <StatCard title="Total Motor" value={transactions.filter((item) => item.vehicleType === 'motor').length} subtitle="Kendaraan periode ini" icon={Motorbike} accentColor={colors.brand} />
-              <StatCard title="Total Mobil" value={transactions.filter((item) => item.vehicleType === 'mobil').length} subtitle="Kendaraan periode ini" icon={CarFront} accentColor={colors.brandDark} />
+              <StatCard title="Total Motor" value={motorCount} subtitle="Kendaraan periode ini" icon={Motorbike} accentColor={colors.brand} />
+              <StatCard title="Total Mobil" value={mobilCount} subtitle="Kendaraan periode ini" icon={CarFront} accentColor={colors.brandDark} />
             </RAnimated.View>
             <RAnimated.View entering={reducedMotion ? FADE_ENTER : LAPORAN_ENTER[2]} style={styles.section}>
               <View style={styles.sectionHeading}>
@@ -342,7 +374,7 @@ export function LaporanScreen() {
                 <Text style={styles.muted}>{paidTransactions.length} transaksi</Text>
               </View>
               {paidTransactions.length ? (
-                paidTransactions.map((order) => {
+                visibleTransactions.map((order) => {
                   const status = statusStyle[order.status] ?? statusStyle.menunggu;
                   const proofUrl = order.payment?.proofUrl;
                   return (
@@ -355,7 +387,7 @@ export function LaporanScreen() {
                       </View>
                       <View style={styles.transactionDetails}>
                         <Text style={styles.plate}>{order.plate || 'Tanpa plat'}</Text>
-                        <Text style={styles.muted}>{order.vehicleType === 'mobil' ? 'Mobil' : 'Motor'} · {formatTime(order.createdAt)}</Text>
+                        <Text style={styles.muted}>{order.vehicleType === 'mobil' ? 'Mobil' : 'Motor'} · {jakartaTime(order.createdAt)}</Text>
                       </View>
                       <View style={styles.transactionBottom}>
                         <Text numberOfLines={1} style={styles.packageName}>{order.packageName}</Text>
@@ -382,14 +414,25 @@ export function LaporanScreen() {
                   </Pressable>
                 </View>
               )}
+              {paidTransactions.length > visibleTransactions.length && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setVisibleCount((count) => count + TRANSACTION_PAGE_SIZE)}
+                  style={styles.showMore}
+                >
+                  <Text style={styles.showMoreText}>
+                    Tampilkan {Math.min(TRANSACTION_PAGE_SIZE, paidTransactions.length - visibleTransactions.length)} transaksi lagi
+                  </Text>
+                </Pressable>
+              )}
             </RAnimated.View>
           </>
         )}
       </ScrollView>
       <NavbarTouchBlocker />
 
-      <Modal visible={rangeModal} transparent animationType="fade" onRequestClose={() => setRangeModal(false)}>
-        <Pressable style={[styles.modalBackdrop, { paddingBottom: 20 + insets.bottom }]} onPress={() => setRangeModal(false)}>
+      <Modal visible={rangeModal} transparent animationType="fade" onRequestClose={closeRangeModal}>
+        <Pressable style={[styles.modalBackdrop, { paddingBottom: 20 + insets.bottom }]} onPress={closeRangeModal}>
           <Pressable style={styles.rangeCard} onPress={(event) => event.stopPropagation()}>
             {calendarTarget ? (
               <Animated.View style={{ opacity: calendarFade, transform: [{ translateX: calendarSlide }] }}>
@@ -429,19 +472,20 @@ export function LaporanScreen() {
               <>
                 <Text style={styles.rangeTitle}>Pilih Jangka Waktu</Text>
                 <Text style={styles.rangeSubtitle}>Tentukan tanggal awal dan akhir laporan.</Text>
+                {!!rangeError && <Text accessibilityRole="alert" style={styles.formError}>{rangeError}</Text>}
                 <View style={styles.modalDivider} />
-                <Pressable accessibilityRole="button" onPress={() => setCalendarTarget('from')} style={styles.dateField}>
+                <Pressable accessibilityRole="button" onPress={() => { setRangeError(''); setCalendarTarget('from'); }} style={styles.dateField}>
                   <Text style={styles.dateFieldLabel}>Dari tanggal</Text>
                   <Text style={styles.dateFieldValue}>{displayDate(customFrom)}</Text>
                 </Pressable>
-                <Pressable accessibilityRole="button" onPress={() => setCalendarTarget('to')} style={styles.dateField}>
+                <Pressable accessibilityRole="button" onPress={() => { setRangeError(''); setCalendarTarget('to'); }} style={styles.dateField}>
                   <Text style={styles.dateFieldLabel}>Sampai tanggal</Text>
                   <Text style={styles.dateFieldValue}>{displayDate(customTo)}</Text>
                 </Pressable>
                 <Pressable accessibilityRole="button" disabled={exporting} onPress={() => void handleExport(customFrom, customTo)} style={styles.rangePrimary}>
                   <Text style={styles.rangePrimaryText}>Export periode ini</Text>
                 </Pressable>
-                <Pressable accessibilityRole="button" onPress={() => setRangeModal(false)} style={styles.rangeCancel}>
+                <Pressable accessibilityRole="button" onPress={closeRangeModal} style={styles.rangeCancel}>
                   <Text style={styles.rangeCancelText}>Batal</Text>
                 </Pressable>
               </>
@@ -459,6 +503,7 @@ export function LaporanScreen() {
               <Text style={styles.pathLabel}>Lokasi file</Text>
               <Text selectable style={styles.pathValue}>{exportResult?.location}</Text>
             </View>
+            {!!resultError && <Text accessibilityRole="alert" style={styles.formError}>{resultError}</Text>}
             <View style={styles.resultActions}>
               {Platform.OS !== 'web' && (
                 <Pressable accessibilityRole="button" onPress={() => void handleOpenFile()} style={[styles.resultButton, styles.resultButtonPrimary]}>
@@ -513,12 +558,13 @@ function buildStyles(colors: Palette) {
   exportButton: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.brand, borderRadius: 5, paddingHorizontal: 12, paddingVertical: 9, borderWidth: 1, borderColor: colors.brandDark },
   exportDisabled: { opacity: 0.6 },
   exportText: { color: colors.night, fontSize: 12, fontWeight: '800' },
-  dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: -9 },
+  dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   dateText: { color: colors.muted, fontSize: 13, fontWeight: '600', flexShrink: 1 },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 20 },
+  modalBackdrop: { flex: 1, backgroundColor: colors.scrim, alignItems: 'center', justifyContent: 'center', padding: 20 },
   rangeCard: { width: '100%', maxWidth: 360, backgroundColor: colors.surface, borderRadius: 9, padding: 20, gap: 12, borderWidth: 1, borderColor: colors.line },
   rangeTitle: { color: colors.ink, fontSize: 17, fontWeight: '800' },
   rangeSubtitle: { color: colors.muted, fontSize: 12, marginTop: -6 },
+  formError: { color: colors.dangerDark, backgroundColor: colors.dangerSoft, padding: 10, borderRadius: 4, fontSize: 13 },
   rangeCancel: { alignItems: 'center', paddingVertical: 6 },
   rangeCancelText: { color: colors.brandDark, fontWeight: '800', fontSize: 13 },
   calendarHint: { color: colors.muted, fontSize: 12, fontWeight: '600', marginTop: 8, marginBottom: 10 },
@@ -540,12 +586,12 @@ function buildStyles(colors: Palette) {
   calendarTitle: { color: colors.ink, fontSize: 16, fontWeight: '800' },
   navButton: { width: 32, height: 32, borderRadius: 4, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   navText: { color: colors.brandDark, fontSize: 20, fontWeight: '800', lineHeight: 20 },
-  weekRow: { flexDirection: 'row', justifyContent: 'center', gap: 4 },
-  weekDay: { width: 40, textAlign: 'center', color: colors.muted, fontSize: 11, fontWeight: '800', paddingVertical: 6 },
-  dayGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4 },
-  dayCell: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 4, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  weekRow: { flexDirection: 'row' },
+  weekDay: { flex: 1, textAlign: 'center', color: colors.muted, fontSize: 11, fontWeight: '800', paddingVertical: 6 },
+  dayGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  dayCell: { width: '14.28%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 4, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   daySelected: { backgroundColor: colors.brand, borderColor: colors.brandDark },
-  dayBlank: { width: 40, height: 40 },
+  dayBlank: { width: '14.28%', aspectRatio: 1 },
   dayText: { color: colors.ink, fontSize: 13, fontWeight: '700' },
   daySelectedText: { color: colors.night, fontSize: 13, fontWeight: '800' },
   pathBox: { backgroundColor: colors.bg, borderRadius: 5, borderWidth: 1, borderColor: colors.line, padding: 12, gap: 4 },
@@ -569,24 +615,24 @@ function buildStyles(colors: Palette) {
   muted: { color: colors.muted, fontSize: 11, fontWeight: '600' },
   emptyBlock: { alignItems: 'center', gap: 10, paddingVertical: 8 },
   emptyCta: { backgroundColor: colors.brand, borderRadius: 5, paddingHorizontal: 16, paddingVertical: 10 },
-  emptyCtaText: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  emptyCtaText: { color: colors.onBrand, fontWeight: '800', fontSize: 13 },
   paymentAmount: { color: colors.ink, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
   progressTrack: { height: 6, borderRadius: 4, backgroundColor: colors.bg, overflow: 'hidden', borderWidth: 1, borderColor: colors.line },
   progressFill: { height: '100%', borderRadius: 4 },
   packageFill: { backgroundColor: colors.brand },
   packageRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  rank: { color: colors.lightMuted, fontSize: 11, fontWeight: '800' },
+  rank: { color: colors.muted, fontSize: 11, fontWeight: '800' },
   packageMeta: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginBottom: 7 },
   packageName: { flex: 1, color: colors.ink, fontSize: 12, fontWeight: '700' },
-  packageCount: { color: colors.lightMuted, fontSize: 11 },
+  packageCount: { color: colors.muted, fontSize: 11 },
   percent: { width: 33, textAlign: 'right', color: colors.muted, fontSize: 11, fontWeight: '800' },
   transactionRow: { borderTopWidth: 1, borderTopColor: colors.bg, paddingTop: 12, gap: 7 },
   proofButton: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2 },
   proofThumb: { width: 44, height: 44, borderRadius: 4, borderWidth: 1, borderColor: colors.line },
   proofButtonText: { color: colors.brandDark, fontSize: 13, fontWeight: '700' },
-  proofCard: { width: '100%', maxHeight: '88%', borderRadius: 10, padding: 18, gap: 12, backgroundColor: colors.surface },
+  proofCard: { width: '100%', height: '88%', borderRadius: 10, padding: 18, gap: 12, backgroundColor: colors.surface },
   proofTitle: { color: colors.ink, fontSize: 16, fontWeight: '800' },
-  proofImage: { width: '100%', height: 420, borderRadius: 6, backgroundColor: colors.bg },
+  proofImage: { width: '100%', flex: 1, minHeight: 160, borderRadius: 6, backgroundColor: colors.bg },
   proofClose: { alignItems: 'center', padding: 12 },
   proofCloseText: { color: colors.brandDark, fontWeight: '800' },
   transactionTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -597,5 +643,7 @@ function buildStyles(colors: Palette) {
   plate: { color: colors.brandDark, fontWeight: '700', fontSize: 13 },
   transactionBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   transactionTotal: { color: colors.ink, fontWeight: '800', fontSize: 13 },
+  showMore: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 5, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg },
+  showMoreText: { color: colors.brandDark, fontWeight: '800', fontSize: 12 },
   });
 }

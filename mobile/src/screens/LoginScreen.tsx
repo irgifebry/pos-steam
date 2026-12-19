@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AccessibilityInfo,
   ActivityIndicator,
   Animated,
   Easing,
+  InputAccessoryView,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -28,11 +28,15 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { KyaneLogo } from '../components/KyaneLogo';
 import { useNoticeDialog } from '../components/NoticeDialog';
+import { EMAIL_PATTERN } from '../lib/format';
+import { useReducedMotionFlag } from '../lib/motion';
 import { useTheme } from '../theme/ThemeContext';
 import { useStyles } from '../theme/useStyles';
 import type { Palette } from '../theme/palettes';
 
 type FieldName = 'email' | 'pin';
+
+const PIN_ACCESSORY_ID = 'login-pin-accessory';
 
 export function LoginScreen() {
   const { colors } = useTheme();
@@ -49,67 +53,41 @@ export function LoginScreen() {
 
   const emailRef = useRef<TextInputInstance>(null);
   const pinRef = useRef<TextInputInstance>(null);
+  const reducedMotion = useReducedMotionFlag();
 
   const heroOpacity = useMemo(() => new Animated.Value(0), []);
   const heroShift = useMemo(() => new Animated.Value(12), []);
   const sheetShift = useMemo(() => new Animated.Value(36), []);
 
   useEffect(() => {
-    let mounted = true;
-
-    const settle = () => {
+    if (reducedMotion) {
       heroOpacity.setValue(1);
       heroShift.setValue(0);
       sheetShift.setValue(0);
-    };
-
-    const reveal = () => {
-      Animated.parallel([
-        Animated.timing(heroOpacity, {
-          toValue: 1,
-          duration: 300,
-          easing: Easing.bezier(0.23, 1, 0.32, 1),
-          useNativeDriver: true,
-        }),
-        Animated.timing(heroShift, {
-          toValue: 0,
-          duration: 340,
-          easing: Easing.bezier(0.23, 1, 0.32, 1),
-          useNativeDriver: true,
-        }),
-        Animated.spring(sheetShift, {
-          toValue: 0,
-          stiffness: 170,
-          damping: 20,
-          mass: 0.9,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    };
-
-    try {
-      const query = AccessibilityInfo.isReduceMotionEnabled();
-      if (query && typeof query.then === 'function') {
-        query
-          .then((reduced) => {
-            if (!mounted) return;
-            if (reduced) settle();
-            else reveal();
-          })
-          .catch(() => {
-            if (mounted) reveal();
-          });
-      } else {
-        reveal();
-      }
-    } catch {
-      reveal();
+      return;
     }
-
-    return () => {
-      mounted = false;
-    };
-  }, [heroOpacity, heroShift, sheetShift]);
+    Animated.parallel([
+      Animated.timing(heroOpacity, {
+        toValue: 1,
+        duration: 300,
+        easing: Easing.bezier(0.23, 1, 0.32, 1),
+        useNativeDriver: true,
+      }),
+      Animated.timing(heroShift, {
+        toValue: 0,
+        duration: 340,
+        easing: Easing.bezier(0.23, 1, 0.32, 1),
+        useNativeDriver: true,
+      }),
+      Animated.spring(sheetShift, {
+        toValue: 0,
+        stiffness: 170,
+        damping: 20,
+        mass: 0.9,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [reducedMotion, heroOpacity, heroShift, sheetShift]);
 
   async function submitLogin() {
     if (loading) return;
@@ -121,7 +99,7 @@ export function LoginScreen() {
       emailRef.current?.focus();
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    if (!EMAIL_PATTERN.test(cleanEmail)) {
       setError('Format email tidak valid.');
       emailRef.current?.focus();
       return;
@@ -189,7 +167,7 @@ export function LoginScreen() {
               ]}
             >
               <KyaneLogo width={200} height={100} />
-              <SectionDivider style={styles.brandDivider} />
+              <View style={[styles.divider, styles.brandDivider]} />
               <Text accessibilityRole="header" style={styles.headline}>
                 Masuk ke{'\n'}panel admin.
               </Text>
@@ -208,7 +186,7 @@ export function LoginScreen() {
               },
             ]}
           >
-            <SectionDivider style={styles.panelDivider} />
+            <View style={[styles.divider, styles.panelDivider]} />
             <Text accessibilityRole="header" style={styles.sheetTitle}>
               Masuk
             </Text>
@@ -227,7 +205,7 @@ export function LoginScreen() {
                 >
                   <Mail
                     size={18}
-                    color={focused === 'email' ? colors.brandDeep : colors.lightMuted}
+                    color={focused === 'email' ? colors.brandDeep : colors.muted}
                   />
                   <TextInput
                     ref={emailRef}
@@ -238,12 +216,12 @@ export function LoginScreen() {
                     editable={!loading}
                     keyboardType="email-address"
                     onBlur={() => setFocused(null)}
-                    onChangeText={setEmail}
+                    onChangeText={(value) => { setEmail(value); if (error) setError(''); }}
                     onFocus={() => setFocused('email')}
                     blurOnSubmit={false}
                     onSubmitEditing={() => pinRef.current?.focus()}
                     placeholder="nama@contoh.id"
-                    placeholderTextColor={colors.lightMuted}
+                    placeholderTextColor={colors.muted}
                     returnKeyType="next"
                     style={styles.input}
                     textContentType="emailAddress"
@@ -265,7 +243,7 @@ export function LoginScreen() {
                 >
                   <LockKeyhole
                     size={18}
-                    color={focused === 'pin' ? colors.brandDeep : colors.lightMuted}
+                    color={focused === 'pin' ? colors.brandDeep : colors.muted}
                   />
                   <TextInput
                     ref={pinRef}
@@ -273,18 +251,20 @@ export function LoginScreen() {
                     accessibilityHint="Masukkan 6 sampai 12 angka"
                     autoComplete="off"
                     editable={!loading}
+                    inputAccessoryViewID={Platform.OS === 'ios' ? PIN_ACCESSORY_ID : undefined}
                     keyboardType="number-pad"
                     maxLength={12}
                     onBlur={() => setFocused(null)}
-                    onChangeText={(value) => setPin(value.replace(/\D/g, ''))}
+                    onChangeText={(value) => { setPin(value.replace(/\D/g, '')); if (error) setError(''); }}
                     onFocus={() => setFocused('pin')}
                     onSubmitEditing={() => void submitLogin()}
                     placeholder="••••••"
-                    placeholderTextColor={colors.lightMuted}
+                    placeholderTextColor={colors.muted}
                     returnKeyType="go"
                     secureTextEntry={!showPin}
                     style={[styles.input, styles.pinInput]}
-                    textContentType="password"
+                    // PIN bukan password akun: jangan memicu autofill password iOS.
+                    textContentType="none"
                     value={pin}
                   />
                   <Pressable
@@ -327,13 +307,13 @@ export function LoginScreen() {
               >
                 {loading ? (
                   <>
-                    <ActivityIndicator color="#ffffff" size="small" />
+                    <ActivityIndicator color={colors.onBrand} size="small" />
                     <Text style={styles.submitText}>Memproses…</Text>
                   </>
                 ) : (
                   <>
                     <Text style={styles.submitText}>Masuk</Text>
-                    <ArrowRight size={18} color="#ffffff" strokeWidth={2.4} />
+                    <ArrowRight size={18} color={colors.onBrand} strokeWidth={2.4} />
                   </>
                 )}
               </Pressable>
@@ -349,7 +329,7 @@ export function LoginScreen() {
                 </Pressable>
               )}
 
-              <SectionDivider />
+              <View style={styles.divider} />
 
               <Pressable
                 accessibilityRole="button"
@@ -366,14 +346,18 @@ export function LoginScreen() {
           </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>
+      {Platform.OS === 'ios' && (
+        <InputAccessoryView nativeID={PIN_ACCESSORY_ID}>
+          <View style={styles.accessory}>
+            <Pressable accessibilityRole="button" onPress={() => void submitLogin()} style={styles.accessoryButton}>
+              <Text style={styles.accessoryButtonText}>Masuk</Text>
+            </Pressable>
+          </View>
+        </InputAccessoryView>
+      )}
       {dialog}
     </View>
   );
-}
-
-function SectionDivider({ style }: { style?: object }) {
-  const styles = useStyles(buildStyles);
-  return <View style={[styles.divider, style]} />;
 }
 
 function AuthBackdrop() {
@@ -387,9 +371,9 @@ function AuthBackdrop() {
     >
       <Defs>
         <LinearGradient id="authGround" x1="0" y1="0" x2="0.45" y2="1">
-          <Stop offset="0" stopColor="#f0f9ff" />
-          <Stop offset="0.52" stopColor="#dbeafe" />
-          <Stop offset="1" stopColor="#bae6fd" />
+          <Stop offset="0" stopColor={colors.bg} />
+          <Stop offset="0.52" stopColor={colors.brandSoft} />
+          <Stop offset="1" stopColor={colors.line} />
         </LinearGradient>
       </Defs>
       <Rect x="0" y="0" width="390" height="844" fill="url(#authGround)" />
@@ -492,7 +476,7 @@ function buildStyles(colors: Palette) {
   },
   labelHint: {
     fontSize: 11.5,
-    color: colors.lightMuted,
+    color: colors.muted,
   },
   inputShell: {
     height: 52,
@@ -570,7 +554,7 @@ function buildStyles(colors: Palette) {
     fontSize: 16,
     fontWeight: '700',
     letterSpacing: 0.2,
-    color: '#ffffff',
+    color: colors.onBrand,
   },
   demoLink: {
     alignSelf: 'center',
@@ -596,5 +580,22 @@ function buildStyles(colors: Palette) {
     fontWeight: '700',
     color: colors.accent,
   },
+  accessory: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+  },
+  accessoryButton: {
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    borderRadius: 5,
+    backgroundColor: colors.brand,
+  },
+  accessoryButtonText: { color: colors.onBrand, fontWeight: '800', fontSize: 13 },
   });
 }

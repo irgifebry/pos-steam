@@ -2,20 +2,18 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 import { Plus } from 'lucide-react-native';
-import { useConfirmDialog } from '../../components/ConfirmDialog';
 import { api } from '../../lib/api';
+import { digitsOnly, groupNumber, rupiah } from '../../lib/format';
 import type { Addon, Bank } from '../../types';
 import { useTheme } from '../../theme/ThemeContext';
 import { useStyles } from '../../theme/useStyles';
 import {
   CrudModal,
+  DeleteAction,
+  ErrorNotice,
   Field,
   VehicleTabs,
   buildStyles,
-  digitsOnly,
-  groupNumber,
-  makeConfirmDelete,
-  rupiah,
   vehicleLabel,
   type VehicleTabKey,
 } from './shared';
@@ -29,22 +27,31 @@ export function AddonSection() {
   const styles = useStyles(buildStyles);
   const [items, setItems] = useState<Addon[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
   const [editing, setEditing] = useState<Addon | null>(null);
   const [form, setForm] = useState(emptyAddon);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [vehicleTab, setVehicleTab] = useState<VehicleTabKey>('motor');
-  const { confirm, dialog } = useConfirmDialog();
-  const confirmDelete = makeConfirmDelete(confirm);
 
   const load = useCallback(async () => {
-    try { setItems(await api.addons.list()); }
-    catch { setItems([]); }
-    finally { setLoading(false); }
+    try {
+      setItems(await api.addons.list());
+      setError('');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Gagal memuat add-on.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  const retry = () => {
+    setLoading(true);
+    void load();
+  };
 
   function openAdd() {
     setEditing(null);
@@ -85,18 +92,21 @@ export function AddonSection() {
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Add-on <Text style={styles.count}>({items.length})</Text></Text>
-        <Pressable onPress={openAdd} style={styles.addBtn}>
-          <Plus size={13} color="#fff" />
+        <Pressable accessibilityRole="button" onPress={openAdd} style={styles.addBtn}>
+          <Plus size={13} color={colors.onBrand} />
           <Text style={styles.addBtnText}>Tambah</Text>
         </Pressable>
       </View>
+      {!!error && <ErrorNotice message={error} onRetry={retry} />}
       {loading ? <ActivityIndicator color={colors.brand} style={{ marginTop: 8 }} /> : items.length === 0 ? (
-        <View style={styles.emptyState}>
-          <Text style={styles.muted}>Belum ada add-on.</Text>
-          <Pressable accessibilityRole="button" onPress={openAdd} style={styles.emptyCta}>
-            <Text style={styles.emptyCtaText}>Tambah add-on</Text>
-          </Pressable>
-        </View>
+        error ? null : (
+          <View style={styles.emptyState}>
+            <Text style={styles.muted}>Belum ada add-on.</Text>
+            <Pressable accessibilityRole="button" onPress={openAdd} style={styles.emptyCta}>
+              <Text style={styles.emptyCtaText}>Tambah add-on</Text>
+            </Pressable>
+          </View>
+        )
       ) : (
         <>
           <VehicleTabs
@@ -136,41 +146,48 @@ export function AddonSection() {
         </>
       )}
       <CrudModal visible={modalVisible} title={editing ? 'Edit Add-on' : 'Tambah Add-on'} onClose={() => setModalVisible(false)} onSave={() => void handleSave()} saving={saving} error={formError}>
-        <Field label="Nama Add-on">
-          <TextInput value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} style={styles.input} placeholder="Wax Premium" placeholderTextColor={colors.lightMuted} />
+        <Field label="Nama Add-on" styles={styles}>
+          <TextInput value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} style={styles.input} placeholder="Wax Premium" placeholderTextColor={colors.muted} />
         </Field>
         <View style={styles.row2}>
           <View style={{ flex: 1 }}>
-            <Field label="Harga (Rp)">
-              <TextInput value={groupNumber(form.price)} onChangeText={(v) => setForm({ ...form, price: digitsOnly(v) })} style={styles.input} keyboardType="number-pad" placeholder="15.000" placeholderTextColor={colors.lightMuted} />
+            <Field label="Harga (Rp)" styles={styles}>
+              <TextInput value={groupNumber(form.price)} onChangeText={(v) => setForm({ ...form, price: digitsOnly(v) })} style={styles.input} keyboardType="number-pad" placeholder="15.000" placeholderTextColor={colors.muted} />
             </Field>
           </View>
           <View style={{ flex: 1 }}>
-            <Field label="Satuan">
-              <TextInput value={form.unitLabel} onChangeText={(v) => setForm({ ...form, unitLabel: v })} style={styles.input} placeholder="pcs" placeholderTextColor={colors.lightMuted} />
+            <Field label="Satuan" styles={styles}>
+              <TextInput value={form.unitLabel} onChangeText={(v) => setForm({ ...form, unitLabel: v })} style={styles.input} placeholder="pcs" placeholderTextColor={colors.muted} />
             </Field>
           </View>
         </View>
-        <Field label="Tipe Kendaraan">
+        <Field label="Tipe Kendaraan" styles={styles}>
           <View style={styles.segmentRow}>
             {(['motor', 'mobil'] as const).map((v) => (
-              <Pressable key={v} onPress={() => toggleVehicle(v)} style={[styles.segment, form.vehicleTypes.includes(v) && styles.segmentActive]}>
+              <Pressable
+                key={v}
+                accessibilityRole="button"
+                accessibilityState={{ selected: form.vehicleTypes.includes(v) }}
+                onPress={() => toggleVehicle(v)}
+                style={[styles.segment, form.vehicleTypes.includes(v) && styles.segmentActive]}
+              >
                 <Text style={[styles.segmentText, form.vehicleTypes.includes(v) && styles.segmentTextActive]}>{v === 'motor' ? 'Motor' : 'Mobil'}</Text>
               </Pressable>
             ))}
           </View>
         </Field>
         {editing && (
-          <Pressable accessibilityRole="button" style={styles.deleteBtn} onPress={() => confirmDelete('add-on', async () => {
-            await api.addons.delete(editing.id);
-            setModalVisible(false);
-            await load();
-          })}>
-            <Text style={styles.deleteBtnText}>Hapus add-on</Text>
-          </Pressable>
+          <DeleteAction
+            label="Hapus add-on"
+            styles={styles}
+            onDelete={async () => {
+              await api.addons.delete(editing.id);
+              setModalVisible(false);
+              await load();
+            }}
+          />
         )}
       </CrudModal>
-      {dialog}
     </View>
   );
 }
@@ -184,21 +201,31 @@ export function BankSection() {
   const styles = useStyles(buildStyles);
   const [items, setItems] = useState<Bank[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
   const [editing, setEditing] = useState<Bank | null>(null);
   const [form, setForm] = useState(emptyBank);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
-  const { confirm, dialog } = useConfirmDialog();
-  const confirmDelete = makeConfirmDelete(confirm);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    try { setItems(await api.banks.list(true)); }
-    catch { setItems([]); }
-    finally { setLoading(false); }
+    try {
+      setItems(await api.banks.list(true));
+      setError('');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Gagal memuat rekening bank.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  const retry = () => {
+    setLoading(true);
+    void load();
+  };
 
   function openAdd() {
     setEditing(null);
@@ -212,6 +239,18 @@ export function BankSection() {
     setForm({ name: item.name, accountNumber: item.accountNumber, accountName: item.accountName });
     setFormError('');
     setModalVisible(true);
+  }
+
+  async function toggleActive(item: Bank) {
+    setTogglingId(item.id);
+    try {
+      await api.banks.update(item.id, { active: !item.active });
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Gagal mengubah status rekening.');
+    } finally {
+      setTogglingId(null);
+    }
   }
 
   async function handleSave() {
@@ -234,22 +273,32 @@ export function BankSection() {
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Rekening Transfer <Text style={styles.count}>({items.length})</Text></Text>
-        <Pressable onPress={openAdd} style={styles.addBtn}>
-          <Plus size={13} color="#fff" />
+        <Pressable accessibilityRole="button" onPress={openAdd} style={styles.addBtn}>
+          <Plus size={13} color={colors.onBrand} />
           <Text style={styles.addBtnText}>Tambah</Text>
         </Pressable>
       </View>
+      {!!error && <ErrorNotice message={error} onRetry={retry} />}
       {loading ? <ActivityIndicator color={colors.brand} style={{ marginTop: 8 }} /> : items.length === 0 ? (
-        <View style={styles.emptyState}>
-          <Text style={styles.muted}>Belum ada rekening terdaftar.</Text>
-          <Pressable accessibilityRole="button" onPress={openAdd} style={styles.emptyCta}>
-            <Text style={styles.emptyCtaText}>Tambah rekening terdaftar</Text>
-          </Pressable>
-        </View>
+        error ? null : (
+          <View style={styles.emptyState}>
+            <Text style={styles.muted}>Belum ada rekening terdaftar.</Text>
+            <Pressable accessibilityRole="button" onPress={openAdd} style={styles.emptyCta}>
+              <Text style={styles.emptyCtaText}>Tambah rekening terdaftar</Text>
+            </Pressable>
+          </View>
+        )
       ) : items.map((item) => (
         <View key={item.id} style={styles.listRow}>
           <View style={styles.rowDetails}>
-            <Text style={styles.rowTitle}>{item.name}</Text>
+            <View style={styles.badgeGroup}>
+              <Text style={styles.rowTitle}>{item.name}</Text>
+              {!item.active && (
+                <View style={styles.inactiveBadge}>
+                  <Text style={styles.inactiveBadgeText}>Nonaktif</Text>
+                </View>
+              )}
+            </View>
             <Text selectable style={styles.accountNumber}>{item.accountNumber}</Text>
             <Text style={styles.muted}>a.n. {item.accountName}</Text>
           </View>
@@ -257,31 +306,42 @@ export function BankSection() {
             <Pressable accessibilityRole="button" onPress={() => openEdit(item)} style={[styles.textBtn, styles.textBtnPrimary]}>
               <Text style={styles.textBtnText}>Ubah</Text>
             </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: togglingId === item.id }}
+              disabled={togglingId === item.id}
+              onPress={() => void toggleActive(item)}
+              style={[styles.textBtn, item.active ? styles.textBtnWarning : styles.textBtnDanger, togglingId === item.id && styles.disabled]}
+            >
+              <Text style={item.active ? styles.textBtnTextWarning : styles.textBtnTextDanger}>
+                {togglingId === item.id ? 'Menyimpan…' : item.active ? 'Nonaktifkan' : 'Aktifkan'}
+              </Text>
+            </Pressable>
           </View>
         </View>
       ))}
       <CrudModal visible={modalVisible} title={editing ? 'Edit Rekening' : 'Tambah Rekening'} onClose={() => setModalVisible(false)} onSave={() => void handleSave()} saving={saving} error={formError}>
-        <Field label="Nama Bank">
-          <TextInput value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} style={styles.input} placeholder="BCA" placeholderTextColor={colors.lightMuted} />
+        <Field label="Nama Bank" styles={styles}>
+          <TextInput value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} style={styles.input} placeholder="BCA" placeholderTextColor={colors.muted} />
         </Field>
-        <Field label="Nomor Rekening">
+        <Field label="Nomor Rekening" styles={styles}>
           <TextInput value={form.accountNumber} onChangeText={(v) => setForm({ ...form, accountNumber: v })} style={styles.input} keyboardType="number-pad" />
         </Field>
-        <Field label="Nama Pemilik (a.n.)">
+        <Field label="Nama Pemilik (a.n.)" styles={styles}>
           <TextInput value={form.accountName} onChangeText={(v) => setForm({ ...form, accountName: v })} style={styles.input} />
         </Field>
         {editing && (
-          <Pressable accessibilityRole="button" style={styles.deleteBtn} onPress={() => confirmDelete('rekening', async () => {
-            await api.banks.delete(editing.id);
-            setModalVisible(false);
-            await load();
-          })}>
-            <Text style={styles.deleteBtnText}>Hapus rekening</Text>
-          </Pressable>
+          <DeleteAction
+            label="Hapus rekening"
+            styles={styles}
+            onDelete={async () => {
+              await api.banks.delete(editing.id);
+              setModalVisible(false);
+              await load();
+            }}
+          />
         )}
       </CrudModal>
-      {dialog}
     </View>
   );
 }
-

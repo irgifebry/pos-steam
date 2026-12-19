@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   FlatList,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -55,6 +58,8 @@ const vehicles: { label: string; type?: VehicleType }[] = [
   { label: 'Mobil', type: 'mobil' },
 ];
 
+const ItemSeparator = () => <View style={{ height: 10 }} />;
+
 export function AntreanScreen() {
   const { user, activeOutlet } = useAuth();
   const { colors } = useTheme();
@@ -63,7 +68,7 @@ export function AntreanScreen() {
   const reducedMotion = useReducedMotionFlag();
   const navigation = useNavigation<BottomTabNavigationProp<MainTabParamList>>();
   const { notify, dialog } = useNoticeDialog();
-  const loadingRef = useRef(false);
+  const loadingRef = useRef<Promise<void> | null>(null);
   const [doneNotice, setDoneNotice] = useState('');
   const [orders, setOrders] = useState<Order[]>([]);
   const [offlineOrders, setOfflineOrders] = useState<OfflineOrder[]>([]);
@@ -79,6 +84,7 @@ export function AntreanScreen() {
   const [error, setError] = useState('');
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
   const [cancelReason, setCancelReason] = useState('');
+  const [cancelError, setCancelError] = useState('');
   const [saving, setSaving] = useState(false);
   const [payTarget, setPayTarget] = useState<Order | null>(null);
   const [startAfterPay, setStartAfterPay] = useState(false);
@@ -96,38 +102,45 @@ export function AntreanScreen() {
   // terhidrasi) hanya dimuat saat tab Selesai/Dibatalkan dibuka (loadHistory)
   // atau saat board gagal.
   const loadOrders = useCallback(async () => {
-    // Cegah request bertumpuk saat polling lebih lambat dari intervalnya.
-    if (loadingRef.current) return;
-    loadingRef.current = true;
-    try {
-      const board = await api.board();
-      setOrders(board.orders);
-      setCounts({
-        menunggu: board.summary.menunggu,
-        proses: board.summary.proses,
-        selesai: board.summary.selesai,
-        total: board.summary.total,
-      });
-      setError('');
-    } catch (cause) {
+    // Cegah request bertumpuk saat polling lebih lambat dari intervalnya;
+    // pemanggil (mis. pull-to-refresh) menunggu request yang sedang berjalan.
+    if (loadingRef.current) return loadingRef.current;
+    const run = (async () => {
       try {
-        const list = await api.orders.list({ includePaid: true });
-        setOrders(list.filter((order) => order.status !== 'dibatalkan' && order.status !== 'paid' && order.status !== 'selesai'));
-        setCancelledOrders(list.filter((order) => order.status === 'dibatalkan'));
-        setFinishedOrders(list.filter((order) => order.status === 'selesai' || order.status === 'paid'));
+        const board = await api.board();
+        setOrders(board.orders);
         setCounts({
-          menunggu: list.filter((order) => order.status === 'menunggu').length,
-          proses: list.filter((order) => order.status === 'proses').length,
-          selesai: list.filter((order) => order.status === 'selesai' || order.status === 'paid').length,
-          total: list.filter((order) => order.status !== 'dibatalkan' && order.status !== 'paid').length,
+          menunggu: board.summary.menunggu,
+          proses: board.summary.proses,
+          selesai: board.summary.selesai,
+          total: board.summary.total,
         });
         setError('');
-      } catch (fallbackCause) {
-        setError(fallbackCause instanceof Error ? fallbackCause.message : cause instanceof Error ? cause.message : 'Gagal memuat antrean.');
+      } catch (cause) {
+        try {
+          const list = await api.orders.list({ includePaid: true });
+          setOrders(list.filter((order) => order.status !== 'dibatalkan' && order.status !== 'paid' && order.status !== 'selesai'));
+          setCancelledOrders(list.filter((order) => order.status === 'dibatalkan'));
+          setFinishedOrders(list.filter((order) => order.status === 'selesai' || order.status === 'paid'));
+          // Sama dengan ringkasan /api/board: total = menunggu + proses + selesai.
+          const menunggu = list.filter((order) => order.status === 'menunggu').length;
+          const proses = list.filter((order) => order.status === 'proses').length;
+          const selesai = list.filter((order) => order.status === 'selesai').length;
+          setCounts({ menunggu, proses, selesai, total: menunggu + proses + selesai });
+          setError('');
+        } catch (fallbackCause) {
+          setError(fallbackCause instanceof Error ? fallbackCause.message : cause instanceof Error ? cause.message : 'Gagal memuat antrean.');
+        }
+      } finally {
+        setLoading(false);
       }
+    })();
+    loadingRef.current = run;
+    try {
+      await run;
     } finally {
-      loadingRef.current = false;
-      setLoading(false);
+      // Hanya lepas slot bila tidak ada request baru yang mengambil alih.
+      if (loadingRef.current === run) loadingRef.current = null;
     }
   }, []);
 
@@ -148,6 +161,13 @@ export function AntreanScreen() {
   const refresh = useCallback(async () => {
     setRefreshing(true);
     try {
+      // Tunggu polling yang sedang berjalan dulu agar refresh benar-benar
+      // mengambil data baru, bukan menumpang request lama.
+      const pending = loadingRef.current;
+      if (pending) {
+        await pending;
+        if (loadingRef.current === pending) loadingRef.current = null;
+      }
       await loadOrders();
       if (activeStatus === 'selesai' || activeStatus === 'dibatalkan') {
         await loadHistory();
@@ -173,12 +193,21 @@ export function AntreanScreen() {
     await flushOutbox();
     await refreshOffline();
     await loadOrders();
-    if (activeStatus === 'selesai' || activeStatus === 'dibatalkan') {
-      await loadHistory();
-    }
-  }, [loadOrders, refreshOffline, loadHistory, activeStatus]);
+  }, [loadOrders, refreshOffline]);
+
+  // Polling berhenti saat aplikasi di background; daftar dimuat ulang saat kembali aktif.
+  const appStateRef = useRef(AppState.currentState);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next) => {
+      const wasBackground = appStateRef.current !== 'active';
+      appStateRef.current = next;
+      if (next === 'active' && wasBackground) void loadOrders();
+    });
+    return () => subscription.remove();
+  }, [loadOrders]);
 
   // Polling, daftar bank, dan sinkronisasi outbox hanya saat tab terlihat.
+  // Filter tidak menjadi dependensi: tap chip tidak me-restart polling/bank/outbox.
   useFocusEffect(
     useCallback(() => {
       void loadOrders();
@@ -195,9 +224,18 @@ export function AntreanScreen() {
           if (!cached) setBanks([]);
         }
       })();
-      const timer = setInterval(() => void loadOrders(), 10_000);
+      const timer = setInterval(() => {
+        if (appStateRef.current === 'active') void loadOrders();
+      }, 10_000);
       return () => clearInterval(timer);
     }, [loadOrders, refreshOffline, syncPending]),
+  );
+
+  // Riwayat hanya relevan untuk tab Selesai/Dibatalkan dan dimuat terpisah.
+  useFocusEffect(
+    useCallback(() => {
+      if (activeStatus === 'selesai' || activeStatus === 'dibatalkan') void loadHistory();
+    }, [activeStatus, loadHistory]),
   );
 
   const offlineViews = useMemo(
@@ -207,6 +245,17 @@ export function AntreanScreen() {
         .map(toOrderView),
     [offlineOrders, offlineOwner],
   );
+
+  // Order offline ikut dihitung di ringkasan agar angka sama dengan daftar.
+  const displayCounts = useMemo(() => {
+    const pending = offlineViews.filter((order) => order.status === 'menunggu' || order.status === 'proses');
+    return {
+      menunggu: counts.menunggu + pending.filter((order) => order.status === 'menunggu').length,
+      proses: counts.proses + pending.filter((order) => order.status === 'proses').length,
+      selesai: counts.selesai,
+      total: counts.total + pending.length,
+    };
+  }, [counts, offlineViews]);
 
   const filtered = useMemo(() => {
     const matchesVehicle = (order: Order) => !vehicleType || order.vehicleType === vehicleType;
@@ -228,13 +277,13 @@ export function AntreanScreen() {
     return [...pending, ...source.filter(matchesVehicle)];
   }, [orders, cancelledOrders, finishedOrders, activeStatus, vehicleType, offlineViews]);
 
-  const discardFailedOrder = async (order: Order) => {
+  const discardFailedOrder = useCallback(async (order: Order) => {
     const local = offlineOrders.find((item) => item.clientId === order.id);
     await discardOfflineOrder(order.id, local?.serverOrderId);
     await refreshOffline();
-  };
+  }, [offlineOrders, refreshOffline]);
 
-  const runStatus = async (order: Order, status: Extract<OrderStatus, 'proses' | 'selesai'>) => {
+  const runStatus = useCallback(async (order: Order, status: Extract<OrderStatus, 'proses' | 'selesai'>) => {
     try {
       if (order.offline) {
         await queueOfflineStatus(order.id, status);
@@ -258,18 +307,23 @@ export function AntreanScreen() {
         ),
       );
       await api.orders.setStatus(order.id, status);
-      if (status === 'selesai') setDoneNotice(`Antrean ${order.queueNo} selesai dan lunas.`);
+      if (status === 'selesai') {
+        setDoneNotice(order.paid
+          ? `Antrean ${order.queueNo} selesai dan lunas.`
+          : `Antrean ${order.queueNo} selesai, menunggu pembayaran.`);
+      }
       void loadOrders();
       if (activeStatus === 'selesai' || activeStatus === 'dibatalkan') void loadHistory();
     } catch (cause) {
       void loadOrders();
       notify({ title: 'Gagal memperbarui antrean', message: cause instanceof Error ? cause.message : 'Silakan coba lagi.' });
     }
-  };
+  }, [activeStatus, loadHistory, loadOrders, notify, refreshOffline, syncPending]);
 
   const cancelOrder = async () => {
     if (!cancelTarget || !cancelReason.trim()) return;
     setSaving(true);
+    setCancelError('');
     try {
       if (cancelTarget.offline) {
         const local = offlineOrders.find((order) => order.clientId === cancelTarget.id);
@@ -287,13 +341,14 @@ export function AntreanScreen() {
       setCancelTarget(null);
       setCancelReason('');
     } catch (cause) {
-      notify({ title: 'Gagal membatalkan pesanan', message: cause instanceof Error ? cause.message : 'Silakan coba lagi.' });
+      // Error tampil di dalam modal batal: NoticeDialog tidak boleh menumpuk Modal.
+      setCancelError(cause instanceof Error ? cause.message : 'Gagal membatalkan pesanan. Silakan coba lagi.');
     } finally {
       setSaving(false);
     }
   };
 
-  const handleStart = (order: Order) => {
+  const handleStart = useCallback((order: Order) => {
     // Order yang sudah dibayar (atau total 0) tidak boleh membuka modal bayar lagi.
     if (order.paid || order.grandTotal <= 0) {
       void runStatus(order, 'proses');
@@ -301,7 +356,7 @@ export function AntreanScreen() {
     }
     setStartAfterPay(true);
     setPayTarget(order);
-  };
+  }, [runStatus]);
 
   const payOrder = async (payment: OrderPaymentInput) => {
     if (!payTarget) return;
@@ -314,7 +369,8 @@ export function AntreanScreen() {
         await refreshOffline();
         void syncPending();
       } catch {
-        notify({ title: 'Pembayaran gagal', message: 'Pembayaran tidak dapat disimpan di perangkat.' });
+        // Dilempar agar PaymentModal menampilkan error di dalam modalnya sendiri.
+        throw new Error('Pembayaran tidak dapat disimpan di perangkat.');
       }
       return;
     }
@@ -351,17 +407,15 @@ export function AntreanScreen() {
       setPayTarget(null);
       setStartAfterPay(false);
     } catch (cause) {
-      notify({
-        title: paid ? 'Pembayaran tersimpan' : 'Pembayaran gagal',
-        message: paid
-          ? 'Pembayaran berhasil, tetapi gagal memulai cuci. Tekan Mulai Cuci lagi.'
-          : cause instanceof Error ? cause.message : 'Silakan coba lagi.',
-      });
       if (paid) {
+        // Pembayaran sudah tersimpan: tutup modal dan beri tahu lewat toast inline.
+        setDoneNotice('Pembayaran berhasil, tetapi gagal memulai cuci. Tekan Mulai Cuci lagi.');
         setPayTarget(null);
         setStartAfterPay(false);
       } else {
         void loadOrders();
+        // Dilempar agar PaymentModal menampilkan error di dalam modalnya sendiri.
+        throw new Error(cause instanceof Error ? cause.message : 'Pembayaran gagal. Silakan coba lagi.');
       }
     } finally {
       if (paid) {
@@ -371,33 +425,40 @@ export function AntreanScreen() {
     }
   };
 
+  const openCancel = useCallback((order: Order) => {
+    setCancelTarget(order);
+    setCancelReason('');
+    setCancelError('');
+  }, []);
+  const handlePay = useCallback((order: Order) => setPayTarget(order), []);
+  const handleFinish = useCallback((order: Order) => { void runStatus(order, 'selesai'); }, [runStatus]);
+  const handleDiscard = useCallback((order: Order) => { void discardFailedOrder(order); }, [discardFailedOrder]);
+  const renderItem = useCallback(({ item }: { item: Order }) => (
+    <QueueCard
+      order={item}
+      onStart={handleStart}
+      onFinish={handleFinish}
+      onCancel={openCancel}
+      onPay={handlePay}
+      onDiscard={handleDiscard}
+    />
+  ), [handleStart, handleFinish, openCancel, handlePay, handleDiscard]);
+
   return (
     <Animated.View entering={reducedMotion ? SCREEN_FADE : SCREEN_ENTER} style={styles.screen}>
       {!!doneNotice && (
-        <Animated.View entering={reducedMotion ? SCREEN_FADE : TOAST_ENTER} exiting={reducedMotion ? undefined : TOAST_EXIT}>
+        <Animated.View entering={reducedMotion ? SCREEN_FADE : TOAST_ENTER} exiting={reducedMotion ? undefined : TOAST_EXIT} style={styles.toastWrap}>
           <Pressable accessibilityRole="button" onPress={() => setDoneNotice('')} style={styles.toast}>
             <Text style={styles.toastText}>{doneNotice}</Text>
           </Pressable>
         </Animated.View>
       )}
       <FlatList
-        contentInsetAdjustmentBehavior="automatic"
+        contentInsetAdjustmentBehavior="never"
         data={filtered}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <QueueCard
-            order={item}
-            onStart={handleStart}
-            onFinish={(order) => void runStatus(order, 'selesai')}
-            onCancel={(order) => {
-              setCancelTarget(order);
-              setCancelReason('');
-            }}
-            onPay={(order) => setPayTarget(order)}
-            onDiscard={(order) => void discardFailedOrder(order)}
-          />
-        )}
-        ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+        renderItem={renderItem}
+        ItemSeparatorComponent={ItemSeparator}
         ListHeaderComponent={
           <View style={styles.header}>
             <View style={styles.heading}>
@@ -405,28 +466,34 @@ export function AntreanScreen() {
                 <Text style={styles.eyebrow}>PEMANTAUAN</Text>
                 <Text style={styles.title}>Papan Antrean</Text>
               </View>
-              <Pressable accessibilityRole="button" onPress={() => void refresh()} style={styles.refresh}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Muat ulang antrean"
+                accessibilityState={{ busy: refreshing }}
+                onPress={() => void refresh()}
+                style={styles.refresh}
+              >
                 <Text style={styles.refreshText}>Muat ulang</Text>
               </Pressable>
             </View>
             <View style={styles.summary}>
               <View style={styles.stat}>
-                <Text style={[styles.summaryValue, styles.waitingValue]}>{counts.menunggu}</Text>
+                <Text style={[styles.summaryValue, styles.waitingValue]}>{displayCounts.menunggu}</Text>
                 <Text style={styles.summaryLabel}>Menunggu</Text>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.stat}>
-                <Text style={[styles.summaryValue, styles.processValue]}>{counts.proses}</Text>
+                <Text style={[styles.summaryValue, styles.processValue]}>{displayCounts.proses}</Text>
                 <Text style={styles.summaryLabel}>Diproses</Text>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.stat}>
-                <Text style={[styles.summaryValue, styles.doneValue]}>{counts.selesai}</Text>
+                <Text style={[styles.summaryValue, styles.doneValue]}>{displayCounts.selesai}</Text>
                 <Text style={styles.summaryLabel}>Selesai</Text>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.stat}>
-                <Text style={styles.summaryValue}>{counts.total}</Text>
+                <Text style={styles.summaryValue}>{displayCounts.total}</Text>
                 <Text style={styles.summaryLabel}>Total antrean</Text>
               </View>
             </View>
@@ -445,6 +512,8 @@ export function AntreanScreen() {
               contentContainerStyle={styles.tabRow}
               renderItem={({ item }) => (
                 <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: activeStatus === item.status }}
                   onPress={() => {
                     setActiveStatus(item.status);
                     if (item.status === 'selesai' || item.status === 'dibatalkan') {
@@ -467,6 +536,8 @@ export function AntreanScreen() {
               contentContainerStyle={styles.vehicleRow}
               renderItem={({ item }) => (
                 <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: vehicleType === item.type }}
                   onPress={() => setVehicleType(item.type)}
                   style={[styles.vehicleTab, vehicleType === item.type && styles.vehicleActive]}
                 >
@@ -481,7 +552,7 @@ export function AntreanScreen() {
                 <Text accessibilityRole="alert" style={styles.errorText}>
                   {error}
                 </Text>
-                <Pressable onPress={() => void loadOrders()}>
+                <Pressable accessibilityRole="button" onPress={() => { setLoading(true); void loadOrders(); }}>
                   <Text style={styles.retry}>Coba lagi</Text>
                 </Pressable>
               </View>
@@ -512,7 +583,7 @@ export function AntreanScreen() {
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
-                  if (error) void loadOrders();
+                  if (error) { setLoading(true); void loadOrders(); }
                   else if (activeStatus === 'dibatalkan' || activeStatus === 'selesai') setActiveStatus(undefined);
                   else navigation.navigate('Kasir');
                 }}
@@ -533,7 +604,7 @@ export function AntreanScreen() {
         contentContainerStyle={[styles.listContent, { paddingBottom: floatingTabBarClearance(insets.bottom) }]}
       />
       <Modal visible={Boolean(cancelTarget)} transparent animationType="fade" onRequestClose={() => { if (!saving) setCancelTarget(null); }}>
-        <View style={[styles.backdrop, { paddingBottom: 20 + insets.bottom }]}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.backdrop, { paddingBottom: 20 + insets.bottom }]}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Batalkan pesanan?</Text>
             <Text style={styles.modalDescription}>Masukkan alasan pembatalan untuk antrean {cancelTarget?.queueNo}.</Text>
@@ -542,12 +613,19 @@ export function AntreanScreen() {
               autoFocus
               multiline
               value={cancelReason}
-              onChangeText={setCancelReason}
-              placeholder="Alasan pembatalan" placeholderTextColor={colors.lightMuted}
+              onChangeText={(value) => { setCancelReason(value); if (cancelError) setCancelError(''); }}
+              placeholder="Alasan pembatalan" placeholderTextColor={colors.muted}
               style={styles.reasonInput}
             />
+            {!!cancelError && <Text accessibilityRole="alert" style={styles.errorText}>{cancelError}</Text>}
             <View style={styles.modalActions}>
-              <Pressable disabled={saving} onPress={() => setCancelTarget(null)} style={styles.modalSecondary}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: saving }}
+                disabled={saving}
+                onPress={() => setCancelTarget(null)}
+                style={styles.modalSecondary}
+              >
                 <Text style={styles.modalSecondaryText}>Kembali</Text>
               </Pressable>
               <Pressable
@@ -560,7 +638,7 @@ export function AntreanScreen() {
               </Pressable>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
       <PaymentModal
         key={payTarget?.id ?? 'closed'}
@@ -604,6 +682,8 @@ function buildStyles(colors: Palette) {
     summaryLabel: { color: colors.muted, fontSize: 11, fontWeight: '700', textAlign: 'center' },
     tabRow: { gap: 7 },
     tab: {
+      minHeight: 44,
+      justifyContent: 'center',
       borderWidth: 1,
       borderColor: colors.line,
       backgroundColor: colors.surface,
@@ -613,9 +693,11 @@ function buildStyles(colors: Palette) {
     },
     tabActive: { backgroundColor: colors.brand, borderColor: colors.brand },
     tabText: { color: colors.muted, fontSize: 12, fontWeight: '700' },
-    tabTextActive: { color: '#fff' },
+    tabTextActive: { color: colors.onBrand },
     vehicleRow: { gap: 7 },
     vehicleTab: {
+      minHeight: 44,
+      justifyContent: 'center',
       borderRadius: 5,
       paddingHorizontal: 12,
       paddingVertical: 7,
@@ -636,10 +718,11 @@ function buildStyles(colors: Palette) {
     emptyTitle: { color: colors.ink, fontWeight: '800', fontSize: 16 },
     emptyText: { color: colors.muted, textAlign: 'center', fontSize: 13 },
     emptyCta: { marginTop: 6, backgroundColor: colors.brand, borderRadius: 5, paddingHorizontal: 16, paddingVertical: 10 },
-    emptyCtaText: { color: '#fff', fontWeight: '800', fontSize: 13 },
-    toast: { backgroundColor: colors.successSoft, borderWidth: 1, borderColor: colors.success, borderRadius: 5, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 10 },
+    emptyCtaText: { color: colors.onBrand, fontWeight: '800', fontSize: 13 },
+    toastWrap: { position: 'absolute', top: 8, start: 16, end: 16, zIndex: 10 },
+    toast: { backgroundColor: colors.successSoft, borderWidth: 1, borderColor: colors.success, borderRadius: 5, paddingHorizontal: 12, paddingVertical: 10 },
     toastText: { color: colors.successDark, fontWeight: '800', fontSize: 13 },
-    backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.52)', justifyContent: 'center', padding: 20 },
+    backdrop: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', padding: 20 },
     modalCard: { backgroundColor: colors.surface, borderRadius: 9, padding: 20, gap: 13, borderWidth: 1, borderColor: colors.line },
     modalTitle: { color: colors.ink, fontSize: 20, fontWeight: '800' },
     modalDescription: { color: colors.muted, lineHeight: 20 },
@@ -647,7 +730,7 @@ function buildStyles(colors: Palette) {
     modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 9 },
     modalSecondary: { justifyContent: 'center', paddingHorizontal: 13, minHeight: 44 },
     modalSecondaryText: { color: colors.muted, fontWeight: '700' },
-    modalPrimary: { minHeight: 44, backgroundColor: colors.danger, borderRadius: 5, paddingHorizontal: 13, justifyContent: 'center', alignItems: 'center' },
+    modalPrimary: { minHeight: 44, backgroundColor: colors.dangerDark, borderRadius: 5, paddingHorizontal: 13, justifyContent: 'center', alignItems: 'center' },
     modalPrimaryText: { color: '#fff', fontWeight: '800' },
     disabled: { opacity: 0.55 },
   });

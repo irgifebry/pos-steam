@@ -1,6 +1,8 @@
+import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { AnimatedPressable } from './AnimatedPressable';
 import { useMinuteTick } from '../lib/useMinuteTick';
+import { jakartaTime } from '../lib/format';
 import type { Order } from '../types';
 import { useTheme } from '../theme/ThemeContext';
 import { useStyles } from '../theme/useStyles';
@@ -11,7 +13,7 @@ function buildStatusInfo(colors: Palette): Record<Order['status'], { label: stri
     menunggu: { label: 'Menunggu', color: colors.warningDark, background: colors.warningSoft },
     proses: { label: 'Proses', color: colors.brandDark, background: colors.brandSoft },
     selesai: { label: 'Selesai', color: colors.successDark, background: colors.successSoft },
-    paid: { label: 'Selesai', color: colors.successDark, background: colors.successSoft },
+    paid: { label: 'Lunas', color: colors.successDark, background: colors.successSoft },
     dibatalkan: { label: 'Dibatalkan', color: colors.dangerDark, background: colors.dangerSoft },
   };
 }
@@ -22,7 +24,7 @@ function elapsedSince(date: string) {
   return `${Math.floor(minutes / 60)}j ${minutes % 60}m`;
 }
 
-export function QueueCard({
+export const QueueCard = memo(function QueueCard({
   order,
   onStart,
   onFinish,
@@ -86,7 +88,7 @@ export function QueueCard({
       <Text style={styles.time}>
         {order.status === 'proses'
           ? `Berjalan ${elapsed}`
-          : `Masuk ${new Date(order.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`}
+          : `Masuk ${jakartaTime(order.createdAt)}`}
       </Text>
       {order.status === 'menunggu' && (
         <View style={styles.actions}>
@@ -118,7 +120,7 @@ export function QueueCard({
       )}
     </View>
   );
-}
+});
 
 function buildStyles(colors: Palette) {
   return StyleSheet.create({
@@ -143,11 +145,11 @@ function buildStyles(colors: Palette) {
     car: { backgroundColor: colors.brandSoft, borderWidth: 1, borderColor: colors.line },
     vehicleText: { color: colors.muted, fontWeight: '700', fontSize: 11 },
     package: { color: colors.muted, fontSize: 14, fontWeight: '600' },
-    time: { color: colors.lightMuted, fontSize: 12 },
+    time: { color: colors.muted, fontSize: 12 },
     actions: { flexDirection: 'row', gap: 9, marginTop: 4 },
     action: { minHeight: 42, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 5, paddingHorizontal: 12 },
     primary: { backgroundColor: colors.brand },
-    primaryText: { color: '#fff', fontWeight: '800' },
+    primaryText: { color: colors.onBrand, fontWeight: '800' },
     cancel: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.dangerSoft },
     cancelText: { color: colors.danger, fontWeight: '800' },
     completed: { color: colors.successDark, fontWeight: '800', marginTop: 3 },
