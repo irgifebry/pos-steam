@@ -21,6 +21,8 @@ export interface Order {
   addons: OrderItem[]; payment: OrderPayment | null; paid: boolean; createdBy: string; createdByName: string;
   /** Order lokal yang belum/tengah disinkronkan ke server. */
   offline?: boolean;
+  /** Alasan sinkronisasi lokal gagal permanen (hanya order offline). */
+  syncError?: string;
 }
 export interface OrderCancel { reason: string }
 export interface CashShift { id: string; date: string; openedBy: string; openedByName: string; openingCash: number; closedBy: string | null; closedByName: string | null; closingCash: number | null; expectedCash: number | null; difference: number | null; note: string; openedAt: string; closedAt: string | null }
@@ -29,7 +31,6 @@ export interface Reports { from: string; to: string; totalOrders?: number; omzet
 
 export interface OrderPaymentInput { method: 'tunai' | 'transfer'; cashReceived?: number; bankId?: string; referenceNo?: string; proofUrl?: string }
 export interface OrderCreate { clientId?: string; vehicleType: VehicleType; packageId: string; addons?: Array<{ addonId: string; qty: number }>; customerName?: string; customerPhone?: string; vehicleName?: string; plate?: string; discount?: number; royalty?: boolean; ojol?: boolean; payment?: OrderPaymentInput }
-export interface ApiErrorPayload { code: string; message: string }
 export type SyncItem =
   | { type: 'order.create'; clientId: string; payload: OrderCreate }
   | { type: 'order.status'; orderId: string; payload: { status: 'proses' | 'selesai' } }

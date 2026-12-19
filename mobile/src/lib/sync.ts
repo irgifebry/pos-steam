@@ -35,6 +35,13 @@ const TERMINAL_ACTION_ERRORS = new Set(['ALREADY_PAID', 'INVALID_STATUS']);
 
 export type FlushResult = { synced: number; failed: number; pending: number };
 
+// Kontrak batch server (zod) hanya mengenal type/clientId/orderId/payload
+// untuk status/payment dan akan membuang field tak dikenal, jadi
+// operationId lokal TIDAK ikut ke wire. Sebagai gantinya flush menjamin
+// paling banyak sekali kirim per flush: item hanya dihapus dari outbox
+// setelah hasil batch-nya terkonfirmasi pada flush yang sama, sebelum
+// ronde berikutnya membaca ulang outbox. Duplikat lintas-restart tetap
+// ditangani server lewat error terminal ALREADY_PAID/INVALID_STATUS.
 function toSyncItem(item: OutboxItem): SyncItem {
   if (item.type === 'order.create') {
     return { type: 'order.create', clientId: item.clientId, payload: item.payload };
@@ -129,8 +136,10 @@ export async function queueOfflineStatus(
     : await currentOwnership();
   const nextStatus = status === 'selesai' && order.paid ? 'paid' : status;
   await updateOfflineOrder(clientId, { status: nextStatus });
+  const operation = operationId('status');
   await enqueueOutbox({
-    id: operationId('status'),
+    id: operation,
+    operationId: operation,
     type: 'order.status',
     orderId: order.serverOrderId ?? clientId,
     payload: { status },
@@ -155,8 +164,10 @@ export async function queueOfflinePayment(
     payment,
     status: order.status === 'selesai' ? 'paid' : order.status,
   });
+  const operation = operationId('payment');
   await enqueueOutbox({
-    id: operationId('payment'),
+    id: operation,
+    operationId: operation,
     type: 'order.payment',
     orderId: order.serverOrderId ?? clientId,
     payload: payment,
@@ -233,27 +244,48 @@ export async function flushOutbox(): Promise<FlushResult> {
         )
         .slice(0, 50);
 
+      const justCreated = new Set<string>();
       if (creates.length > 0) {
         const response = await api.sync.batch(creates.map(toSyncItem));
+        // Pasangkan hasil ke item terkirim lewat clientId (bukan indeks):
+        // hasil yang urutannya berubah tidak boleh salah alamat.
+        const usedResults = new Set<number>();
+        const findCreateResult = (clientId: string) =>
+          response.results.findIndex(
+            (candidate, index) =>
+              !usedResults.has(index) &&
+              candidate.type === 'order.create' &&
+              candidate.clientId === clientId,
+          );
         const removeIds: string[] = [];
-        for (let index = 0; index < creates.length; index += 1) {
-          const item = creates[index];
-          const result = response.results[index];
+        for (const item of creates) {
+          const resultIndex = findCreateResult(item.clientId);
+          const result = resultIndex >= 0 ? response.results[resultIndex] : undefined;
+          if (resultIndex >= 0) usedResults.add(resultIndex);
           if (result?.success && result.orderId) {
             await rewriteOutboxOrderId(item.clientId, result.orderId);
             await updateOfflineOrder(item.clientId, {
               serverOrderId: result.orderId,
               syncError: undefined,
             });
+            justCreated.add(result.orderId);
             removeIds.push(item.id);
             synced += 1;
             progressed = true;
           } else if (result?.error && PERMANENT_CREATE_ERRORS.has(result.error.code)) {
+            // Create gagal permanen: tandai order, buang aksi dependennya
+            // agar tidak terkunci menunggu create yang tidak akan pernah
+            // ada, lalu tampilkan syncError untuk dibuang manual pengguna.
             await updateOfflineOrder(item.clientId, { syncError: result.error.message });
+            const dependentIds = (await listOutbox())
+              .filter((queued) => queued.type !== 'order.create' && queued.orderId === item.clientId)
+              .map((queued) => queued.id);
+            if (dependentIds.length > 0) await removeOutbox(dependentIds);
             removeIds.push(item.id);
             failed += 1;
             progressed = true;
           } else {
+            // Termasuk hasil yang tidak ada pasangannya: gagal, tetap antre.
             await updateOfflineOrder(item.clientId, {
               syncError: result?.error?.message ?? 'Gagal sinkron',
             });
@@ -275,25 +307,40 @@ export async function flushOutbox(): Promise<FlushResult> {
       );
       const actions = afterCreates
         .filter(
-          (item) =>
+          (item): item is Exclude<OutboxItem, { type: 'order.create' }> =>
             item.type !== 'order.create' && isOwnedBy(item, owner) && !waiting.has(item.orderId),
         )
         .slice(0, 50);
 
       if (actions.length > 0) {
         const response = await api.sync.batch(actions.map(toSyncItem));
+        // Pasangkan lewat type+orderId, konsumsi tiap hasil satu kali agar
+        // aksi beruntun untuk order yang sama tidak tertukar.
+        const usedResults = new Set<number>();
         const removeIds: string[] = [];
-        for (let index = 0; index < actions.length; index += 1) {
-          const result = response.results[index];
+        for (const item of actions) {
+          const resultIndex = response.results.findIndex(
+            (candidate, index) =>
+              !usedResults.has(index) &&
+              candidate.type === item.type &&
+              candidate.orderId === item.orderId,
+          );
+          const result = resultIndex >= 0 ? response.results[resultIndex] : undefined;
+          if (resultIndex >= 0) usedResults.add(resultIndex);
           if (result?.success) {
-            removeIds.push(actions[index].id);
+            removeIds.push(item.id);
             synced += 1;
             progressed = true;
           } else if (result?.error && TERMINAL_ACTION_ERRORS.has(result.error.code)) {
-            removeIds.push(actions[index].id);
+            removeIds.push(item.id);
             failed += 1;
             progressed = true;
+          } else if (result?.error?.code === 'NOT_FOUND' && justCreated.has(item.orderId)) {
+            // Order baru dibuat pada flush ini belum terlihat server untuk
+            // aksi ini: retryable, bukan terminal, tetap antre.
+            failed += 1;
           } else {
+            // Gagal sementara atau tanpa hasil pasangan: tetap antre.
             failed += 1;
           }
         }
@@ -363,5 +410,6 @@ export function toOrderView(order: OfflineOrder): Order {
     createdBy: 'offline',
     createdByName: 'Mode Offline',
     offline: true,
+    syncError: order.syncError,
   };
 }

@@ -8,7 +8,17 @@ let timer: ReturnType<typeof setInterval> | null = null;
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   if (!timer) {
-    timer = setInterval(() => listeners.forEach((notify) => notify()), 60_000);
+    timer = setInterval(
+      () =>
+        listeners.forEach((notify) => {
+          try {
+            notify();
+          } catch {
+            // Listener yang gagal tidak boleh menghentikan tick bagi yang lain.
+          }
+        }),
+      60_000,
+    );
   }
   return () => {
     listeners.delete(listener);

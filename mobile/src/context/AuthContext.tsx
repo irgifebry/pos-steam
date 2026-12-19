@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, setUnauthorizedHandler } from '../lib/api';
 import { clearDataCache } from '../lib/data-cache';
 import { purgeOfflineData } from '../lib/offline';
@@ -14,7 +14,6 @@ type AuthContextValue = {
   isLoading: boolean;
   login: (email: string, passwordOrPin: string) => Promise<void>;
   logout: () => Promise<void>;
-  updateActiveOutlet: (outlet: Outlet) => void;
 };
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
@@ -30,6 +29,8 @@ async function clearSessionData(): Promise<void> {
 
 // Respons sign-in/get-session tidak membawa data outlet. Ambil dari endpoint
 // /api/outlets supaya header dan perhitungan pajak Kasir tidak memakai default.
+// 401 dipropagasikan: sesi baru saja ditolak dan handler global sudah
+// membersihkannya, jadi pemanggil tidak boleh menulis ulang sesi yang sama.
 async function resolveOutlet(result: AuthResponse): Promise<Outlet | null> {
   const fromResponse = result.activeOutlet ?? result.outlet;
   if (fromResponse) return fromResponse;
@@ -37,7 +38,9 @@ async function resolveOutlet(result: AuthResponse): Promise<Outlet | null> {
     const outlets = await api.outlets.list();
     if (!outlets.length) return null;
     return outlets.find((outlet) => outlet.id === result.user?.outletId) ?? outlets[0];
-  } catch {
+  } catch (err: unknown) {
+    const status = (err as { status?: number })?.status;
+    if (status === 401) throw err;
     return null;
   }
 }
@@ -47,36 +50,51 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
   const [session, setSessionState] = useState<Session | null>(null);
   const [activeOutlet, setActiveOutlet] = useState<Outlet | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  // Generasi sesi: dinaikkan pada login/logout/401 agar restore lama yang
+  // masih menunggu jaringan tidak menimpa sesi yang lebih baru.
+  const generationRef = useRef(0);
 
   // Semua request terautentikasi yang menerima 401 langsung logout, tanpa
   // menunggu layar pemanggil menangani errornya sendiri.
   useEffect(() => {
     setUnauthorizedHandler(async () => {
+      generationRef.current += 1;
       await clearSessionData();
       setSessionState(null);
       setUser(null);
       setActiveOutlet(null);
+      // Restore yang menunggu 401 ini menjadi basi sesudah kenaikan
+      // generasi; loading harus tetap berakhir agar login bisa tampil.
+      setIsLoading(false);
     });
     return () => setUnauthorizedHandler(null);
   }, []);
 
   useEffect(() => {
     let mounted = true;
+    const generation = generationRef.current;
+    const isCurrent = () => mounted && generationRef.current === generation;
     async function restoreSession() {
       try {
         const stored = await getSession();
-        if (!stored) return;
+        if (!isCurrent() || !stored) return;
         // Tampilkan UI dari cache lebih dulu agar tidak menunggu jaringan.
         const [cachedUser, cachedOutlet] = await Promise.all([getActiveUser(), getCachedOutlet()]);
-        if (mounted && cachedUser) {
+        if (!isCurrent()) return;
+        if (cachedUser) {
           setSessionState(stored);
           setUser(cachedUser);
           if (cachedOutlet) setActiveOutlet(cachedOutlet);
           setIsLoading(false);
         }
         const result = await api.auth.getSession() as AuthResponse | null;
+        if (!isCurrent()) return;
         if (!result?.user) {
           await clearSessionData();
+          if (!isCurrent()) return;
+          setSessionState(null);
+          setUser(null);
+          setActiveOutlet(null);
           return;
         }
         const restored: Session = {
@@ -84,25 +102,33 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
           token: result.token ?? result.session?.token ?? stored.token,
           cookie: result.cookie ?? result.session?.cookie ?? stored.cookie,
         };
-        const [, , outlet] = await Promise.all([
+        // Selesaikan outlet lebih dulu; bila sesi gugur di tengah (401),
+        // tidak ada penulisan sesi/user/outlet yang menghidupkannya kembali.
+        const outlet = await resolveOutlet(result);
+        if (!isCurrent()) return;
+        await Promise.all([
           setSession(restored),
           setActiveUser(result.user),
-          resolveOutlet(result),
         ]);
-        await setCachedOutlet(outlet);
-        if (mounted) {
-          setSessionState(restored);
-          setUser(result.user);
-          setActiveOutlet(outlet);
-        }
+        if (!isCurrent()) return;
+        if (outlet) await setCachedOutlet(outlet);
+        if (!isCurrent()) return;
+        setSessionState(restored);
+        setUser(result.user);
+        if (outlet) setActiveOutlet(outlet);
       } catch (err: unknown) {
         // Hanya hapus auth storage jika server memberikan status 401 Unauthorized
         const status = (err as { status?: number })?.status;
-        if (status === 401) {
+        if (status === 401 && isCurrent()) {
           await clearSessionData();
+          if (isCurrent()) {
+            setSessionState(null);
+            setUser(null);
+            setActiveOutlet(null);
+          }
         }
       } finally {
-        if (mounted) setIsLoading(false);
+        if (isCurrent()) setIsLoading(false);
       }
     }
     void restoreSession();
@@ -110,7 +136,9 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
   }, []);
 
   const login = useCallback(async (email: string, passwordOrPin: string) => {
+    const generation = ++generationRef.current;
     const result = await api.auth.login(email.trim(), passwordOrPin) as AuthResponse;
+    if (generationRef.current !== generation) return;
     const normalized: Session = {
       ...result,
       token: result.token ?? result.session?.token,
@@ -118,18 +146,24 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       expiresAt: result.expiresAt ?? result.session?.expiresAt,
     };
     if (!normalized.user) throw new Error('Data pengguna tidak ditemukan');
-    const [, , outlet] = await Promise.all([
+    // AuthContext pemilik tunggal persistensi sesi; simpan dulu agar
+    // request outlet berikutnya memakai token sesi baru.
+    await Promise.all([
       setSession(normalized),
       setActiveUser(normalized.user),
-      resolveOutlet(result),
     ]);
-    await setCachedOutlet(outlet);
+    if (generationRef.current !== generation) return;
+    const outlet = await resolveOutlet(result);
+    if (generationRef.current !== generation) return;
+    if (outlet) await setCachedOutlet(outlet);
+    if (generationRef.current !== generation) return;
     setSessionState(normalized);
     setUser(normalized.user);
     setActiveOutlet(outlet);
   }, []);
 
   const logout = useCallback(async () => {
+    generationRef.current += 1;
     try { await api.auth.logout(); } finally {
       await clearSessionData();
       setSessionState(null);
@@ -138,14 +172,9 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     }
   }, []);
 
-  const updateActiveOutlet = useCallback((outlet: Outlet) => {
-    setActiveOutlet(outlet);
-    void setCachedOutlet(outlet);
-  }, []);
-
   const value = useMemo(() => ({
-    user, session, activeOutlet, isAuthenticated: Boolean(user && session), isLoading, login, logout, updateActiveOutlet,
-  }), [user, session, activeOutlet, isLoading, login, logout, updateActiveOutlet]);
+    user, session, activeOutlet, isAuthenticated: Boolean(user && session), isLoading, login, logout,
+  }), [user, session, activeOutlet, isLoading, login, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

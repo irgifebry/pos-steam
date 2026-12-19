@@ -1,5 +1,5 @@
-import { clearAuthStorage, getBaseUrl, getSession, setActiveUser, setSession } from './storage';
-import type { Addon, Bank, CashShiftState, Order, OrderCancel, OrderCreate, OrderPaymentInput, OrderStatus, Outlet, Reports, ServicePackage, Session, SyncBatchResult, SyncItem, User } from '../types';
+import { getBaseUrl, getSession } from './storage';
+import type { Addon, Bank, CashShiftState, Order, OrderCancel, OrderCreate, OrderPaymentInput, OrderStatus, Outlet, Reports, Role, ServicePackage, Session, SyncBatchResult, SyncItem, User } from '../types';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); this.name = 'ApiError'; }
@@ -12,6 +12,36 @@ let unauthorizedHandler: UnauthorizedHandler | null = null;
 /** Didaftarkan AuthContext agar satu respons 401 langsung mengakhiri sesi. */
 export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
   unauthorizedHandler = handler;
+}
+
+/**
+ * Memanggil handler 401 global hanya bila token yang dipakai request yang
+ * ditolak masih token sesi yang tersimpan saat ini. 401 yang datang terlambat
+ * dari sesi lama tidak boleh menghapus sesi login baru. Handler ditunggu dan
+ * kegagalannya ditelan agar tidak menjadi unhandled rejection.
+ */
+export async function notifyUnauthorized(capturedToken?: string | null): Promise<void> {
+  if (!unauthorizedHandler) return;
+  if (capturedToken) {
+    try {
+      const current = await getSession();
+      if ((current?.token ?? null) !== capturedToken) return;
+    } catch {
+      // Storage tidak terbaca: jangan berisiko menghapus sesi yang mungkin baru.
+      return;
+    }
+  }
+  try {
+    await unauthorizedHandler();
+  } catch {
+    // Pembersihan sesi gagal tidak boleh menutupi error asli pemanggil.
+  }
+}
+
+function timeoutSignal(ms: number): AbortSignal | undefined {
+  return typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
+    ? AbortSignal.timeout(ms)
+    : undefined;
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -29,22 +59,54 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   // Better Auth validates Origin header; React Native doesn't send one automatically
   if (!headers.has('Origin')) headers.set('Origin', baseUrl);
   const session = auth ? await getSession() : null;
+  const requestToken = session?.token ?? null;
   if (session?.token) headers.set('Authorization', `Bearer ${session.token}`);
   if (session?.cookie) headers.set('Cookie', session.cookie);
   if (body !== undefined) headers.set('Content-Type', 'application/json');
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}${path}`, { ...init, headers, credentials: 'include', body: body === undefined ? undefined : JSON.stringify(body) });
-  } catch {
-    throw new ApiError(0, 'NETWORK_ERROR', 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.');
+    response = await fetch(`${baseUrl}${path}`, {
+      ...init,
+      // Signal pemanggil bila ada; selain itu timeout agar request tidak menggantung.
+      signal: init.signal ?? timeoutSignal(30_000),
+      headers,
+      credentials: 'include',
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (cause) {
+    const timedOut = cause instanceof Error && (cause.name === 'TimeoutError' || cause.name === 'AbortError');
+    throw new ApiError(
+      0,
+      'NETWORK_ERROR',
+      timedOut
+        ? 'Permintaan ke server kehabisan waktu. Periksa koneksi lalu coba lagi.'
+        : 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.',
+    );
   }
   if (response.status === 401 && auth) {
-    // Sesi ditolak server: bersihkan state auth sekali di AuthContext.
-    void unauthorizedHandler?.();
+    // Sesi ditolak server: bersihkan state auth sekali di AuthContext,
+    // kecuali token request ini sudah bukan token sesi saat ini.
+    await notifyUnauthorized(requestToken);
   }
   const text = response.status === 204 ? '' : await response.text();
   let data: unknown = null;
-  if (text) { try { data = JSON.parse(text); } catch { data = text; } }
+  let isPlainText = false;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = text;
+      isPlainText = true;
+    }
+  }
+  if (response.ok && isPlainText) {
+    // Semua endpoint API diharapkan JSON; plain-text 2xx bukan payload sah.
+    throw new ApiError(
+      response.status,
+      'INVALID_RESPONSE',
+      'Respons server tidak valid. Silakan coba lagi.',
+    );
+  }
   if (!response.ok) {
     let errorCode = 'HTTP_ERROR';
     let errorMessage = 'Terjadi kesalahan pada server';
@@ -64,7 +126,13 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     }
     throw new ApiError(response.status, errorCode, errorMessage);
   }
-  if (data && typeof data === 'object' && 'data' in data) return (data as { data: T }).data;
+  // Endpoint backend membungkus payload dalam { data }; pertahankan unwrap
+  // ini karena pemanggil yang ada bergantung padanya. JSON tidak pernah
+  // menghasilkan undefined, jadi penjaga ini hanya untuk keamanan tipe.
+  if (data && typeof data === 'object' && 'data' in data) {
+    const unwrapped = (data as { data: T }).data;
+    if (unwrapped !== undefined) return unwrapped;
+  }
   return data as T;
 }
 /** Error jaringan (bukan penolakan validasi/auth) yang aman untuk diantrekan. */
@@ -84,19 +152,17 @@ export const api = {
   auth: {
     login: async (email: string, password: string): Promise<Session> => {
       const result = await request<Session & { token?: string; session?: { token?: string; cookie?: string; expiresAt?: string } }>('/api/auth/sign-in/email', { ...json('POST', { email, password }), auth: false });
-      const normalized: Session = {
+      // Persistensi sesi dimiliki tunggal oleh AuthContext; lapisan ini
+      // hanya menormalisasi respons agar tidak ada penulisan ganda.
+      return {
         ...result,
         token: result.token ?? result.session?.token,
         cookie: result.cookie ?? result.session?.cookie,
         expiresAt: result.expiresAt ?? result.session?.expiresAt,
       };
-      await setSession(normalized);
-      await setActiveUser(normalized.user);
-      return normalized;
     },
     getSession: () => request<Session & { session?: { token?: string; cookie?: string } } | null>('/api/auth/get-session'),
-    session: () => request<Session & { session?: { token?: string; cookie?: string } } | null>('/api/auth/get-session'),
-    logout: async () => { try { await request<void>('/api/auth/sign-out', json('POST', {})); } finally { await clearAuthStorage(); } },
+    logout: () => request<void>('/api/auth/sign-out', json('POST', {})),
   },
   packages: {
     list: async (params: { vehicleType?: string; active?: boolean } = {}) => {
@@ -166,9 +232,9 @@ export const api = {
   },
   users: {
     list: (includeInactive = false) => request<User[]>(`/api/users?includeInactive=${includeInactive}`),
-    create: (body: { name: string; email: string; role: string; phone: string; password: string; active: boolean }) =>
+    create: (body: { name: string; email: string; role: Role; phone: string; password: string; active: boolean }) =>
       request<User>('/api/users', json('POST', body)),
-    update: (id: string, body: { name?: string; email?: string; role?: string; phone?: string }) =>
+    update: (id: string, body: { name?: string; email?: string; role?: Role; phone?: string }) =>
       request<User>(`/api/users/${encodeURIComponent(id)}`, json('PATCH', body)),
     setActive: (id: string, active: boolean) =>
       request<User>(`/api/users/${encodeURIComponent(id)}/active`, json('POST', { active })),

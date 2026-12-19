@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { ApiError, notifyUnauthorized } from './api';
 import { getBaseUrl, getSession } from './storage';
 
 export type ReportExportType = 'transactions' | 'paket' | 'addon' | 'payment-method' | 'cash';
@@ -43,6 +44,13 @@ async function errorMessage(response: Response): Promise<string> {
 /** Mengunduh laporan Excel dari backend dan mengembalikan info file hasil unduhan. */
 export async function downloadReportExcel(type: ReportExportType, from: string, to: string): Promise<ExportResult> {
   const baseUrl = (await getBaseUrl()).replace(/\/$/, '');
+  if (!baseUrl) {
+    throw new ApiError(
+      0,
+      'CONFIG_ERROR',
+      'Alamat server belum dikonfigurasi. Isi EXPO_PUBLIC_API_BASE_URL pada build.',
+    );
+  }
   const params = new URLSearchParams({ type, from, to });
   const headers = new Headers();
   headers.set('Accept', EXCEL_MIME);
@@ -51,10 +59,29 @@ export async function downloadReportExcel(type: ReportExportType, from: string, 
   if (session?.token) headers.set('Authorization', `Bearer ${session.token}`);
   if (session?.cookie) headers.set('Cookie', session.cookie);
 
-  const response = await fetch(`${baseUrl}/api/reports/export.xlsx?${params.toString()}`, {
-    headers,
-    credentials: 'include',
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/api/reports/export.xlsx?${params.toString()}`, {
+      headers,
+      credentials: 'include',
+      signal: typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
+        ? AbortSignal.timeout(60_000)
+        : undefined,
+    });
+  } catch (cause) {
+    const timedOut = cause instanceof Error && (cause.name === 'TimeoutError' || cause.name === 'AbortError');
+    throw new ApiError(
+      0,
+      'NETWORK_ERROR',
+      timedOut
+        ? 'Permintaan ke server kehabisan waktu. Periksa koneksi lalu coba lagi.'
+        : 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.',
+    );
+  }
+  if (response.status === 401) {
+    // Jalur logout global yang sama dengan api.ts (terikat token sesi ini).
+    await notifyUnauthorized(session?.token ?? null);
+  }
   if (!response.ok) throw new Error(await errorMessage(response));
 
   const fileName = fileNameFor(type, from, to);
@@ -91,7 +118,8 @@ function webFile(result: ExportResult): File {
 /** Membuka file Excel hasil export dengan aplikasi bawaan perangkat. */
 export async function openExportedFile(result: ExportResult): Promise<void> {
   if (Platform.OS === 'web') {
-    const url = URL.createObjectURL(result.blob!);
+    if (!result.blob) throw new Error('File hasil unduhan tidak tersedia.');
+    const url = URL.createObjectURL(result.blob);
     const opened = window.open(url, '_blank', 'noopener,noreferrer');
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
     if (!opened) throw new Error('Browser memblokir pembukaan file. Izinkan pop-up untuk situs ini.');

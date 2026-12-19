@@ -16,6 +16,9 @@ export type OutboxItem =
     }
   | {
       id: string;
+      // Id operasi lokal unik (disimpan hanya di perangkat; kontrak sync
+      // server tidak membawanya — lihat catatan di sync.ts).
+      operationId?: string;
       type: 'order.status';
       orderId: string;
       payload: { status: 'proses' | 'selesai' };
@@ -25,6 +28,7 @@ export type OutboxItem =
     }
   | {
       id: string;
+      operationId?: string;
       type: 'order.payment';
       orderId: string;
       payload: OrderPaymentInput;
@@ -65,13 +69,22 @@ function serialize<T>(task: () => Promise<T>): Promise<T> {
 }
 
 async function readJson<T>(key: string): Promise<T[]> {
-  const raw = await AsyncStorage.getItem(key);
+  let raw: string | null;
+  try {
+    raw = await AsyncStorage.getItem(key);
+  } catch {
+    return [];
+  }
   if (!raw) return [];
   try {
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as T[]) : [];
   } catch {
-    await AsyncStorage.removeItem(key);
+    try {
+      await AsyncStorage.removeItem(key);
+    } catch {
+      // Gagal membersihkan entry rusak tidak boleh mengganggu antrean.
+    }
     return [];
   }
 }

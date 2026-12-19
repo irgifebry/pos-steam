@@ -28,12 +28,14 @@ export function QueueCard({
   onFinish,
   onCancel,
   onPay,
+  onDiscard,
 }: {
   order: Order;
   onStart: (order: Order) => void;
   onFinish: (order: Order) => void;
   onCancel: (order: Order) => void;
   onPay?: (order: Order) => void;
+  onDiscard?: (order: Order) => void;
 }) {
   const { colors } = useTheme();
   const styles = useStyles(buildStyles);
@@ -69,6 +71,18 @@ export function QueueCard({
         </View>
       </View>
       <Text style={styles.package}>{order.packageName}</Text>
+      {!!order.syncError && (
+        <View style={styles.syncErrorBox}>
+          <Text accessibilityRole="alert" style={styles.syncErrorText}>
+            Gagal sinkron: {order.syncError}
+          </Text>
+          {onDiscard && (
+            <AnimatedPressable accessibilityRole="button" onPress={() => onDiscard(order)} style={styles.discardButton}>
+              <Text style={styles.discardText}>Hapus antrean ini</Text>
+            </AnimatedPressable>
+          )}
+        </View>
+      )}
       <Text style={styles.time}>
         {order.status === 'proses'
           ? `Berjalan ${elapsed}`
@@ -137,5 +151,9 @@ function buildStyles(colors: Palette) {
     cancel: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.dangerSoft },
     cancelText: { color: colors.danger, fontWeight: '800' },
     completed: { color: colors.successDark, fontWeight: '800', marginTop: 3 },
+    syncErrorBox: { backgroundColor: colors.dangerSoft, borderRadius: 5, padding: 10, gap: 8 },
+    syncErrorText: { color: colors.dangerDark, fontSize: 12, lineHeight: 17 },
+    discardButton: { minHeight: 38, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.danger, borderRadius: 5, paddingHorizontal: 12 },
+    discardText: { color: colors.dangerDark, fontWeight: '800', fontSize: 12 },
   });
 }

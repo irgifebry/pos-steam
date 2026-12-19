@@ -80,7 +80,7 @@ export function KasirScreen() {
     }
     const cacheKey = `master:${activeOutlet?.id ?? 'global'}`;
     const cached = await getCachedData<{ packages: ServicePackage[]; addons: Addon[] }>(cacheKey);
-    if (cached) {
+    if (cached && Array.isArray(cached.packages) && Array.isArray(cached.addons)) {
       setPackages(cached.packages);
       setAddons(cached.addons);
       setLoading(false);

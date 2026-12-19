@@ -196,6 +196,54 @@ describe('outbox offline', () => {
     expect(await listOutbox()).toHaveLength(1);
   });
 
+  it('create gagal permanen menandai syncError dan membuang aksi dependen', async () => {
+    await queueOfflineOrder({ clientId: 'client-1', payload, ...snapshot });
+    await queueOfflineStatus('client-1', 'proses');
+    await queueOfflinePayment('client-1', { method: 'tunai', cashReceived: 25000 });
+    batch.mockResolvedValueOnce({
+      processed: 1,
+      results: [
+        {
+          type: 'order.create',
+          clientId: 'client-1',
+          success: false,
+          error: { code: 'VALIDATION_ERROR', message: 'Paket tidak ditemukan' },
+        },
+      ],
+    });
+
+    const result = await flushOutbox();
+
+    expect(result.failed).toBeGreaterThanOrEqual(1);
+    expect(batch).toHaveBeenCalledTimes(1);
+    expect(await listOutbox()).toHaveLength(0);
+    const orders = await listOfflineOrders();
+    expect(orders).toHaveLength(1);
+    expect(orders[0]).toMatchObject({ clientId: 'client-1', syncError: 'Paket tidak ditemukan' });
+  });
+
+  it('memasangkan hasil create lewat clientId, bukan urutan', async () => {
+    await queueOfflineOrder({ clientId: 'client-1', payload, ...snapshot });
+    await queueOfflineOrder({
+      clientId: 'client-2',
+      payload: { ...payload, clientId: 'client-2' },
+      ...snapshot,
+    });
+    batch.mockResolvedValueOnce({
+      processed: 2,
+      results: [
+        { type: 'order.create', clientId: 'client-2', orderId: 'server-2', success: true },
+        { type: 'order.create', clientId: 'client-1', orderId: 'server-1', success: true },
+      ],
+    });
+
+    const result = await flushOutbox();
+
+    expect(result.synced).toBe(2);
+    expect(await listOutbox()).toHaveLength(0);
+    expect(await listOfflineOrders()).toHaveLength(0);
+  });
+
   it('purgeOfflineData menghapus outbox dan order offline', async () => {
     await queueOfflineOrder({ clientId: 'client-1', payload, ...snapshot });
     await queueOfflineStatus('client-1', 'proses');

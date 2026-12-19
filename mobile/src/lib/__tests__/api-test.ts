@@ -1,4 +1,5 @@
 import { api, ApiError, setUnauthorizedHandler } from '../api';
+import { getSession } from '../storage';
 
 jest.mock('../storage', () => ({
   getBaseUrl: jest.fn(async () => 'http://api.test'),
@@ -49,6 +50,38 @@ describe('penanganan 401', () => {
 
     await expect(api.auth.login('salah@uji.test', '123456')).rejects.toBeInstanceOf(ApiError);
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('tidak memanggil handler untuk 401 dari token sesi lama', async () => {
+    const handler = jest.fn();
+    setUnauthorizedHandler(handler);
+    const sessionMock = getSession as jest.Mock;
+    sessionMock
+      .mockResolvedValueOnce({
+        user: { id: 'u1' },
+        token: 'token-lama',
+      })
+      .mockResolvedValueOnce({
+        user: { id: 'u2' },
+        token: 'token-baru',
+      });
+    fetchMock.mockResolvedValue(unauthorizedResponse());
+
+    await expect(api.request('/api/private')).rejects.toBeInstanceOf(ApiError);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('menolak body 2xx non-JSON sebagai INVALID_RESPONSE', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => 'OK',
+    } as unknown as Response);
+
+    await expect(api.request('/api/private')).rejects.toMatchObject({
+      status: 200,
+      code: 'INVALID_RESPONSE',
+    });
   });
 
   it('mengubah kegagalan jaringan menjadi ApiError yang bisa diantrekan', async () => {

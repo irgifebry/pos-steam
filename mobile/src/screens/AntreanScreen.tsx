@@ -186,7 +186,7 @@ export function AntreanScreen() {
       void syncPending();
       void (async () => {
         const cached = await getCachedData<Bank[]>('banks');
-        if (cached) setBanks(cached);
+        if (cached && Array.isArray(cached)) setBanks(cached);
         try {
           const fresh = await api.banks.list();
           setBanks(fresh);
@@ -227,6 +227,12 @@ export function AntreanScreen() {
           : orders;
     return [...pending, ...source.filter(matchesVehicle)];
   }, [orders, cancelledOrders, finishedOrders, activeStatus, vehicleType, offlineViews]);
+
+  const discardFailedOrder = async (order: Order) => {
+    const local = offlineOrders.find((item) => item.clientId === order.id);
+    await discardOfflineOrder(order.id, local?.serverOrderId);
+    await refreshOffline();
+  };
 
   const runStatus = async (order: Order, status: Extract<OrderStatus, 'proses' | 'selesai'>) => {
     try {
@@ -388,6 +394,7 @@ export function AntreanScreen() {
               setCancelReason('');
             }}
             onPay={(order) => setPayTarget(order)}
+            onDiscard={(order) => void discardFailedOrder(order)}
           />
         )}
         ItemSeparatorComponent={() => <View style={{ height: 10 }} />}

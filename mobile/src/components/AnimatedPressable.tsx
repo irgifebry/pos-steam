@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { cubicBezier, useReducedMotion } from 'react-native-reanimated';
+import Animated, { cubicBezier } from 'react-native-reanimated';
+import { useReducedMotionFlag } from '../lib/motion';
 
 type AnimatedPressableProps = Omit<PressableProps, 'style' | 'children'> & {
   style?: StyleProp<ViewStyle>;
@@ -43,7 +44,7 @@ const LAYOUT_KEYS = [
  */
 export function AnimatedPressable({ style, children, onPressIn, onPressOut, ...rest }: AnimatedPressableProps) {
   const [pressed, setPressed] = useState(false);
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotionFlag();
   const flat = StyleSheet.flatten(style) ?? {};
   const outerStyle: Record<string, unknown> = {};
   for (const key of LAYOUT_KEYS) {

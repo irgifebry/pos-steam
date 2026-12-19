@@ -35,55 +35,65 @@ async function secureSet(key: string, value: string | null): Promise<boolean> {
 }
 
 // Base URL dari environment. Tidak ada alamat produksi yang di-hardcode:
-// build tanpa EXPO_PUBLIC_API_BASE_URL harus terlihat gagal, bukan diam-diam
-// menembak deployment milik orang lain.
-const ENV_BASE_URL = (process.env.EXPO_PUBLIC_API_BASE_URL ?? '')
-  .trim()
-  .replace(/\/+$/, '');
-const DEV_FALLBACK_BASE_URL = (process.env.EXPO_PUBLIC_DEV_API_BASE_URL ?? '')
-  .trim()
-  .replace(/\/+$/, '');
-
-// Alamat server backend embedded (otomatis menyesuaikan host IP Expo)
-export function getEmbeddedBaseUrl(): string {
-  if (ENV_BASE_URL) return ENV_BASE_URL;
-
-  // Ambil host IP dari Expo saat dibuka via Expo Go di HP atau simulator
-  const hostUri =
-    Constants.expoConfig?.hostUri ||
-    (Constants as unknown as { manifest2?: { extra?: { expoGo?: { debuggerHost?: string } } } })?.manifest2?.extra?.expoGo?.debuggerHost ||
-    (Constants as unknown as { manifest?: { debuggerHost?: string } })?.manifest?.debuggerHost;
-
-  if (hostUri) {
-    const ip = hostUri.split(':')[0];
-    if (ip && ip !== 'localhost' && ip !== '127.0.0.1') {
-      return `http://${ip}:3001`;
-    }
-  }
-
-  // Fallback dev bisa diatur lewat env; localhost hanya berguna di web/simulator.
-  return DEV_FALLBACK_BASE_URL || 'http://localhost:3001';
-}
-
-export const EMBEDDED_BASE_URL = getEmbeddedBaseUrl();
+// build tanpa EXPO_PUBLIC_API_BASE_URL harus terlihat gagal ('' sehingga
+// request() melempar CONFIG_ERROR), bukan diam-diam menembak localhost.
+const trimBaseUrl = (value: string | undefined): string =>
+  (value ?? '').trim().replace(/\/+$/, '');
 
 export async function getBaseUrl(): Promise<string> {
-  if (ENV_BASE_URL) return ENV_BASE_URL;
+  const prodBaseUrl = trimBaseUrl(process.env.EXPO_PUBLIC_API_BASE_URL);
+  if (prodBaseUrl) return prodBaseUrl;
 
-  // Di web preview, pakai localhost supaya cookie session SameSite=Lax ikut terkirim
-  // (host berbeda di HP/native sudah ditangani getEmbeddedBaseUrl).
-  if (Platform.OS === 'web') return 'http://localhost:3001';
-  return getEmbeddedBaseUrl();
+  // Fallback dev eksplisit (termasuk nama lama dari .env.sample) selalu
+  // didahulukan agar setup LAN `__DEV__` yang ada tetap bekerja.
+  const devBaseUrl =
+    trimBaseUrl(process.env.EXPO_PUBLIC_DEV_API_BASE_URL) ||
+    trimBaseUrl(process.env.EXPO_PUBLIC_DEV_API_URL);
+  if (devBaseUrl) return devBaseUrl;
+
+  if (Platform.OS === 'web') {
+    // Localhost hanya aman di web dev (cookie SameSite=Lax ikut terkirim).
+    return __DEV__ ? 'http://localhost:3001' : '';
+  }
+
+  if (__DEV__) {
+    // Ambil host IP dari Expo saat dibuka via Expo Go di HP atau simulator.
+    const hostUri =
+      Constants.expoConfig?.hostUri ||
+      (Constants as unknown as { manifest2?: { extra?: { expoGo?: { debuggerHost?: string } } } })?.manifest2?.extra?.expoGo?.debuggerHost ||
+      (Constants as unknown as { manifest?: { debuggerHost?: string } })?.manifest?.debuggerHost;
+    const ip = hostUri?.split(':')[0];
+    if (ip) return `http://${ip}:3001`;
+  }
+
+  return '';
+}
+
+async function removeKeyQuietly(key: string): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(key);
+  } catch {
+    // Storage gagal bersifat best-effort untuk pembersihan cache rusak.
+  }
 }
 
 export async function getSession(): Promise<Session | null> {
-  const value = await AsyncStorage.getItem(KEYS.session);
+  let value: string | null;
+  try {
+    value = await AsyncStorage.getItem(KEYS.session);
+  } catch {
+    return null;
+  }
   if (!value) return null;
   let parsed: Session;
   try {
     parsed = JSON.parse(value) as Session;
   } catch {
-    await AsyncStorage.removeItem(KEYS.session);
+    await removeKeyQuietly(KEYS.session);
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    await removeKeyQuietly(KEYS.session);
     return null;
   }
 
@@ -126,12 +136,22 @@ export async function setSession(session: Session | null): Promise<void> {
 }
 
 export async function getActiveUser(): Promise<User | null> {
-  const value = await AsyncStorage.getItem(KEYS.user);
+  let value: string | null;
+  try {
+    value = await AsyncStorage.getItem(KEYS.user);
+  } catch {
+    return null;
+  }
   if (!value) return null;
   try {
-    return JSON.parse(value) as User;
+    const parsed = JSON.parse(value) as User;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      await removeKeyQuietly(KEYS.user);
+      return null;
+    }
+    return parsed;
   } catch {
-    await AsyncStorage.removeItem(KEYS.user);
+    await removeKeyQuietly(KEYS.user);
     return null;
   }
 }
@@ -142,12 +162,22 @@ export async function setActiveUser(user: User | null): Promise<void> {
 }
 
 export async function getCachedOutlet(): Promise<Outlet | null> {
-  const value = await AsyncStorage.getItem(KEYS.outlet);
+  let value: string | null;
+  try {
+    value = await AsyncStorage.getItem(KEYS.outlet);
+  } catch {
+    return null;
+  }
   if (!value) return null;
   try {
-    return JSON.parse(value) as Outlet;
+    const parsed = JSON.parse(value) as Outlet;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      await removeKeyQuietly(KEYS.outlet);
+      return null;
+    }
+    return parsed;
   } catch {
-    await AsyncStorage.removeItem(KEYS.outlet);
+    await removeKeyQuietly(KEYS.outlet);
     return null;
   }
 }
