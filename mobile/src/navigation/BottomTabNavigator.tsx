@@ -88,8 +88,20 @@ function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBar
   // bukan di setiap render (mis. saat hover/press).
   const panResponder = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => false,
-    onMoveShouldSetPanResponder: (event, gestureState) =>
-      !reduced && event.nativeEvent.timestamp - touchStartSv.get() >= 350 && Math.abs(gestureState.dx) > 8,
+    // onTouchStart tidak terpicu mouse di web. Capture dipanggil untuk sentuhan
+    // maupun mouse, jadi waktu mulai tahan dicatat di sini.
+    onStartShouldSetPanResponderCapture: (event) => {
+      touchStartSv.set(event.nativeEvent.timestamp);
+      return false;
+    },
+    onMoveShouldSetPanResponder: (event, gestureState) => {
+      if (reduced) return false;
+      const stamp = event.nativeEvent.timestamp;
+      // Fallback bila capture tidak terpanggil: gerakan pertama jadi baseline,
+      // sehingga tahan 350ms tetap dihitung sejak gerakan itu.
+      if (!touchStartSv.get()) touchStartSv.set(stamp);
+      return stamp - touchStartSv.get() >= 350 && Math.abs(gestureState.dx) > 8;
+    },
     onPanResponderGrant: () => {
       dragStartSv.set(focusedPillX);
     },
@@ -97,6 +109,7 @@ function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBar
       pillX.set(Math.min(maxPillX, Math.max(minPillX, dragStartSv.get() + gestureState.dx)));
     },
     onPanResponderRelease: (_event, gestureState) => {
+      touchStartSv.set(0);
       const clamped = Math.min(maxPillX, Math.max(minPillX, dragStartSv.get() + gestureState.dx));
       const centerX = clamped + focusedPillW / 2 + gestureState.vx * 0.12;
       let nearest = state.index;
@@ -120,6 +133,7 @@ function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBar
       }
     },
     onPanResponderTerminate: () => {
+      touchStartSv.set(0);
       pillX.set(withTiming(focusedPillX, { duration: 220, easing: EASE_OUT }));
     },
   }), [reduced, pillX, dragStartSv, touchStartSv, focusedPillX, focusedPillW, minPillX, maxPillX, state, layouts, navigation]);
@@ -127,12 +141,12 @@ function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBar
   return (
     <View
       {...panResponder.panHandlers}
-      onTouchStart={(event) => {
-        touchStartSv.set(event.nativeEvent.timestamp);
-      }}
-      style={[styles.bar, { bottom: floatingTabBarBottom(insets.bottom), borderColor: colors.line, backgroundColor: colors.tabBarBg, shadowColor: colors.night }]}
+      style={[styles.bar, { bottom: floatingTabBarBottom(insets.bottom), backgroundColor: colors.tabBarBg, shadowColor: colors.night }]}
       onLayout={(event) => reportHeight?.(event.nativeEvent.layout.height)}
     >
+      {/* Border digambar di lapisan dalam: borderWidth pada bar menggeser origin
+          pill absolute 1px sehingga jarak kiri/atas 9 dan kanan/bawah 7. */}
+      <View pointerEvents="none" style={[styles.barBorder, { borderColor: colors.line }]} />
       <Animated.View style={[styles.pill, { backgroundColor: colors.brandSoft }, pillStyle]} />
       {state.routes.map((route, index) => {
         const { options } = descriptors[route.key];
@@ -174,7 +188,8 @@ function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBar
                     <View
                       style={[
                         styles.pill,
-                        { left: 8, top: 1, width: Math.max(layout.width - 16, 0), backgroundColor: colors.brandSoft, opacity: 0.55 },
+                        // top 2 = pill aktif (top 8) dikurangi padding vertikal bar (6).
+                        { left: 8, top: 2, width: Math.max(layout.width - 16, 0), backgroundColor: colors.brandSoft, opacity: 0.55 },
                       ]}
                     />
                   ) : null}
@@ -238,12 +253,20 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 6,
     borderRadius: FLOATING_TAB_BAR_HEIGHT / 2,
-    borderWidth: 1,
     elevation: 12,
     shadowOpacity: 0.16,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 },
     flexDirection: 'row',
+  },
+  barBorder: {
+    position: 'absolute',
+    start: 0,
+    end: 0,
+    top: 0,
+    bottom: 0,
+    borderWidth: 1,
+    borderRadius: FLOATING_TAB_BAR_HEIGHT / 2,
   },
   pill: {
     position: 'absolute',

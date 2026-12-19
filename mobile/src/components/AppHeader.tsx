@@ -1,9 +1,15 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useReducer } from 'react';
+import { AppState, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
+import { useMinuteTick } from '../lib/useMinuteTick';
 import { useStyles } from '../theme/useStyles';
 import type { Palette } from '../theme/palettes';
+import type { Role } from '../types';
 import { KyaneLogo } from './KyaneLogo';
+
+const LOGO_SIZE = { width: 92, height: 46 } as const;
+const ROLE_LABELS: Record<Role, string> = { admin: 'Admin' };
 
 function getGreeting(): string {
   const hour = new Date().getHours();
@@ -13,12 +19,27 @@ function getGreeting(): string {
   return 'Selamat malam';
 }
 
+/** Sapaan dihitung ulang tiap menit dan saat app kembali aktif, bukan sekali saat render. */
+function useGreeting(): string {
+  useMinuteTick();
+  const [, bump] = useReducer((value: number) => value + 1, 0);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') bump();
+    });
+    return () => subscription.remove();
+  }, []);
+  return getGreeting();
+}
+
 export function AppHeader() {
   const insets = useSafeAreaInsets();
   const styles = useStyles(buildStyles);
   const { user } = useAuth();
+  const greeting = useGreeting();
 
-  const roleLabel = 'Admin';
+  // Peran saat ini hanya admin; fallback tetap aman bila user belum termuat.
+  const roleLabel = user ? (ROLE_LABELS[user.role] ?? 'Admin') : 'Admin';
   const displayName = user?.name?.trim() || roleLabel;
 
   return (
@@ -26,7 +47,7 @@ export function AppHeader() {
       <View style={styles.content}>
         {/* Logo SVG KYANE di sisi kiri */}
         <View style={styles.logoWrap}>
-          <KyaneLogo width={92} height={46} />
+          <KyaneLogo {...LOGO_SIZE} />
         </View>
 
         <View style={styles.rule} />
@@ -34,7 +55,7 @@ export function AppHeader() {
         {/* Sapaan dan status login di pojok kanan */}
         <View style={styles.statusInfo}>
           <Text numberOfLines={1} style={styles.greeting}>
-            {getGreeting()}, {displayName}
+            {greeting}, {displayName}
           </Text>
           <Text numberOfLines={1} style={styles.loginStatus}>
             Masuk sebagai {roleLabel}
@@ -60,8 +81,8 @@ function buildStyles(colors: Palette) {
     gap: 14,
   },
   logoWrap: {
-    width: 92,
-    height: 46,
+    width: LOGO_SIZE.width,
+    height: LOGO_SIZE.height,
     alignItems: 'center',
     justifyContent: 'center',
   },

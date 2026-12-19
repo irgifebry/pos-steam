@@ -37,4 +37,12 @@ export const palette = {
 
 export type Palette = { [K in keyof typeof palette]: string };
 
-export const lightPalette = palette;
+/** Skala radius bersama agar komponen tidak menulis angka radius berulang. */
+export const radii = {
+  xs: 3,
+  sm: 5,
+  md: 6,
+  lg: 9,
+  xl: 14,
+  pill: 999,
+} as const;

@@ -32,21 +32,23 @@ export function PackageList({
     <View style={styles.container}>
       <Text style={styles.heading}>Paket cuci</Text>
       {visiblePackages.length ? (
-        visiblePackages.map((item) => (
-          <Pressable
-            key={item.id}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: packageId === item.id }}
-            onPress={() => onPackageChange(item.id)}
-            style={[styles.item, packageId === item.id && styles.chosen]}
-          >
-            <View style={styles.copy}>
-              <Text style={styles.name}>{item.name}</Text>
-              {!!item.description && <Text style={styles.detail}>{item.description}</Text>}
-            </View>
-            <Text style={styles.price}>{formatIDR(item.price)}</Text>
-          </Pressable>
-        ))
+        <View accessibilityRole="radiogroup" accessibilityLabel="Paket cuci" style={styles.group}>
+          {visiblePackages.map((item) => (
+            <Pressable
+              key={item.id}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: packageId === item.id }}
+              onPress={() => onPackageChange(item.id)}
+              style={[styles.item, packageId === item.id && styles.chosen]}
+            >
+              <View style={styles.copy}>
+                <Text style={styles.name}>{item.name}</Text>
+                {!!item.description && <Text style={styles.detail}>{item.description}</Text>}
+              </View>
+              <Text style={styles.price}>{formatIDR(item.price)}</Text>
+            </Pressable>
+          ))}
+        </View>
       ) : (
         <Text style={styles.empty}>Paket belum tersedia untuk kendaraan ini.</Text>
       )}
@@ -82,6 +84,7 @@ export function PackageList({
 function buildStyles(colors: Palette) {
   return StyleSheet.create({
   container: { gap: 10 },
+  group: { gap: 10 },
   heading: { fontSize: 15, fontWeight: '800', color: colors.ink },
   addonHeading: { marginTop: 8 },
   optional: { fontWeight: '400', color: colors.muted, fontSize: 12 },
