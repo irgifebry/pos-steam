@@ -12,7 +12,6 @@
     },
     "android": {
       "package": "com.kyane.pos",
-      "usesCleartextTraffic": true,
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "CAMERA"
@@ -22,6 +21,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "./plugins/withCleartextTraffic",
       "expo-image-picker",
       "expo-secure-store",
       [
