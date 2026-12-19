@@ -15,6 +15,7 @@ Dokumen pengujian untuk proyek POS Cuci Steam. QA bertanggung jawab memastikan a
 | [`test-runs/template-retest-native-qa-mob-001.md`](./test-runs/template-retest-native-qa-mob-001.md) | Formulir retest di perangkat native untuk QA-MOB-001 (tab Dibatalkan) |
 | [`test-runs/2026-11-26-p0-api.md`](./test-runs/2026-11-26-p0-api.md) | Hasil run P0 API 26/11/2026: 25/25 PASS |
 | [`test-runs/2026-11-26-mobile-expo-web.md`](./test-runs/2026-11-26-mobile-expo-web.md) | Hasil Expo Web 26 & 29/11/2026 dan retest native Android: order gratis, harga/add-on, struktur XLSX, serta QA-MOB-001 |
+| [`test-runs/2026-12-19-automated-main-9904efb.md`](./test-runs/2026-12-19-automated-main-9904efb.md) | Pemeriksaan otomatis pada commit `9904efb`: backend 34/197, mobile 8/22, typecheck/build PASS; lint FAIL; Expo Doctor 18/20 |
 | [`bugs/2026-11-29-mobile-cancelled-filter.md`](./bugs/2026-11-29-mobile-cancelled-filter.md) | QA-MOB-001: perbaikan dilaporkan lulus di Expo Go pada Samsung Galaxy A05; platform lain belum diverifikasi |
 
 Versi Microsoft Word (`.docx`) untuk dokumen yang bisa diisi/dibagikan:
@@ -55,7 +56,7 @@ Perbedaan yang perlu diingat saat menguji:
 - **F1 — Fondasi:** test case historis tersedia; sebagian butir UI web/role lama perlu dibaca sebagai kontrak API atau diperbarui.
 - **F2 — Kasir Inti:** test case tersedia; **P0 API 25/25 PASS**. Expo Web parsial memverifikasi login, order/pay/gratis, sebagian harga/add-on, ringkasan aktif setelah batal, periode laporan, dan struktur export XLSX. QA-MOB-001 dilaporkan lulus saat retest Expo Go di Android Samsung Galaxy A05; Expo Web/iOS/build rilis belum diverifikasi. Modul mobile lainnya belum seluruhnya tercakup dan belum sign-off.
 - **F3–F7:** belum ada file test case; tulis setelah F2 stabil (sesuai aturan di [`docs/superpowers/plans/README.md`](../superpowers/plans/README.md)).
-- **Verifikasi terdokumentasi:** `npm test` root (**27 file / 120 test**), typecheck root/mobile, `npx expo-doctor` (**20/20**), P0 API E2E (**25/25 PASS**), dan mobile Expo Web parsial dengan rincian/defect pada [laporan mobile](./test-runs/2026-11-26-mobile-expo-web.md). Backend `http://localhost:3001`; Expo Web `http://localhost:8081` memerlukan CORS `src/proxy.ts`, yang kini juga mengizinkan origin dari `WEB_ORIGIN`/`BETTER_AUTH_URL` untuk produksi.
+- **Verifikasi terdokumentasi:** laporan lama `npm test` root (**27 file / 120 test**) dan Expo Doctor (20/20) adalah hasil run terdahulu. Run otomatis lebih baru pada commit `9904efb` mencatat backend **34 file / 197 test PASS**, mobile **8 suite / 22 test PASS**, kedua typecheck dan build backend PASS, lint FAIL (1 error), serta Expo Doctor **18/20**; detail dan batas commit ada di [laporan run 19/12](./test-runs/2026-12-19-automated-main-9904efb.md). Hasil tersebut belum membuktikan keadaan `main` setelah commit itu. P0 API E2E historis (**25/25 PASS**) dan mobile Expo Web parsial dicatat masing-masing di laporan terkait.
 
 ## Alur Cepat QA
 

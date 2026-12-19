@@ -17,7 +17,7 @@ Gunakan checklist ini untuk memastikan perubahan baru tidak merusak fitur yang s
 | # | Cek | Test Case | Lulus |
 |---|---|---|---|
 | 1 | Root `/` JSON status dan `GET /api/health` 200 | F1-001 | [ ] |
-| 2 | Typecheck, lint, test (27 file/120 test), build | F1-002 | [ ] |
+| 2 | Typecheck, lint, test, build (gunakan hasil aktual; lihat laporan QA terbaru) | F1-002 | [ ] |
 | 3 | Login email + PIN seed `admin@pos.test` / `123456` | F1-033 | [ ] |
 | 4 | Endpoint tanpa sesi → 401 `UNAUTHENTICATED` | F1-035 | [ ] |
 | 5 | Envelope error `{ error: { code, message } }` konsisten | F1-035 | [ ] |
@@ -175,7 +175,7 @@ Jalankan jika ada perubahan di `mobile/` atau pada kontrak API yang dipakai mobi
 ### 5.1 Setup & Kesehatan
 
 - [ ] `npx tsc --noEmit` di root dan `mobile/` bersih; `npx expo-doctor` 20/20
-- [ ] `npm test` root lulus (**27 file / 120 test**)
+- [ ] `npm test` root lulus (jumlah test mengikuti hasil aktual run), tidak ada test skip
 - [ ] Expo Web `http://localhost:8081` terhubung ke backend `http://localhost:3001`
 - [ ] CORS proxy (`src/proxy.ts`, matcher `/api/:path*`) aktif: preflight `OPTIONS /api/*` dari origin Expo Web balas 204 dengan header CORS; origin produksi dari `WEB_ORIGIN`/`BETTER_AUTH_URL` juga diterima (comma-separated)
 - [ ] Respons sukses `{ data: ... }` dan error `{ error: { code, message } }` konsisten di endpoint yang dipakai mobile
