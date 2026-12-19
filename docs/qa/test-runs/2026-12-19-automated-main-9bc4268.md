@@ -24,6 +24,10 @@
 | Backend lokal health (`GET http://localhost:3001/api/health`) | **NOT AVAILABLE** | Fetch gagal karena backend lokal tidak sedang berjalan pada port 3001; tidak ada klaim status health/database. |
 | UI manual / native Android / iOS | **NOT RUN** | Diagnosis ini tidak mencakup interaksi layar atau perangkat. |
 
+### Pengulangan backend tests
+
+Setelah laporan diagnosis dibuat, `npm test` dijalankan ulang dari root pada `main`. Hasilnya kembali **34 file / 197 test PASS**, durasi **179,74 detik** (mulai 22:55:39), dengan peringatan `vite-tsconfig-paths` yang sama. Pengulangan ini mengonfirmasi hasil backend tests; perubahan sejak diagnosis hanya dokumentasi QA, sehingga kode aplikasi tetap pada `9bc4268`.
+
 ## Temuan QA
 
 Lihat [`bug report konfigurasi Android`](../bugs/2026-12-19-mobile-invalid-android-config.md) untuk kegagalan schema Expo yang terkonfirmasi. Dampak terhadap build/runtime belum diuji. Mismatch paket dicatat terpisah sebagai masalah kompatibilitas yang perlu ditinjau; dependency belum diubah.
