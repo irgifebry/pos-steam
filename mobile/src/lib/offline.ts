@@ -11,6 +11,8 @@ export type OutboxItem =
       clientId: string;
       payload: OrderCreate;
       createdAt: string;
+      userId: string;
+      outletId: string | null;
     }
   | {
       id: string;
@@ -18,6 +20,8 @@ export type OutboxItem =
       orderId: string;
       payload: { status: 'proses' | 'selesai' };
       createdAt: string;
+      userId: string;
+      outletId: string | null;
     }
   | {
       id: string;
@@ -25,10 +29,14 @@ export type OutboxItem =
       orderId: string;
       payload: OrderPaymentInput;
       createdAt: string;
+      userId: string;
+      outletId: string | null;
     };
 
 export type OfflineOrder = {
   clientId: string;
+  userId: string;
+  outletId: string | null;
   serverOrderId?: string;
   createdAt: string;
   payload: OrderCreate;
@@ -143,5 +151,31 @@ export function removeOfflineOrder(clientId: string): Promise<OfflineOrder[]> {
     const orders = (await readOrdersRaw()).filter((item) => item.clientId !== clientId);
     await writeJson(OFFLINE_ORDERS_KEY, orders);
     return orders;
+  });
+}
+
+export type OfflineOwnership = {
+  userId: string | null | undefined;
+  outletId?: string | null | undefined;
+};
+
+/**
+ * Item/order lama tanpa userId (atau userId kosong) tidak dimiliki siapa pun:
+ * tidak pernah dikirim dan tidak pernah ditampilkan untuk sesi mana pun,
+ * tetapi tetap dibiarkan di storage (bukan dihapus diam-diam).
+ */
+export function isOwnedBy(
+  record: { userId?: string | null | undefined; outletId?: string | null | undefined },
+  owner: OfflineOwnership,
+): boolean {
+  if (!record.userId || !owner.userId || record.userId !== owner.userId) return false;
+  if (record.outletId != null && record.outletId !== (owner.outletId ?? null)) return false;
+  return true;
+}
+
+/** Menghapus seluruh outbox + order offline. Dipanggil saat logout/401 saja. */
+export function purgeOfflineData(): Promise<void> {
+  return serialize(async () => {
+    await AsyncStorage.multiRemove([OUTBOX_KEY, OFFLINE_ORDERS_KEY]);
   });
 }

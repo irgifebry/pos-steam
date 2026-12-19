@@ -1,6 +1,8 @@
 import { api } from './api';
+import { getActiveUser, getCachedOutlet, getSession } from './storage';
 import {
   enqueueOutbox,
+  isOwnedBy,
   listOfflineOrders,
   listOutbox,
   removeOfflineOrder,
@@ -9,6 +11,7 @@ import {
   saveOfflineOrder,
   updateOfflineOrder,
   type OfflineOrder,
+  type OfflineOwnership,
   type OutboxItem,
 } from './offline';
 import type {
@@ -45,6 +48,24 @@ function toSyncItem(item: OutboxItem): SyncItem {
 const operationId = (prefix: string) =>
   `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
+/** Pemilik aktif dari sesi tersimpan: user aktif (atau user sesi) + outlet cache. */
+async function currentOwnership(): Promise<Required<OfflineOwnership>> {
+  try {
+    const [storedUser, cachedOutlet, session] = await Promise.all([
+      getActiveUser(),
+      getCachedOutlet(),
+      getSession(),
+    ]);
+    const user = storedUser ?? session?.user ?? null;
+    return {
+      userId: user?.id ?? null,
+      outletId: cachedOutlet?.id ?? user?.outletId ?? null,
+    };
+  } catch {
+    return { userId: null, outletId: null };
+  }
+}
+
 /** Menyimpan create order ke outbox lokal saat server tidak terjangkau. */
 export async function queueOfflineOrder(input: {
   clientId: string;
@@ -56,9 +77,18 @@ export async function queueOfflineOrder(input: {
   tax: number;
   discount: number;
   grandTotal: number;
+  userId?: string;
+  outletId?: string | null;
 }): Promise<OfflineOrder> {
+  const owner = await currentOwnership();
+  // Tanpa sesi aktif userId dikosongkan: item seperti itu tidak pernah
+  // di-flush untuk siapa pun (lihat isOwnedBy), bukan diklaim sesi lain.
+  const userId = input.userId ?? owner.userId ?? '';
+  const outletId = input.outletId ?? owner.outletId ?? null;
   const order: OfflineOrder = {
     clientId: input.clientId,
+    userId,
+    outletId,
     createdAt: new Date().toISOString(),
     payload: input.payload,
     packageName: input.packageName,
@@ -79,6 +109,8 @@ export async function queueOfflineOrder(input: {
     clientId: input.clientId,
     payload: input.payload,
     createdAt: order.createdAt,
+    userId,
+    outletId,
   });
   return order;
 }
@@ -90,6 +122,11 @@ export async function queueOfflineStatus(
   const order = (await listOfflineOrders()).find((item) => item.clientId === clientId);
   if (!order) return;
 
+  // Kepemilikan aksi mengikuti order asal (dicatat saat order dibuat dari
+  // sesi aktif); order lama tanpa pemilik memakai sesi aktif sebagai fallback.
+  const owner: Required<OfflineOwnership> = order.userId
+    ? { userId: order.userId, outletId: order.outletId ?? null }
+    : await currentOwnership();
   const nextStatus = status === 'selesai' && order.paid ? 'paid' : status;
   await updateOfflineOrder(clientId, { status: nextStatus });
   await enqueueOutbox({
@@ -98,6 +135,8 @@ export async function queueOfflineStatus(
     orderId: order.serverOrderId ?? clientId,
     payload: { status },
     createdAt: new Date().toISOString(),
+    userId: owner.userId ?? '',
+    outletId: owner.outletId ?? null,
   });
 }
 
@@ -108,6 +147,9 @@ export async function queueOfflinePayment(
   const order = (await listOfflineOrders()).find((item) => item.clientId === clientId);
   if (!order) return;
 
+  const owner: Required<OfflineOwnership> = order.userId
+    ? { userId: order.userId, outletId: order.outletId ?? null }
+    : await currentOwnership();
   await updateOfflineOrder(clientId, {
     paid: true,
     payment,
@@ -119,6 +161,8 @@ export async function queueOfflinePayment(
     orderId: order.serverOrderId ?? clientId,
     payload: payment,
     createdAt: new Date().toISOString(),
+    userId: owner.userId ?? '',
+    outletId: owner.outletId ?? null,
   });
 }
 
@@ -140,13 +184,13 @@ export async function discardOfflineOrder(
   await removeOfflineOrder(clientId);
 }
 
-async function cleanupSyncedOrders(): Promise<void> {
+async function cleanupSyncedOrders(owner: OfflineOwnership): Promise<void> {
   const [items, orders] = await Promise.all([listOutbox(), listOfflineOrders()]);
   const referenced = new Set<string>();
-  for (const item of items) {
+  for (const item of items.filter((item) => isOwnedBy(item, owner))) {
     referenced.add(item.type === 'order.create' ? item.clientId : item.orderId);
   }
-  for (const order of orders) {
+  for (const order of orders.filter((order) => isOwnedBy(order, owner))) {
     if (
       order.serverOrderId &&
       !referenced.has(order.serverOrderId) &&
@@ -168,14 +212,25 @@ export async function flushOutbox(): Promise<FlushResult> {
   flushing = true;
   let synced = 0;
   let failed = 0;
+  let owner: OfflineOwnership = { userId: null, outletId: null };
 
   try {
+    // Hanya item milik sesi/user (+outlet, bila item mencatatnya) yang boleh
+    // dikirim dengan token sesi ini. Item user lain dan item lama tanpa
+    // kepemilikan dibiarkan utuh di storage, tidak dikirim/dihapus.
+    owner = await currentOwnership();
+    if (!owner.userId) {
+      return { synced: 0, failed: 0, pending: (await listOutbox()).length };
+    }
     for (let round = 0; round < 4; round += 1) {
       let progressed = false;
       const items = await listOutbox();
 
       const creates = items
-        .filter((item): item is Extract<OutboxItem, { type: 'order.create' }> => item.type === 'order.create')
+        .filter(
+          (item): item is Extract<OutboxItem, { type: 'order.create' }> =>
+            item.type === 'order.create' && isOwnedBy(item, owner),
+        )
         .slice(0, 50);
 
       if (creates.length > 0) {
@@ -208,13 +263,21 @@ export async function flushOutbox(): Promise<FlushResult> {
         if (removeIds.length > 0) await removeOutbox(removeIds);
       }
 
+      // rewriteOutboxOrderId di atas sudah menulis orderId server ke item
+      // status/payment antrean ini, jadi aksi dependen langsung memakai id
+      // server pada flush yang sama (bukan lagi clientId yang ditahan).
       const afterCreates = await listOutbox();
       const offline = await listOfflineOrders();
       const waiting = new Set(
-        offline.filter((order) => !order.serverOrderId).map((order) => order.clientId),
+        offline
+          .filter((order) => isOwnedBy(order, owner) && !order.serverOrderId)
+          .map((order) => order.clientId),
       );
       const actions = afterCreates
-        .filter((item) => item.type !== 'order.create' && !waiting.has(item.orderId))
+        .filter(
+          (item) =>
+            item.type !== 'order.create' && isOwnedBy(item, owner) && !waiting.has(item.orderId),
+        )
         .slice(0, 50);
 
       if (actions.length > 0) {
@@ -245,7 +308,7 @@ export async function flushOutbox(): Promise<FlushResult> {
     flushing = false;
   }
 
-  await cleanupSyncedOrders();
+  await cleanupSyncedOrders(owner);
   return { synced, failed, pending: (await listOutbox()).length };
 }
 

@@ -26,3 +26,13 @@ export async function setCachedData(key: string, data: unknown): Promise<void> {
     // Cache bersifat best-effort; gagal simpan tidak boleh mengganggu layar.
   }
 }
+
+/** Menghapus semua cache data persisten. Dipanggil saat logout/401 saja. */
+export async function clearDataCache(): Promise<void> {
+  try {
+    const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(PREFIX));
+    if (keys.length > 0) await AsyncStorage.multiRemove(keys);
+  } catch {
+    // Cache bersifat best-effort; gagal hapus tidak boleh mengganggu logout.
+  }
+}

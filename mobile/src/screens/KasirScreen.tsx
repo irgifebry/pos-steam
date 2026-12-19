@@ -186,6 +186,8 @@ export function KasirScreen() {
           const pending = await queueOfflineOrder({
             clientId,
             payload,
+            userId: user?.id,
+            outletId: activeOutlet?.id ?? user?.outletId ?? null,
             packageName: selectedPackage.name,
             packagePrice,
             addonLines: validAddonIds.map((addonId) => {

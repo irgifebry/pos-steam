@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useEffect, useMemo, useState } from 'react';
 import { api, setUnauthorizedHandler } from '../lib/api';
+import { clearDataCache } from '../lib/data-cache';
+import { purgeOfflineData } from '../lib/offline';
 import { clearAuthStorage, getActiveUser, getCachedOutlet, getSession, setActiveUser, setCachedOutlet, setSession } from '../lib/storage';
 import type { Outlet, Session, User } from '../types';
 
@@ -16,6 +18,15 @@ type AuthContextValue = {
 };
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
+
+/**
+ * Pembersihan akhir sesi: auth + antrean offline + cache data. Hanya
+ * dipanggil saat logout/401 (termasuk sesi ditolak server saat restore),
+ * tidak pernah saat aplikasi dibuka dengan sesi yang masih valid/offline.
+ */
+async function clearSessionData(): Promise<void> {
+  await Promise.all([clearAuthStorage(), purgeOfflineData(), clearDataCache()]);
+}
 
 // Respons sign-in/get-session tidak membawa data outlet. Ambil dari endpoint
 // /api/outlets supaya header dan perhitungan pajak Kasir tidak memakai default.
@@ -41,7 +52,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
   // menunggu layar pemanggil menangani errornya sendiri.
   useEffect(() => {
     setUnauthorizedHandler(async () => {
-      await clearAuthStorage();
+      await clearSessionData();
       setSessionState(null);
       setUser(null);
       setActiveOutlet(null);
@@ -65,7 +76,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
         }
         const result = await api.auth.getSession() as AuthResponse | null;
         if (!result?.user) {
-          await clearAuthStorage();
+          await clearSessionData();
           return;
         }
         const restored: Session = {
@@ -88,7 +99,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
         // Hanya hapus auth storage jika server memberikan status 401 Unauthorized
         const status = (err as { status?: number })?.status;
         if (status === 401) {
-          await clearAuthStorage();
+          await clearSessionData();
         }
       } finally {
         if (mounted) setIsLoading(false);
@@ -120,7 +131,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
 
   const logout = useCallback(async () => {
     try { await api.auth.logout(); } finally {
-      await clearAuthStorage();
+      await clearSessionData();
       setSessionState(null);
       setUser(null);
       setActiveOutlet(null);

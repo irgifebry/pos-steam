@@ -25,9 +25,10 @@ import { floatingTabBarClearance, type MainTabParamList } from '../navigation/ty
 import { NavbarTouchBlocker } from '../components/NavbarTouchBlocker';
 import { QueueCard } from '../components/QueueCard';
 import { PaymentModal } from '../components/PaymentModal';
+import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import { getCachedData, setCachedData } from '../lib/data-cache';
-import { listOfflineOrders, type OfflineOrder } from '../lib/offline';
+import { isOwnedBy, listOfflineOrders, type OfflineOrder } from '../lib/offline';
 import {
   discardOfflineOrder,
   flushOutbox,
@@ -55,6 +56,7 @@ const vehicles: { label: string; type?: VehicleType }[] = [
 ];
 
 export function AntreanScreen() {
+  const { user, activeOutlet } = useAuth();
   const { colors } = useTheme();
   const styles = useStyles(buildStyles);
   const insets = useSafeAreaInsets();
@@ -155,9 +157,17 @@ export function AntreanScreen() {
     }
   }, [loadOrders, loadHistory, activeStatus]);
 
+  // Order offline milik user sesi ini saja yang boleh tampil (dan outletnya
+  // bila order mencatat outlet); milik user lain / item lama tanpa pemilik
+  // tidak pernah dirender walau masih ada di storage.
+  const offlineOwner = useMemo(
+    () => ({ userId: user?.id ?? null, outletId: activeOutlet?.id ?? user?.outletId ?? null }),
+    [user?.id, user?.outletId, activeOutlet?.id],
+  );
   const refreshOffline = useCallback(async () => {
-    setOfflineOrders(await listOfflineOrders());
-  }, []);
+    const orders = await listOfflineOrders();
+    setOfflineOrders(orders.filter((order) => isOwnedBy(order, offlineOwner)));
+  }, [offlineOwner]);
 
   const syncPending = useCallback(async () => {
     await flushOutbox();
@@ -191,8 +201,11 @@ export function AntreanScreen() {
   );
 
   const offlineViews = useMemo(
-    () => offlineOrders.filter((order) => !order.serverOrderId).map(toOrderView),
-    [offlineOrders],
+    () =>
+      offlineOrders
+        .filter((order) => isOwnedBy(order, offlineOwner) && !order.serverOrderId)
+        .map(toOrderView),
+    [offlineOrders, offlineOwner],
   );
 
   const filtered = useMemo(() => {
