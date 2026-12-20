@@ -14,7 +14,11 @@
       "package": "com.kyane.pos",
       "predictiveBackGestureEnabled": false,
       "permissions": [
-        "CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.INTERNET"
       ]
     },
     "web": {
@@ -31,6 +35,12 @@
           "enableFileSharing": true
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "c6104a66-3ccd-4a47-90f2-48722c2a8cf6"
+      }
+    },
+    "owner": "irgi"
   }
 }
