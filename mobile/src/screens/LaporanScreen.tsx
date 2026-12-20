@@ -205,10 +205,18 @@ export function LaporanScreen() {
     }
   }
 
+  // Buka kalender selalu di bulan tanggal yang sedang dipilih, bukan bulan sisa
+  // dari pembukaan kalender sebelumnya.
+  const monthOf = (iso: string) => {
+    const [year, month] = iso.split('-').map(Number);
+    return new Date(Date.UTC(year, month - 1, 1));
+  };
+
   function pickDate(iso: string) {
     if (calendarTarget === 'from') {
       setCustomFrom(iso);
       setCustomTo(iso);
+      setViewMonth(monthOf(iso));
       setCalendarTarget('to');
     } else if (calendarTarget === 'to') {
       if (iso < customFrom) {
@@ -458,7 +466,7 @@ export function LaporanScreen() {
                   {WEEKDAYS.map((day) => <Text key={day} style={styles.weekDay}>{day}</Text>)}
                 </View>
                 <View style={styles.dayGrid}>
-                  {cells.map(({ iso, inMonth }) => inMonth ? (
+                  {cells.map(({ iso, inMonth }) => (
                     <Pressable
                       key={iso}
                       accessibilityRole="button"
@@ -467,12 +475,13 @@ export function LaporanScreen() {
                       accessibilityState={{ selected: iso === customFrom || iso === customTo }}
                       style={[styles.dayCell, iso === today && styles.dayCellToday, (iso === customFrom || iso === customTo) && styles.daySelected]}
                     >
-                      <Text style={[(iso === customFrom || iso === customTo) ? styles.daySelectedText : iso === today ? styles.dayTodayText : styles.dayText]}>{Number(iso.slice(8))}</Text>
+                      <Text style={[
+                        (iso === customFrom || iso === customTo) ? styles.daySelectedText
+                          : !inMonth ? styles.dayAdjacentText
+                          : iso === today ? styles.dayTodayText
+                          : styles.dayText,
+                      ]}>{Number(iso.slice(8))}</Text>
                     </Pressable>
-                  ) : (
-                    <View key={iso} style={styles.dayCell}>
-                      <Text style={styles.dayAdjacentText}>{Number(iso.slice(8))}</Text>
-                    </View>
                   ))}
                 </View>
                 <Pressable accessibilityRole="button" onPress={() => setCalendarTarget(null)} style={styles.calendarDone}>
@@ -485,11 +494,11 @@ export function LaporanScreen() {
                 <Text style={styles.rangeSubtitle}>Tentukan tanggal awal dan akhir laporan.</Text>
                 {!!rangeError && <Text accessibilityRole="alert" style={styles.formError}>{rangeError}</Text>}
                 <View style={styles.modalDivider} />
-                <Pressable accessibilityRole="button" onPress={() => { setRangeError(''); setCalendarTarget('from'); }} style={styles.dateField}>
+                <Pressable accessibilityRole="button" onPress={() => { setRangeError(''); setViewMonth(monthOf(customFrom)); setCalendarTarget('from'); }} style={styles.dateField}>
                   <Text style={styles.dateFieldLabel}>Dari tanggal</Text>
                   <Text style={styles.dateFieldValue}>{displayDate(customFrom)}</Text>
                 </Pressable>
-                <Pressable accessibilityRole="button" onPress={() => { setRangeError(''); setCalendarTarget('to'); }} style={styles.dateField}>
+                <Pressable accessibilityRole="button" onPress={() => { setRangeError(''); setViewMonth(monthOf(customTo)); setCalendarTarget('to'); }} style={styles.dateField}>
                   <Text style={styles.dateFieldLabel}>Sampai tanggal</Text>
                   <Text style={styles.dateFieldValue}>{displayDate(customTo)}</Text>
                 </Pressable>
