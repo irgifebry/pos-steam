@@ -1,4 +1,10 @@
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+
 export const MAX_PROOF_BYTES = 2 * 1024 * 1024;
+/** Lebar maksimum bukti setelah kompresi (cukup jelas untuk bukti transfer). */
+export const MAX_PROOF_WIDTH = 1280;
+/** Kualitas JPEG hasil kompresi. */
+export const PROOF_COMPRESS_QUALITY = 0.6;
 
 const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -11,6 +17,27 @@ export type ProofAsset = {
 export type ProofResult =
   | { ok: true; dataUrl: string }
   | { ok: false; message: string };
+
+/**
+ * Mengompres foto bukti sebelum upload (disetujui tim karena database
+ * Supabase gratisan terbatas): resize ke lebar maksimum 1280 lalu simpan
+ * sebagai JPEG kualitas 0.6 dengan base64. Hasilnya biasanya jauh di bawah
+ * 150 KB (dari sebelumnya bisa sampai 2 MB per bukti).
+ */
+export async function compressProofImage(
+  uri: string,
+  width?: number | null,
+): Promise<{ base64: string; mimeType: string }> {
+  let context = ImageManipulator.manipulate(uri);
+  if (width && width > MAX_PROOF_WIDTH) context = context.resize({ width: MAX_PROOF_WIDTH });
+  const rendered = await context.renderAsync();
+  const saved = await rendered.saveAsync({
+    compress: PROOF_COMPRESS_QUALITY,
+    format: SaveFormat.JPEG,
+    base64: true,
+  });
+  return { base64: saved.base64 ?? '', mimeType: 'image/jpeg' };
+}
 
 /**
  * Mengubah hasil image picker menjadi data URL bukti pembayaran dengan

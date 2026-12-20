@@ -188,6 +188,14 @@ Tugas yang diminta (belum dikerjakan):
 
 **Sesudah pindah region (14 Des 2026):** `vercel.json` menetapkan `"regions": ["sin1"]` sehingga semua function production berjalan di Singapore (sama dengan region Supabase). Ukur ulang dengan metode yang sama: TTFB hangat `/api/outlets` ~70 ms, `/api/banks` ~73–95 ms, `/api/addons` ~75–155 ms, `/api/health` ~65–74 ms, dan `/api/packages` ~347–506 ms (payload terbesar, masih turun antar-request). Artinya biaya lintas samudra hilang; sisa biaya cold-start client paling baik ditutup cache persisten stale-while-revalidate di frontend (item di atas), bukan `Cache-Control` HTTP.
 
+## Kompresi bukti transfer (20 Des 2026) — tugas untuk Najwan (backend)
+
+Tim menyetujui **hanya kompresi** foto bukti transfer untuk menekan pertumbuhan database Supabase; membuat bukti **opsional tidak disetujui** (bukti tetap wajib). Bagian frontend (Irgi) sudah dikerjakan: foto di-resize ke lebar maks 1280 lalu disimpan JPEG kualitas 0.6 sebelum upload, jadi ukuran data-URL biasanya jauh di bawah 150 KB (sebelumnya bisa sampai 2 MB per bukti).
+
+- [ ] Turunkan batas server-side `proofUrl` di `src/lib/schemas.ts` (sekarang `z.string().max(8_000_000)` ≈ 8 MB karakter) ke ±1.000.000 karakter (±750 KB biner) agar bukti raksasa tidak bisa masuk lagi; sesuaikan juga validasi di service pembayaran bila ada.
+- [ ] Validasi format data-URL bukti secara eksplisit (hanya `data:image/jpeg|png|webp;base64,…`), tolak selain itu dengan `400 VALIDATION_ERROR` yang jelas.
+- [ ] Perbarui `docs/backend/README.md` (kontrak `proofUrl`) + test (terima data URL valid di bawah batas, tolak yang di atas batas/format salah), lalu deploy dan verifikasi satu pembayaran transfer dari aplikasi production.
+
 ## Keamanan RLS (15 Des 2026) — tugas untuk Najwan
 
 Hasil audit production via Supabase (15 Des 2026): **Row Level Security nonaktif di semua 15 tabel `public`** (`account`, `addons`, `audit_logs`, `banks`, `cash_shifts`, `customers`, `order_items`, `orders`, `outlets`, `payments`, `service_packages`, `session`, `user`, `vehicles`, `verification`). Artinya siapa pun yang memegang anon key bisa membaca/mengubah semua baris (termasuk `payments` berisi bank/proof transfer dan `session`) langsung lewat PostgREST, melewati backend Vercel. Aplikasi mobile saat ini tidak memakai Supabase client/anon key sama sekali (semua akses lewat API server-side di Vercel via koneksi Postgres langsung), jadi perbaikan ini seharusnya tidak mengganggu aplikasi bila diverifikasi dengan benar.

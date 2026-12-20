@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, Style
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatIDR } from './PackageList';
-import { toProofDataUrl } from '../lib/proof';
+import { compressProofImage, toProofDataUrl } from '../lib/proof';
 import type { Bank, OrderPaymentInput } from '../types';
 import { useStyles } from '../theme/useStyles';
 import { useTheme } from '../theme/ThemeContext';
@@ -62,7 +62,13 @@ function PaymentModalBody({ visible, total, banks, onClose, onSubmit }: Props) {
         ? await ImagePicker.launchImageLibraryAsync(options)
         : await ImagePicker.launchCameraAsync(options);
       if (!result.canceled && result.assets[0]) {
-        const proof = toProofDataUrl(result.assets[0]);
+        // Kompres dulu (resize + JPEG) agar bukti tidak membengkakkan database.
+        const compressed = await compressProofImage(result.assets[0].uri, result.assets[0].width);
+        const proof = toProofDataUrl({
+          uri: '',
+          base64: compressed.base64,
+          mimeType: compressed.mimeType,
+        });
         if (!proof.ok) {
           setError(proof.message);
           return;
