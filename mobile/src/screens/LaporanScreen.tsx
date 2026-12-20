@@ -189,9 +189,21 @@ export function LaporanScreen() {
     setPeriodIndex((index) => (index + 1) % 3);
   }
 
+  // Setiap kali modal export dibuka/ditutup, mulai fresh: tanggal kembali ke
+  // hari ini dan kalender kembali ke bulan ini (tidak melanjutkan pilihan lama).
+  function openRangeModal() {
+    setRangeError('');
+    setCustomFrom(today);
+    setCustomTo(today);
+    setCalendarTarget(null);
+    setViewMonth(monthOf(today));
+    setRangeModal(true);
+  }
+
   function closeRangeModal() {
     setRangeModal(false);
     setCalendarTarget(null);
+    setViewMonth(monthOf(today));
   }
 
   async function handleExport(from: string, to: string) {
@@ -220,15 +232,14 @@ export function LaporanScreen() {
     if (calendarTarget === 'from') {
       setCustomFrom(iso);
       setCustomTo(iso);
-      setViewMonth(monthOf(iso));
+      // Kalender tanggal akhir dibuka di bulan hari ini (bukan bulan tanggal
+      // awal yang dipilih) agar pemilihan tanggal akhir selalu mulai dari hari ini.
+      setViewMonth(monthOf(today));
       setCalendarTarget('to');
     } else if (calendarTarget === 'to') {
-      if (iso < customFrom) {
-        setCustomFrom(iso);
-        setCustomTo(iso);
-      } else {
-        setCustomTo(iso);
-      }
+      // Tanggal akhir tidak boleh lebih mundur dari tanggal awal (sel-nya
+      // sudah dikunci di grid); jaga-jaga tetap tidak memindahkan tanggal awal.
+      if (iso >= customFrom) setCustomTo(iso);
       setCalendarTarget(null);
     }
   }
@@ -286,7 +297,7 @@ export function LaporanScreen() {
             accessibilityRole="button"
             accessibilityLabel="Export laporan ke Excel"
             disabled={exporting}
-            onPress={() => setRangeModal(true)}
+            onPress={openRangeModal}
             style={[styles.exportButton, exporting && styles.exportDisabled]}
           >
             {exporting ? (
@@ -472,8 +483,11 @@ export function LaporanScreen() {
                 <View style={styles.dayGrid}>
                   {cells.map(({ iso, inMonth }) => {
                     // Maksimal hari ini (adaptif dari `today`, bukan hardcode):
-                    // laporan masa depan tidak punya transaksi.
+                    // laporan masa depan tidak punya transaksi. Saat memilih
+                    // tanggal akhir, tanggal sebelum tanggal awal juga dikunci.
                     const isFuture = iso > today;
+                    const beforeFrom = calendarTarget === 'to' && iso < customFrom;
+                    const disabled = isFuture || beforeFrom;
                     const selected = iso === customFrom || iso === customTo;
                     return (
                       <Pressable
@@ -481,13 +495,13 @@ export function LaporanScreen() {
                         accessibilityRole="button"
                         accessibilityLabel={displayDate(iso)}
                         onPress={() => pickDate(iso)}
-                        disabled={isFuture}
-                        accessibilityState={{ selected, disabled: isFuture }}
+                        disabled={disabled}
+                        accessibilityState={{ selected, disabled }}
                         style={[styles.dayCell, iso === today && styles.dayCellToday, selected && styles.daySelected]}
                       >
                         <Text style={[
                           selected ? styles.daySelectedText
-                            : isFuture ? styles.dayDisabledText
+                            : disabled ? styles.dayDisabledText
                             : !inMonth ? styles.dayAdjacentText
                             : iso === today ? styles.dayTodayText
                             : styles.dayText,
@@ -510,7 +524,7 @@ export function LaporanScreen() {
                   <Text style={styles.dateFieldLabel}>Dari tanggal</Text>
                   <Text style={styles.dateFieldValue}>{displayDate(customFrom)}</Text>
                 </Pressable>
-                <Pressable accessibilityRole="button" onPress={() => { setRangeError(''); setViewMonth(monthOf(customTo)); setCalendarTarget('to'); }} style={styles.dateField}>
+                <Pressable accessibilityRole="button" onPress={() => { setRangeError(''); setViewMonth(monthOf(today)); setCalendarTarget('to'); }} style={styles.dateField}>
                   <Text style={styles.dateFieldLabel}>Sampai tanggal</Text>
                   <Text style={styles.dateFieldValue}>{displayDate(customTo)}</Text>
                 </Pressable>
