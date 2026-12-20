@@ -56,6 +56,14 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   }
   const headers = new Headers(supplied);
   headers.set('Accept', 'application/json');
+  // Endpoint master data mengirim Cache-Control max-age=60; tanpa ini, GET
+  // sesudah perubahan (mis. toggle bank lalu masuk lagi) bisa mengembalikan
+  // data lama dari cache HTTP. no-cache memaksa revalidasi ke server.
+  const method = (init.method ?? 'GET').toUpperCase();
+  if (method === 'GET' && !headers.has('Cache-Control')) {
+    headers.set('Cache-Control', 'no-cache');
+    headers.set('Pragma', 'no-cache');
+  }
   // Better Auth validates Origin header; React Native doesn't send one automatically
   if (!headers.has('Origin')) headers.set('Origin', baseUrl);
   const session = auth ? await getSession() : null;
