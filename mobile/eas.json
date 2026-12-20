@@ -3,18 +3,35 @@
     "appVersionSource": "remote"
   },
   "build": {
+    "base": {
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://pos-cuci-steam.vercel.app"
+      }
+    },
     "development": {
+      "extends": "base",
       "developmentClient": true,
       "distribution": "internal"
     },
     "preview": {
+      "extends": "base",
       "distribution": "internal",
       "android": {
         "buildType": "apk"
       }
     },
     "production": {
+      "extends": "base",
       "autoIncrement": true
+    },
+    "simulator": {
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "http://localhost:3001"
+      },
+      "ios": {
+        "simulator": true,
+        "distribution": "internal"
+      }
     }
   },
   "submit": {
