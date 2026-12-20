@@ -147,7 +147,16 @@ export function LaporanScreen() {
     Animated.timing(calendarSlide, { toValue: 0, duration: 150, useNativeDriver: false }).start();
   }, [viewMonth, slideDirection, calendarSlide]);
 
+  // Bulan dari sebuah tanggal ISO (YYYY-MM-DD) sebagai Date UTC hari pertama.
+  const monthOf = (iso: string) => {
+    const [year, month] = iso.split('-').map(Number);
+    return new Date(Date.UTC(year, month - 1, 1));
+  };
+
   function changeMonth(delta: number) {
+    // Maju dibatasi sampai bulan hari ini (`today` adaptif, bukan hardcode);
+    // mundur bebas ke bulan-bulan sebelumnya.
+    if (delta > 0 && shiftMonth(viewMonth, delta) > monthOf(today)) return;
     setSlideDirection(delta);
     setViewMonth((current) => shiftMonth(current, delta));
   }
@@ -205,13 +214,8 @@ export function LaporanScreen() {
     }
   }
 
-  // Buka kalender selalu di bulan tanggal yang sedang dipilih, bukan bulan sisa
-  // dari pembukaan kalender sebelumnya.
-  const monthOf = (iso: string) => {
-    const [year, month] = iso.split('-').map(Number);
-    return new Date(Date.UTC(year, month - 1, 1));
-  };
-
+  // Kalender selalu dibuka di bulan tanggal yang sedang dipilih, bukan bulan sisa
+  // dari pembukaan kalender sebelumnya (lihat monthOf di atas).
   function pickDate(iso: string) {
     if (calendarTarget === 'from') {
       setCustomFrom(iso);
