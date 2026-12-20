@@ -466,23 +466,31 @@ export function LaporanScreen() {
                   {WEEKDAYS.map((day) => <Text key={day} style={styles.weekDay}>{day}</Text>)}
                 </View>
                 <View style={styles.dayGrid}>
-                  {cells.map(({ iso, inMonth }) => (
-                    <Pressable
-                      key={iso}
-                      accessibilityRole="button"
-                      accessibilityLabel={displayDate(iso)}
-                      onPress={() => pickDate(iso)}
-                      accessibilityState={{ selected: iso === customFrom || iso === customTo }}
-                      style={[styles.dayCell, iso === today && styles.dayCellToday, (iso === customFrom || iso === customTo) && styles.daySelected]}
-                    >
-                      <Text style={[
-                        (iso === customFrom || iso === customTo) ? styles.daySelectedText
-                          : !inMonth ? styles.dayAdjacentText
-                          : iso === today ? styles.dayTodayText
-                          : styles.dayText,
-                      ]}>{Number(iso.slice(8))}</Text>
-                    </Pressable>
-                  ))}
+                  {cells.map(({ iso, inMonth }) => {
+                    // Maksimal hari ini (adaptif dari `today`, bukan hardcode):
+                    // laporan masa depan tidak punya transaksi.
+                    const isFuture = iso > today;
+                    const selected = iso === customFrom || iso === customTo;
+                    return (
+                      <Pressable
+                        key={iso}
+                        accessibilityRole="button"
+                        accessibilityLabel={displayDate(iso)}
+                        onPress={() => pickDate(iso)}
+                        disabled={isFuture}
+                        accessibilityState={{ selected, disabled: isFuture }}
+                        style={[styles.dayCell, iso === today && styles.dayCellToday, selected && styles.daySelected]}
+                      >
+                        <Text style={[
+                          selected ? styles.daySelectedText
+                            : isFuture ? styles.dayDisabledText
+                            : !inMonth ? styles.dayAdjacentText
+                            : iso === today ? styles.dayTodayText
+                            : styles.dayText,
+                        ]}>{Number(iso.slice(8))}</Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
                 <Pressable accessibilityRole="button" onPress={() => setCalendarTarget(null)} style={styles.calendarDone}>
                   <Text style={styles.calendarDoneText}>Selesai</Text>
@@ -613,6 +621,7 @@ function buildStyles(colors: Palette) {
   dayCellToday: { borderWidth: 1, borderColor: colors.brand },
   daySelected: { backgroundColor: colors.brand, borderColor: colors.brandDark },
   dayAdjacentText: { color: colors.lineMuted, fontSize: 13, fontWeight: '600' },
+  dayDisabledText: { color: colors.lineMuted, fontSize: 13, fontWeight: '600', opacity: 0.6 },
   dayText: { color: colors.ink, fontSize: 13, fontWeight: '700' },
   dayTodayText: { color: colors.brandDark, fontSize: 13, fontWeight: '800' },
   daySelectedText: { color: colors.night, fontSize: 13, fontWeight: '800' },
