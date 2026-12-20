@@ -122,12 +122,26 @@ export const orderAddonSchema = z.object({
   qty: z.number().int().positive("Jumlah add-on minimal 1").max(99),
 });
 
+/** Batas panjang proofUrl: ±750 KB biner setelah base64 (frontend mengompres foto bukti). */
+export const PROOF_URL_MAX_LENGTH = 1_000_000;
+
+const proofDataUrlPattern = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+
+export const proofUrlSchema = z
+  .string()
+  .trim()
+  .max(PROOF_URL_MAX_LENGTH, "Bukti pembayaran terlalu besar (maksimal ±750 KB)")
+  .regex(
+    proofDataUrlPattern,
+    "Bukti harus data URL gambar JPEG/PNG/WebP base64",
+  );
+
 export const orderPaymentInputSchema = z.object({
   method: z.enum(["tunai", "transfer"]),
   cashReceived: z.number().int().nonnegative().optional(),
   bankId: z.string().min(1).optional(),
   referenceNo: z.string().trim().max(100).optional(),
-  proofUrl: z.string().max(8_000_000).optional(),
+  proofUrl: proofUrlSchema.optional(),
   startProcess: z.boolean().optional(),
 });
 

@@ -629,7 +629,7 @@ Sumber tunggal: `src/lib/schemas.ts`.
 
 Catatan penting: schema update **tidak** memakai `.partial()` pada schema input yang punya `.default()`. Di Zod, `.partial()` tetap menerapkan default, sehingga PATCH `{ "price": 50000 }` bisa mereset `description`, `sortOrder`, dan `active`. Karena itu setiap entitas punya schema update eksplisit.
 
-Perubahan terkini: `servicePackageInputSchema`/`servicePackageUpdateSchema` menerima `royaltyPrice` dan `ojolPrice` (integer >= 0, nullable, opsional) dan `durationMin` default `0`. `orderCreateSchema` menerima `vehicleName`, `discount`, `royalty`, dan `ojol` opsional. `orderUpdateSchema` menerima `royalty` dan `ojol` opsional. `orderPaymentInputSchema` menerima `proofUrl`, `referenceNo` opsional, dan `startProcess` opsional. `userInputSchema.active` default `false`, dan `roleSchema` adalah `z.enum(["admin"])`.
+Perubahan terkini: `servicePackageInputSchema`/`servicePackageUpdateSchema` menerima `royaltyPrice` dan `ojolPrice` (integer >= 0, nullable, opsional) dan `durationMin` default `0`. `orderCreateSchema` menerima `vehicleName`, `discount`, `royalty`, dan `ojol` opsional. `orderUpdateSchema` menerima `royalty` dan `ojol` opsional. `orderPaymentInputSchema` menerima `proofUrl` (wajib untuk transfer: data URL `data:image/jpeg|png|webp;base64,…` maksimal 1.000.000 karakter ≈ 750 KB biner; format lain atau lebih besar ditolak `400 VALIDATION_ERROR`), `referenceNo` opsional, dan `startProcess` opsional. `userInputSchema.active` default `false`, dan `roleSchema` adalah `z.enum(["admin"])`.
 
 ---
 
