@@ -5,6 +5,13 @@ import { floatingTabBarClearance } from '../navigation/types';
 type Props = {
   /** Tambahan tinggi untuk konten melayang lain di atas navbar (mis. float bar Kasir). */
   extraHeight?: number;
+  /**
+   * Matikan blocker untuk halaman stack tanpa tab bar (subhalaman Pengaturan).
+   * Di halaman seperti itu tidak ada navbar yang perlu dilindungi sentuhannya,
+   * dan blocker justru menutup tombol di dekat bawah layar (mis. Nonaktifkan
+   * di Rekening Bank) sehingga tidak bisa ditekan.
+   */
+  disabled?: boolean;
 };
 
 /**
@@ -13,8 +20,9 @@ type Props = {
  * navbar tidak bisa tertekan tidak sengaja; tab bar sendiri berada di layer
  * navigator di atasnya sehingga tetap bisa dipencet normal.
  */
-export function NavbarTouchBlocker({ extraHeight = 0 }: Props) {
+export function NavbarTouchBlocker({ extraHeight = 0, disabled = false }: Props) {
   const insets = useSafeAreaInsets();
+  if (disabled) return null;
   return (
     <Pressable
       accessible={false}
