@@ -56,15 +56,22 @@ const displayDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateSt
 const monthName = (date: Date) => new Intl.DateTimeFormat('id-ID', {
   month: 'long', year: 'numeric', timeZone: 'UTC',
 }).format(date);
-function calendarCells(month: Date): Array<string | null> {
+function calendarCells(month: Date): Array<{ iso: string; inMonth: boolean }> {
   const year = month.getUTCFullYear();
   const index = month.getUTCMonth();
-  // Hanya sel kosong di awal bulan (agar tanggal 1 jatuh di kolom hari yang benar);
-  // tanpa padding di akhir supaya tidak ada baris kosong tambahan.
-  const cells: Array<string | null> = Array(new Date(Date.UTC(year, index, 1)).getUTCDay()).fill(null);
+  // Grid selalu penuh 7 kolom seperti kalender standar: sel sebelum tanggal 1 dan
+  // sesudah akhir bulan diisi tanggal bulan sebelahnya (redup, tidak bisa dipilih).
+  const offset = new Date(Date.UTC(year, index, 1)).getUTCDay();
   const total = new Date(Date.UTC(year, index + 1, 0)).getUTCDate();
+  const cells: Array<{ iso: string; inMonth: boolean }> = [];
+  for (let i = offset; i > 0; i -= 1) {
+    cells.push({ iso: isoDay(new Date(Date.UTC(year, index, 1 - i))), inMonth: false });
+  }
   for (let day = 1; day <= total; day += 1) {
-    cells.push(isoDay(new Date(Date.UTC(year, index, day))));
+    cells.push({ iso: isoDay(new Date(Date.UTC(year, index, day))), inMonth: true });
+  }
+  for (let extra = 1; cells.length % 7 !== 0; extra += 1) {
+    cells.push({ iso: isoDay(new Date(Date.UTC(year, index, total + extra))), inMonth: false });
   }
   return cells;
 }
@@ -451,7 +458,7 @@ export function LaporanScreen() {
                   {WEEKDAYS.map((day) => <Text key={day} style={styles.weekDay}>{day}</Text>)}
                 </View>
                 <View style={styles.dayGrid}>
-                  {cells.map((iso, index) => iso ? (
+                  {cells.map(({ iso, inMonth }) => inMonth ? (
                     <Pressable
                       key={iso}
                       accessibilityRole="button"
@@ -463,7 +470,9 @@ export function LaporanScreen() {
                       <Text style={[(iso === customFrom || iso === customTo) ? styles.daySelectedText : iso === today ? styles.dayTodayText : styles.dayText]}>{Number(iso.slice(8))}</Text>
                     </Pressable>
                   ) : (
-                    <View key={`blank-${index}`} style={styles.dayBlank} />
+                    <View key={iso} style={styles.dayCell}>
+                      <Text style={styles.dayAdjacentText}>{Number(iso.slice(8))}</Text>
+                    </View>
                   ))}
                 </View>
                 <Pressable accessibilityRole="button" onPress={() => setCalendarTarget(null)} style={styles.calendarDone}>
@@ -591,10 +600,10 @@ function buildStyles(colors: Palette) {
   weekRow: { flexDirection: 'row' },
   weekDay: { flex: 1, textAlign: 'center', color: colors.muted, fontSize: 11, fontWeight: '800', paddingVertical: 6 },
   dayGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  dayCell: { width: '14.28%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  dayCell: { width: '14.28%', height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   dayCellToday: { borderWidth: 1, borderColor: colors.brand },
   daySelected: { backgroundColor: colors.brand, borderColor: colors.brandDark },
-  dayBlank: { width: '14.28%' },
+  dayAdjacentText: { color: colors.lineMuted, fontSize: 13, fontWeight: '600' },
   dayText: { color: colors.ink, fontSize: 13, fontWeight: '700' },
   dayTodayText: { color: colors.brandDark, fontSize: 13, fontWeight: '800' },
   daySelectedText: { color: colors.night, fontSize: 13, fontWeight: '800' },
