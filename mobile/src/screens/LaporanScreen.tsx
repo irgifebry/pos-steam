@@ -59,12 +59,13 @@ const monthName = (date: Date) => new Intl.DateTimeFormat('id-ID', {
 function calendarCells(month: Date): Array<string | null> {
   const year = month.getUTCFullYear();
   const index = month.getUTCMonth();
+  // Hanya sel kosong di awal bulan (agar tanggal 1 jatuh di kolom hari yang benar);
+  // tanpa padding di akhir supaya tidak ada baris kosong tambahan.
   const cells: Array<string | null> = Array(new Date(Date.UTC(year, index, 1)).getUTCDay()).fill(null);
   const total = new Date(Date.UTC(year, index + 1, 0)).getUTCDate();
   for (let day = 1; day <= total; day += 1) {
     cells.push(isoDay(new Date(Date.UTC(year, index, day))));
   }
-  while (cells.length % 7 !== 0) cells.push(null);
   return cells;
 }
 function shiftMonth(month: Date, delta: number): Date {
@@ -456,9 +457,10 @@ export function LaporanScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={displayDate(iso)}
                       onPress={() => pickDate(iso)}
-                      style={[styles.dayCell, (iso === customFrom || iso === customTo) && styles.daySelected]}
+                      accessibilityState={{ selected: iso === customFrom || iso === customTo }}
+                      style={[styles.dayCell, iso === today && styles.dayCellToday, (iso === customFrom || iso === customTo) && styles.daySelected]}
                     >
-                      <Text style={[(iso === customFrom || iso === customTo) ? styles.daySelectedText : styles.dayText]}>{Number(iso.slice(8))}</Text>
+                      <Text style={[(iso === customFrom || iso === customTo) ? styles.daySelectedText : iso === today ? styles.dayTodayText : styles.dayText]}>{Number(iso.slice(8))}</Text>
                     </Pressable>
                   ) : (
                     <View key={`blank-${index}`} style={styles.dayBlank} />
@@ -589,10 +591,12 @@ function buildStyles(colors: Palette) {
   weekRow: { flexDirection: 'row' },
   weekDay: { flex: 1, textAlign: 'center', color: colors.muted, fontSize: 11, fontWeight: '800', paddingVertical: 6 },
   dayGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  dayCell: { width: '14.28%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 4, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  dayCell: { width: '14.28%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  dayCellToday: { borderWidth: 1, borderColor: colors.brand },
   daySelected: { backgroundColor: colors.brand, borderColor: colors.brandDark },
-  dayBlank: { width: '14.28%', aspectRatio: 1 },
+  dayBlank: { width: '14.28%' },
   dayText: { color: colors.ink, fontSize: 13, fontWeight: '700' },
+  dayTodayText: { color: colors.brandDark, fontSize: 13, fontWeight: '800' },
   daySelectedText: { color: colors.night, fontSize: 13, fontWeight: '800' },
   pathBox: { backgroundColor: colors.bg, borderRadius: 5, borderWidth: 1, borderColor: colors.line, padding: 12, gap: 4 },
   pathLabel: { color: colors.muted, fontSize: 11, fontWeight: '800' },
