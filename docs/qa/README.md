@@ -19,6 +19,8 @@ Dokumen pengujian untuk proyek POS Cuci Steam. QA bertanggung jawab memastikan a
 | [`test-runs/2026-12-19-automated-main-9bc4268.md`](./test-runs/2026-12-19-automated-main-9bc4268.md) | Diagnosis otomatis pada `main` `9bc4268`: tests, typecheck, backend build/lint PASS; Expo lint tanpa error (ada warning struktur Pages); Expo Doctor 18/20 dengan schema config invalid dan lima mismatch dependency |
 | [`test-runs/2026-12-19-mobile-automated-8d93e3c.md`](./test-runs/2026-12-19-mobile-automated-8d93e3c.md) | Verifikasi mobile `8d93e3c`: Jest 9/42 PASS, typecheck PASS, Expo Doctor 19/20; schema config PASS, lima mismatch versi masih ada |
 | [`test-runs/2026-12-20-backend-smoke-integration-local.md`](./test-runs/2026-12-20-backend-smoke-integration-local.md) | Smoke integration baca-saja backend lokal `pos_steam_dev`: login dan 10 endpoint PASS setelah migrasi hingga `0012`; log sesi aplikasi mencatat satu create-order HTTP 201 terpisah |
+| [`test-runs/2026-12-20-api-targeted-pglite.md`](./test-runs/2026-12-20-api-targeted-pglite.md) | Test terarah route API (11 file/32 test) dan order service (31 test) dengan PGlite; PASS pada suite yang dijalankan, terisolasi dari DB development |
+| [`test-runs/2026-12-20-api-transfer-contract.md`](./test-runs/2026-12-20-api-transfer-contract.md) | Konfirmasi kontrak `referenceNo` opsional dari keputusan B9 dan test route transfer tanpa referensi (PGlite) |
 | [`bugs/2026-11-29-mobile-cancelled-filter.md`](./bugs/2026-11-29-mobile-cancelled-filter.md) | QA-MOB-001: perbaikan dilaporkan lulus di Expo Go pada Samsung Galaxy A05; platform lain belum diverifikasi |
 | [`bugs/2026-12-19-mobile-invalid-android-config.md`](./bugs/2026-12-19-mobile-invalid-android-config.md) | Expo Doctor pada `9bc4268` mengonfirmasi `android.usesCleartextTraffic` tidak didukung oleh schema app config SDK 58 |
 
@@ -26,13 +28,23 @@ Versi Microsoft Word (`.docx`) untuk dokumen yang bisa diisi/dibagikan:
 
 | Dokumen Word | Sumber Markdown |
 |---|---|
+| [`F1-Fondasi.docx`](./word/F1-Fondasi.docx) | [`test-cases/f1-fondasi.md`](./test-cases/f1-fondasi.md) |
 | [`F2-Kasir-Inti.docx`](./word/F2-Kasir-Inti.docx) | [`test-cases/f2-kasir-inti.md`](./test-cases/f2-kasir-inti.md) |
+| [`Test-Plan-QA.docx`](./word/Test-Plan-QA.docx) | [`test-plan.md`](./test-plan.md) |
+| [`Regression-Checklist-QA.docx`](./word/Regression-Checklist-QA.docx) | [`regression-checklist.md`](./regression-checklist.md) |
+| [`Tugas-QA-Desember-2026.docx`](./word/Tugas-QA-Desember-2026.docx) | [`tugas-desember-2026.md`](./tugas-desember-2026.md) |
 | [`Laporan-Mobile-Expo-Web-2026-11-29.docx`](./word/Laporan-Mobile-Expo-Web-2026-11-29.docx) | [`test-runs/2026-11-26-mobile-expo-web.md`](./test-runs/2026-11-26-mobile-expo-web.md) |
 | [`Laporan-P0-API-2026-11-26.docx`](./word/Laporan-P0-API-2026-11-26.docx) | [`test-runs/2026-11-26-p0-api.md`](./test-runs/2026-11-26-p0-api.md) |
+| [`Laporan-Automated-Main-2026-12-19-9904efb.docx`](./word/Laporan-Automated-Main-2026-12-19-9904efb.docx) | [`test-runs/2026-12-19-automated-main-9904efb.md`](./test-runs/2026-12-19-automated-main-9904efb.md) |
+| [`Laporan-Diagnosis-Main-2026-12-19-9bc4268.docx`](./word/Laporan-Diagnosis-Main-2026-12-19-9bc4268.docx) | [`test-runs/2026-12-19-automated-main-9bc4268.md`](./test-runs/2026-12-19-automated-main-9bc4268.md) |
+| [`Laporan-Mobile-2026-12-19-8d93e3c.docx`](./word/Laporan-Mobile-2026-12-19-8d93e3c.docx) | [`test-runs/2026-12-19-mobile-automated-8d93e3c.md`](./test-runs/2026-12-19-mobile-automated-8d93e3c.md) |
+| [`Laporan-Backend-Smoke-Integration-2026-12-20.docx`](./word/Laporan-Backend-Smoke-Integration-2026-12-20.docx) | [`test-runs/2026-12-20-backend-smoke-integration-local.md`](./test-runs/2026-12-20-backend-smoke-integration-local.md) |
+| [`Laporan-API-Terarah-PGlite-2026-12-20.docx`](./word/Laporan-API-Terarah-PGlite-2026-12-20.docx) | [`test-runs/2026-12-20-api-targeted-pglite.md`](./test-runs/2026-12-20-api-targeted-pglite.md) |
+| [`Laporan-Kontrak-Transfer-API-2026-12-20.docx`](./word/Laporan-Kontrak-Transfer-API-2026-12-20.docx) | [`test-runs/2026-12-20-api-transfer-contract.md`](./test-runs/2026-12-20-api-transfer-contract.md) |
 | [`Template-Test-Run-QA.docx`](./word/Template-Test-Run-QA.docx) | [`test-run-template.md`](./test-run-template.md) |
 | [`Form-Retest-Native-QA-MOB-001.docx`](./word/Form-Retest-Native-QA-MOB-001.docx) | [`test-runs/template-retest-native-qa-mob-001.md`](./test-runs/template-retest-native-qa-mob-001.md) |
 
-> Markdown adalah sumber utama; DOCX disediakan untuk dibuka/dibagikan. Regenerasi F2 dan laporan mobile ini menyelaraskan isi teks serta tabel.
+> Markdown adalah sumber utama; DOCX disediakan untuk dibuka/dibagikan atau diisi. Isinya mengikuti sumber Markdown; pembaruan berikutnya dilakukan di Markdown lalu disalin ke Word.
 
 Template:
 

@@ -89,7 +89,7 @@
 | F2-040 | P0 | A | Bayar tunai tepat sejumlah total dan lebih bayar. | `201`; `amount=grandTotal`; `changeAmount=0` saat pas; kembalian benar saat lebih bayar. | Lulus (API 26/11, sebagian — uang pas belum) |
 | F2-041 | P0 | A | Bayar tunai kurang dari total. | `400 VALIDATION_ERROR`; tidak ada payment tersimpan; status order tidak berubah. | Lulus (API 26/11) |
 | F2-042 | P0 | A | Bayar transfer tanpa `bankId`. | `400 VALIDATION_ERROR` dengan pesan bank wajib dipilih. | Belum |
-| F2-043 | P0 | A | Bayar transfer tanpa `referenceNo`. | `400 VALIDATION_ERROR` dengan pesan nomor referensi wajib diisi. | Belum |
+| F2-043 | P0 | A | Bayar transfer tanpa `referenceNo`, dengan bank aktif dan `proofUrl` valid. | `201`; payment tersimpan sebagai transfer, bank tujuan dan bukti tersimpan, `referenceNo=null`; status order belum berubah dari `menunggu`. | Lulus (API lokal, PGlite; 20/12/2026) |
 | F2-044 | P0 | A | Bayar transfer dengan bank aktif + referensi valid. | `201`; payment tersimpan; status belum berubah menjadi `paid` jika order belum selesai. | Lulus (API 26/11) |
 | F2-045 | P0 | A | Bayar saat order masih `menunggu`, lalu ubah ke `proses`. | Status setelah bayar tetap `menunggu`; setelah `PATCH proses` menjadi `proses`. | Lulus (API 26/11) |
 | F2-046 | P0 | A | Bayar saat order sudah `proses`, lalu selesaikan. | Status setelah bayar tetap `proses`; setelah `selesai` menjadi `paid`. | Lulus (API 26/11) |
@@ -167,4 +167,5 @@
 - Mobile smoke/E2E parsial dijalankan pada Expo Web dengan Edge emulasi 390×844; detail dan batas cakupan dicatat di [`test-runs/2026-11-26-mobile-expo-web.md`](../test-runs/2026-11-26-mobile-expo-web.md). Ini bukan pengujian perangkat native.
 - Kasus negatif yang masih `Belum` (validasi paket/add-on/bank, snapshot harga, pembayaran setelah `selesai`, pembatalan `paid`, struk invalid, laporan agregasi) menjadi prioritas run berikutnya.
 - Beberapa kasus bergantung pada keputusan produk yang masih terbuka: status `paid` untuk order gratis, pembulatan pajak, dan format error auth. Lihat [`test-plan.md`](../test-plan.md) §14.
+- **Kontrak transfer terbaru:** `referenceNo` opsional. Pembayaran transfer memerlukan bank aktif dan bukti pembayaran (`proofUrl`); lihat keputusan B9 di [`docs/backend/tugas-desember-2026.md`](../../backend/tugas-desember-2026.md). F2-043 memperbarui ekspektasi lama yang meminta `referenceNo`; kasus ini belum dianggap lulus sampai test API terkait dijalankan.
 - Data uji P0 memakai prefix `QA P0` dan tetap tersimpan di database lokal agar bisa direproduksi. Gunakan database QA terpisah untuk run regresi yang bersih.

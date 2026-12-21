@@ -1,13 +1,13 @@
 # Test Plan — POS Cuci Steam
 
-| | |
+| Field | Value |
 |---|---|
-| **Versi** | 1.3 |
-| **Tanggal** | 28/10/2026 |
-| **Diperbarui** | 26/11/2026 |
-| **Pemilik** | Dimas (`@dimas22231`) — QA |
-| **Status** | Aktif — F1 historis, F2 tersedia; P0 API 25/25 PASS, mobile & F3–F7 pending |
-| **Referensi utama** | [`prd.md`](../../prd.md), [`Rencana 01`](../superpowers/plans/2026-10-20-01-fondasi.md), [`CONTRIBUTING.md`](../../CONTRIBUTING.md) |
+| Versi | 1.4 |
+| Tanggal | 28/10/2026 |
+| Diperbarui | 21/12/2026 |
+| Pemilik | Dimas (`@dimas22231`) - QA |
+| Status | Aktif - F1 historis, F2 tersedia; P0 API 25/25 PASS, mobile 9/42 PASS, typecheck dan Expo Doctor PASS; F3 sampai F7 pending |
+| Referensi utama | [`prd.md`](../../prd.md), [`Rencana 01`](../superpowers/plans/2026-10-20-01-fondasi.md), [`CONTRIBUTING.md`](../../CONTRIBUTING.md) |
 
 > Dokumen ini adalah acuan pengujian. Perubahan perilaku bisnis harus diperbarui di `prd.md` lebih dulu, lalu test plan dan test case disesuaikan.
 
@@ -32,17 +32,17 @@ Test plan ini menjawab:
 
 - Fase di PRD §12 yang masih berlaku: Fondasi, Kasir Inti, Papan Status, Laporan, Offline, Polish.
 - **Backend API** (Next.js Route Handlers di `src/app/api/**`) dan **satu klien**, aplikasi Expo/React Native di [`mobile/`](../../mobile) (SDK ~58, React Navigation v7). Tidak ada klien web Next.js. Kontrak bersama: sukses `{ data: ... }`, error `{ error: { code, message } }`.
-- Khusus mobile: tema terang, 4 tab (Kasir, Antrean, Laporan, Pengaturan), alur kasir → antrean → pembayaran, aturan ROYALTY, dan manajemen master data lewat aksi **Hapus**.
+- Khusus mobile: tema terang, 4 tab (Kasir, Antrean, Laporan, Pengaturan), alur kasir -> antrean -> pembayaran, aturan ROYALTY, dan manajemen master data lewat aksi **Hapus**.
 - Pengujian fungsional endpoint API, validasi input, otorisasi satu role (`admin`), integritas data, regresi, kompatibilitas perangkat, dan performa dasar.
 - Pengujian manual/exploratory oleh QA dan verifikasi test otomatis yang ditulis developer.
 - UAT dengan skenario operasional outlet (kasir sibuk, sinyal hilang, printer gagal).
 
-### 2.2 Tidak Termasuk (Out of Scope) — Fase Ini
+### 2.2 Tidak Termasuk (Out of Scope) - Fase Ini
 
-Sesuai PRD §4.2, dengan penyesuaian karena pengujian berfokus pada backend API dan klien Expo:
+Sesuai PRD §4.2, dengan penyesuaian agar pengujian tetap berfokus pada backend API dan klien Expo:
 
 - Member/loyalitas/poin, notifikasi WhatsApp otomatis, payment gateway/QRIS otomatis.
-- Build native mentah dan distribusi toko aplikasi (direktori `ios/`/`android/` dihasilkan otomatis, EAS build/submit) — fokus QA adalah perilaku lewat Expo Web/emulator dan kontrak API, bukan packaging toko.
+- Build native mentah dan distribusi toko aplikasi (direktori `ios/`/`android/` dihasilkan otomatis, EAS build/submit). Fokus QA adalah perilaku lewat Expo Web/emulator dan kontrak API, bukan packaging toko.
 - Multi-outlet/multi-cabang.
 - Akuntansi formal (jurnal, buku besar), manajemen stok bahan kimia.
 - Load testing skala besar dan penetration test profesional. Untuk keamanan, QA hanya melakukan pemeriksaan dasar (secret, RBAC, XSS/SQLi, cookie).
@@ -57,9 +57,9 @@ Sesuai PRD §4.2, dengan penyesuaian karena pengujian berfokus pada backend API 
 | **Unit test** | Vitest | Developer, direview QA | Schema Zod, service layer, format Rupiah/tanggal |
 | **Integration test API** | Vitest + PGlite | Developer, direview QA | Route Handler, otorisasi, constraint DB, idempotensi, CORS `src/proxy.ts` |
 | **Contract/manual API** | curl/Postman/Thunder Client | QA | Root `/` JSON status, health, status code, envelope `{ data }` / `{ error: { code, message } }`, RBAC, validasi |
-| **E2E mobile** | Expo Web `localhost:8081`, emulator/HP dengan Expo Go atau dev build | QA | 4 tab, tema terang, Kasir → Antrean → pembayaran, ROYALTY, Hapus pada master data |
+| **E2E mobile** | Expo Web `localhost:8081`, emulator/HP dengan Expo Go atau dev build | QA | 4 tab, tema terang, Kasir -> Antrean -> pembayaran, ROYALTY, Hapus pada master data |
 | **Exploratory** | Charter berbasis risiko | QA | Celah di luar acceptance criteria |
-| **UAT** | Skenario outlet | QA + pemilik/kasir | Kesiapan operasional |
+| **UAT** | Selesaian operasional outlet | QA + pemilik/kasir | Kesiapan operasional |
 
 **Prinsip:**
 
@@ -80,12 +80,12 @@ Sesuai PRD §4.2, dengan penyesuaian karena pengujian berfokus pada backend API 
 **Menjalankan backend & mobile (local):**
 
 ```bash
-# Terminal 1 — backend API (dari root repo; port 3000 dipakai proyek lain)
+# Terminal 1 - backend API (dari root repo; port 3000 dipakai proyek lain)
 npm run dev -- -p 3001     # API di http://localhost:3001 (tanpa UI)
 
-# Terminal 2 — mobile web preview (dari folder mobile/)
+# Terminal 2 - mobile web preview (dari folder mobile/)
 cd mobile
-npm run web                # Expo Web → http://localhost:8081
+npm run web                # Expo Web -> http://localhost:8081
 ```
 
 Expo Web memerlukan **CORS proxy** di [`src/proxy.ts`](../../src/proxy.ts) (matcher `/api/:path*`): proxy menambahkan header CORS untuk origin `localhost`/IP jaringan lokal **dan** origin dari `WEB_ORIGIN`/`BETTER_AUTH_URL` (comma-separated didukung) pada preflight `OPTIONS` (204) maupun response. Tanpa ini, request dari `http://localhost:8081` ke `http://localhost:3001` ditolak browser. Aplikasi native (Expo Go/dev build) tidak terkena CORS, tetapi tetap memakai backend yang sama. Untuk produksi, build Expo dengan `EXPO_PUBLIC_API_BASE_URL=https://<backend>.vercel.app` agar tidak bergantung alamat LAN.
@@ -94,11 +94,11 @@ Expo Web memerlukan **CORS proxy** di [`src/proxy.ts`](../../src/proxy.ts) (matc
 
 | Perintah / item | Hasil |
 |---|---|
-| `npm test` (root) | **27 file / 120 test lulus** (termasuk test CORS proxy) |
+| `npm test` (root) | **34 file / 197 test lulus** (termasuk test CORS proxy) |
 | `npx tsc --noEmit` (root & `mobile/`) | bersih |
 | `npx expo-doctor` (`mobile/`) | **20/20** |
-| P0 API E2E (26/11/2026) | **25/25 PASS** — [laporan](./test-runs/2026-11-26-p0-api.md) |
-| Preview | Expo Web `http://localhost:8081` ↔ backend `http://localhost:3001` |
+| P0 API E2E (26/11/2026) | **25/25 PASS** - [laporan](./test-runs/2026-11-26-p0-api.md) |
+| Preview | Expo Web `http://localhost:8081` -> backend `http://localhost:3001` |
 
 **Matriks perangkat:**
 
@@ -106,7 +106,7 @@ Expo Web memerlukan **CORS proxy** di [`src/proxy.ts`](../../src/proxy.ts) (matc
 |---|---|---|
 | Expo Web (Chrome, `localhost:8081`) | Utama | Seluruh alur mobile via browser; wajib dengan CORS proxy aktif |
 | Emulator/HP Android 8+ + Expo Go atau dev build | Utama | Tema terang, 4 tab, alur pembayaran, struk |
-| Android mid-range (RAM 3–4 GB) | Utama | Performa aplikasi, koneksi ke backend |
+| Android mid-range (RAM 3-4 GB) | Utama | Performa aplikasi, koneksi ke backend |
 | iOS (Expo Go/dev build) | Cadangan | Tema terang, 4 tab, alur pembayaran |
 
 **Jaringan:**
@@ -119,7 +119,7 @@ Expo Web memerlukan **CORS proxy** di [`src/proxy.ts`](../../src/proxy.ts) (matc
 
 - Printer thermal Bluetooth 58mm untuk struk dari mobile (F2+).
 
-**Aturan promosi environment:** Local → Preview → Production. Bug hanya ditutup setelah retest di environment tempat bug ditemukan, minimal di Preview.
+**Aturan promosi environment:** Local -> Preview -> Production. Bug hanya ditutup setelah retest di environment tempat bug ditemukan, minimal di Preview.
 
 ---
 
@@ -132,10 +132,9 @@ Expo Web memerlukan **CORS proxy** di [`src/proxy.ts`](../../src/proxy.ts) (matc
 | `admin@pos.test` | admin | `123456` | Akun seed; **wajib diganti di luar local** |
 | `qa.inactive@pos.test` | admin | `778899` | Buat manual lewat `/api/users` lalu nonaktifkan; pengujian sesi mati |
 
-> Seed hanya membuat akun `admin@pos.test` (nama `testing`) dan satu outlet kosong. Tidak ada akun lain, paket, add-on, bank, atau transaksi contoh — siapkan data uji lewat API/mobile sebelum menjalankan skenario.
+> Seed hanya membuat akun `admin@pos.test` (nama `testing`) dan satu outlet kosong. Tidak ada akun lain, paket, add-on, bank, atau transaksi contoh. Siapkan data uji lewat API/mobile sebelum menjalankan skenario.
 
-> Role yang dikenal backend saat ini **hanya `admin`** (`roleSchema` di `src/lib/schemas.ts`). Tidak ada peran lain. PIN minimal 6 karakter; PRD §5.1/§9.3 masih menyebut PIN 4 angka — lihat §14 dan catatan implementasi di puncak `prd.md`.
-
+> Role yang dikenal backend saat ini **hanya `admin`** (`roleSchema` di `src/lib/schemas.ts`). Tidak ada peran lain. PIN minimal 6 karakter; PRD bagian 5.1 dan 9.3 masih menyebut PIN 4 angka. Lihat bagian 14 dan catatan implementasi di puncak `prd.md`.
 
 ### 5.2 Master Data Uji
 
@@ -190,10 +189,10 @@ Expo Web memerlukan **CORS proxy** di [`src/proxy.ts`](../../src/proxy.ts) (matc
 | Prioritas | Area mobile | Alasan |
 |---|---|---|
 | **P0** | Login, tema terang, dan tepat 4 tab (Kasir, Antrean, Laporan, Pengaturan) | Fondasi navigasi; salah satu saja gagal menghentikan operasi kasir |
-| **P0** | Pembayaran saat **Mulai Cuci** → status `proses`; order total 0 langsung `proses`; Kasir hanya "Buat antrean" | Alur inti dan titik serah terima Antrean; risiko order tanpa pembayaran |
+| **P0** | Pembayaran saat **Mulai Cuci** -> status `proses`; order total 0 langsung `proses`; Kasir hanya "Buat antrean" | Alur inti dan titik serah terima Antrean; risiko order tanpa pembayaran |
 | **P0** | Aturan ROYALTY: Reguler gratis, paket lain `royaltyPrice`, add-on tetap bayar, `discount` tercatat sebagai piutang | Salah harga berdampak langsung ke kas/piutang |
 | **P1** | Aksi **Hapus** pada master data; daftar hanya record aktif; tab Motor/Mobil/Semua; form paket tanpa durasi | Konsistensi data master dengan kontrak API |
-| **P1** | `Nama Kendaraan` → `vehicleName` → `vehicles.brand`; struk modal terang; bar ringkasan mengambang; subtotal disembunyikan tanpa pajak/diskon | Kesesuaian field UI dengan kontrak API |
+| **P1** | `Nama Kendaraan` -> `vehicleName` -> `vehicles.brand`; struk modal terang; bar ringkasan mengambang; subtotal disembunyikan tanpa pajak/diskon | Kesesuaian field UI dengan kontrak API |
 | **P1** | CORS proxy (`src/proxy.ts`) dan koneksi ke backend; `EXPO_PUBLIC_API_BASE_URL` untuk produksi | Tanpa ini seluruh pengujian mobile web/produksi blokir |
 | **P2** | Sub-halaman Pengaturan (Paket Layanan, Add-on, Rekening Bank, Pengguna); konsistensi envelope `{ data }` / `{ error }` | Pendukung, bukan perilaku bisnis inti |
 
@@ -234,14 +233,14 @@ Mengacu pada Verifikasi Akhir Rencana 01:
 - [ ] Root `/` mengembalikan JSON status dan `GET /api/health` 200.
 - [ ] Login `admin@pos.test` / `123456` berhasil setelah seed (nama tampilan `testing`).
 - [ ] Endpoint master data berfungsi: tambah, edit, hapus (`active=false`) tersimpan di database; di mobile memakai aksi **Hapus** (lihat regresi mobile §5).
-- [ ] Review Focus 1–5 Rencana 01 terbukti (lihat test case F1).
+- [ ] Review Focus 1-5 Rencana 01 terbukti (lihat test case F1).
 
 ---
 
 ## 8. Alur Kerja Bug
 
 ```
-Baru → Triage → In Progress → Fixed → Ready for Retest → Closed
+Baru -> Triage -> In Progress -> Fixed -> Ready for Retest -> Closed
                                                 ↓
                                             Reopened
 ```
@@ -271,7 +270,7 @@ Baru → Triage → In Progress → Fixed → Ready for Retest → Closed
 - Sertakan ID test case (mis. `F1-042`).
 - Sertakan environment, commit/deployment, perangkat, langkah, expected vs actual, bukti.
 - Jangan menutup bug tanpa retest.
-- Kerentanan keamanan **jangan** dilaporkan sebagai issue publik; hubungi maintainer secara privat.
+- Kerentangan keamanan **jangan** dilaporkan sebagai issue publik; hubungi maintainer secara privat.
 
 ---
 
@@ -301,7 +300,7 @@ Sebuah commit/fitur dianggap selesai dari sisi QA jika:
 | **F6 — Offline** | Airplane mode, antrean sync, idempotensi, indikator pending | Duplikasi transaksi, konflik nomor invoice, data master basi |
 | **F7 — Polish** | Audit log, error handling, empty state, PDF, validasi akhir | Aksi sensitif tanpa audit, error membocorkan detail internal |
 
-> **Status 26/11/2026:** test case F2 sudah tersedia di [`test-cases/f2-kasir-inti.md`](./test-cases/f2-kasir-inti.md); P0 API lulus 25/25, mobile E2E dan sisa kasus negatif belum. F3–F7 ditulis setelah F2 stabil, sesuai aturan di [`docs/superpowers/plans/README.md`](../superpowers/plans/README.md).
+> **Status terkini (21/12/2026):** test case F2 sudah tersedia di [`test-cases/f2-kasir-inti.md`](./test-cases/f2-kasir-inti.md); P0 API lulus 25/25; suite API route lulus 33 test; order service lulus 31 test; F2-043 lulus untuk API lokal/PGlite; mobile 9/42 test lulus; F3 sampai F7 belum ada test case.
 
 ---
 
@@ -347,7 +346,7 @@ Dipantau per fase, bukan untuk menilai individu:
 | Test case F2 | `docs/qa/test-cases/f2-kasir-inti.md` |
 | Checklist regresi | `docs/qa/regression-checklist.md` (§1–§4 API, §5 Regresi Mobile) |
 | Template laporan run | `docs/qa/test-run-template.md` |
-| Laporan run terbaru | `docs/qa/test-runs/2026-11-26-p0-api.md` |
+| Laporan run terbaru | `docs/qa/test-runs/` |
 | Backend API | `src/app/api/**`, `src/lib/**` (kontrak di `docs/backend/README.md`) |
 | Klien mobile | `mobile/` (Expo SDK ~58, React Navigation v7) |
 | Proxy CORS | `src/proxy.ts` |
@@ -366,14 +365,14 @@ Dipantau per fase, bukan untuk menilai individu:
 
 ## 14. Catatan & Pertanyaan Terbuka
 
-Temuan dokumentasi/kontrak yang masih terbuka setelah implementasi F1–F2. Status diperbarui per 26/11/2026; butir yang sudah diputuskan tetap dicatat sebagai jejak keputusan.
+Temuan dokumentasi/kontrak yang masih terbuka setelah implementasi F1 sampai F2. Status diperbarui per 26/11/2026; butir yang sudah diputuskan tetap dicatat sebagai jejak keputusan.
 
 | # | Temuan | Dampak | Rekomendasi | Status |
 |---|---|---|---|---|
-| 1 | **Panjang PIN berbeda**: PRD §5.1 dan §9.3 menyebut PIN 4 angka; README dan Rencana 01 mengunci minimal 6 karakter | Login/UX dan test case bisa salah | Test mengikuti 6 karakter | Selesai — `pinSchema` 6–12 karakter; login memakai field `password` |
-| 2 | **Casing status berbeda**: PRD memakai `MENUNGGU/PROSES/SELESAI/DIBATALKAN`; schema Rencana 01 memakai default `'menunggu'` huruf kecil | Filter/laporan/status bisa tidak cocok di F2 | Kunci satu format | Selesai — API/DB memakai lowercase `menunggu/proses/selesai/paid/dibatalkan` |
-| 3 | **Cakupan endpoint `/api/settings`**: PRD §8 menyebut Pengaturan hanya Admin; Rencana 01 Task 8 membuka GET untuk semua peran | Kontrak endpoint kurang jelas | Pastikan hanya mengembalikan data outlet dan bank | Selesai — `GET/PATCH /api/settings` admin-only, GET = outlet + bank aktif |
-| 4 | **`GET /api/users?light=1`** tidak ada di kontrak API PRD §10 | Kontrak tidak lengkap; risiko field bocor | Dokumentasikan di PRD; pastikan hanya `id,name,role` | Selesai — terdokumentasi di `docs/backend/README.md` dan diverifikasi P0 (hanya 3 field) |
+| 1 | **Panjang PIN berbeda**: PRD §5.1 dan §9.3 menyebut PIN 4 angka; README dan Rencana 01 mengunci minimal 6 karakter | Login/UX dan test case bisa salah | Test mengikuti 6 karakter | Selesai - `pinSchema` 6-12 karakter; login memakai field `password` |
+| 2 | **Casing status berbeda**: PRD memakai `MENUNGGU/PROSES/SELESAI/DIBATALKAN`; schema Rencana 01 memakai default `'menunggu'` huruf kecil | Filter/laporan/status bisa tidak cocok di F2 | Kunci satu format | Selesai - API/DB memakai lowercase `menunggu/proses/selesai/paid/dibatalkan` |
+| 3 | **Cakupan endpoint `/api/settings`**: PRD §8 menyebut Pengaturan hanya Admin; Rencana 01 Task 8 membuka GET untuk semua peran | Kontrak endpoint kurang jelas | Pastikan hanya mengembalikan data outlet dan bank | Selesai - `GET/PATCH /api/settings` admin-only, GET = outlet + bank aktif |
+| 4 | **`GET /api/users?light=1`** tidak ada di kontrak API PRD §10 | Kontrak tidak lengkap; risiko field bocor | Dokumentasikan di PRD; pastikan hanya `id,name,role` | Selesai - terdokumentasi di `docs/backend/README.md` dan diverifikasi P0 (hanya 3 field) |
 | 5 | **Cakupan audit log**: Global Constraints mewajibkan semua endpoint sensitif; Rencana 01 hanya eksplisit untuk user | Perubahan harga/pajak/bank bisa tanpa jejak | Tentukan daftar aksi yang diaudit di F1/F2 | Perlu keputusan |
 | 6 | **PIN admin seed** `123456` (nama `testing`) | Risiko keamanan jika dipakai di production | Wajib ganti setelah seed di environment non-local | Mitigasi |
 | 7 | **Harga seed 1000** hanya placeholder | Data UAT tidak realistis | Ganti lewat Pengaturan sebelum UAT | Tindakan |
@@ -393,3 +392,4 @@ Temuan dokumentasi/kontrak yang masih terbuka setelah implementasi F1–F2. Stat
 | 1.1 | 21/11/2026 | Ruang lingkup dua klien (web + mobile), environment Expo & CORS proxy, verifikasi terkini, fokus prioritas mobile | Dimas |
 | 1.2 | 23/11/2026 | Hapus ruang lingkup klien web (frontend dihapus); fokus backend API + Expo, `EXPO_PUBLIC_API_BASE_URL`, CORS origin produksi, verifikasi 27 file/119 test | Dimas |
 | 1.3 | 26/11/2026 | Tambah artefak F2, template/laporan test run, status P0 API 25/25 PASS, verifikasi ulang 27 file/120 test, selesaikan open question PIN/casing/settings/users-light, selaraskan aturan kontribusi dengan `AGENTS.md` | Dimas |
+| 1.4 | 21/12/2026 | Rapatkan tabel metadata, tambah header tabel data uji, perbarui ringkasan verifikasi terkini, catat status F2-043 | Dimas |
