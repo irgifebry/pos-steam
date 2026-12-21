@@ -46,6 +46,12 @@ export function KasirScreen() {
   const [packageId, setPackageId] = useState('');
   const [addonIds, setAddonIds] = useState<string[]>([]);
   const [plate, setPlate] = useState('');
+  // Kendaraan tanpa plat (baru, plat belum terbit): plat dikirim kosong dan
+  // identitasnya memakai nama kendaraan.
+  const [noPlate, setNoPlate] = useState(false);
+  // Identitas pengganti plat untuk riwayat kendaraan tanpa plat.
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
   const [vehicleName, setVehicleName] = useState('');
   const [royalty, setRoyalty] = useState(false);
   const [ojol, setOjol] = useState(false);
@@ -184,6 +190,9 @@ export function KasirScreen() {
     setVehicleType('motor');
     setPackageId('');
     setPlate('');
+    setNoPlate(false);
+    setCustomerName('');
+    setCustomerPhone('');
     setVehicleName('');
     setRoyalty(false);
     setOjol(false);
@@ -194,7 +203,7 @@ export function KasirScreen() {
   async function completeOrder() {
     setFieldError(null);
     if (!selectedPackage) { setFieldError({ field: 'package', message: 'Pilih paket cuci terlebih dahulu.' }); return; }
-    if (!plate.trim()) {
+    if (!noPlate && !plate.trim()) {
       setFieldError({ field: 'plate', message: 'Plat nomor wajib diisi.' });
       plateRef.current?.focus();
       return;
@@ -210,7 +219,8 @@ export function KasirScreen() {
       clientId, vehicleType, packageId: selectedPackage.id,
       addons: validAddonIds.map((addonId) => ({ addonId, qty: 1 })),
       vehicleName: vehicleName.trim(),
-      plate: plate.trim().toUpperCase(),
+      plate: noPlate ? '' : plate.trim().toUpperCase(),
+      ...(noPlate ? { customerName: customerName.trim(), customerPhone: customerPhone.trim() } : {}),
       royalty: royalty || undefined,
       ojol: ojol && vehicleType === 'motor' ? true : undefined,
     };
@@ -282,8 +292,22 @@ export function KasirScreen() {
       <Animated.View entering={reducedMotion ? FADE_ENTER : SECTION_ENTER[0]} style={styles.header}><View><Text style={styles.eyebrow}>KASIR</Text><Text style={styles.title}>Transaksi baru</Text></View><View style={styles.operator}><Text style={styles.operatorName}>{user?.name ?? 'Operator'}</Text><Text style={styles.outlet}>{activeOutlet?.name ?? 'Outlet'}</Text></View></Animated.View>
       <Animated.View entering={reducedMotion ? FADE_ENTER : SECTION_ENTER[1]} style={styles.section}><Text style={styles.sectionTitle}>Jenis kendaraan</Text><VehicleSelector value={vehicleType} onChange={handleVehicleTypeChange} /></Animated.View>
       <Animated.View entering={reducedMotion ? FADE_ENTER : SECTION_ENTER[2]} style={styles.section}><Text style={styles.sectionTitle}>Data kendaraan</Text>
-        <Text style={styles.label}>Plat Nomor <Text style={styles.requiredMark}>*</Text></Text><TextInput ref={plateRef} accessibilityLabel="Plat Nomor" autoCapitalize="characters" autoCorrect={false} placeholder="B 1234 ABC" placeholderTextColor={colors.muted} value={plate} onChangeText={(value) => { setPlate(value.toUpperCase()); if (fieldError?.field === 'plate') setFieldError(null); }} style={[styles.input, fieldError?.field === 'plate' && styles.inputError]} />
+        <View style={styles.plateLabelRow}>
+          <Text style={styles.label}>Plat Nomor {!noPlate && <Text style={styles.requiredMark}>*</Text>}</Text>
+          <Pressable accessibilityRole="switch" accessibilityLabel="Tanpa plat" accessibilityState={{ checked: noPlate }} onPress={() => { setNoPlate((value) => !value); if (fieldError?.field === 'plate') setFieldError(null); }} style={[styles.noPlateChip, noPlate && styles.noPlateChipActive]}>
+            <Text style={[styles.noPlateChipText, noPlate && styles.noPlateChipTextActive]}>Tanpa plat</Text>
+          </Pressable>
+        </View>
+        <TextInput ref={plateRef} accessibilityLabel="Plat Nomor" autoCapitalize="characters" autoCorrect={false} editable={!noPlate} placeholder={noPlate ? 'Kendaraan tanpa plat' : 'B 1234 ABC'} placeholderTextColor={colors.muted} value={noPlate ? '' : plate} onChangeText={(value) => { setPlate(value.toUpperCase()); if (fieldError?.field === 'plate') setFieldError(null); }} style={[styles.input, noPlate && styles.inputDisabled, fieldError?.field === 'plate' && !noPlate && styles.inputError]} />
         {fieldError?.field === 'plate' && <Text accessibilityRole="alert" style={styles.fieldError}>{fieldError.message}</Text>}
+        {noPlate && (
+          <>
+            <Text style={styles.label}>Nama Pelanggan <Text style={styles.optional}>(untuk riwayat)</Text></Text>
+            <TextInput accessibilityLabel="Nama Pelanggan" placeholder="Contoh: Budi" placeholderTextColor={colors.muted} value={customerName} onChangeText={setCustomerName} style={styles.input} />
+            <Text style={styles.label}>No. HP <Text style={styles.optional}>(opsional)</Text></Text>
+            <TextInput accessibilityLabel="No. HP" keyboardType="phone-pad" placeholder="08xx" placeholderTextColor={colors.muted} value={customerPhone} onChangeText={setCustomerPhone} style={styles.input} />
+          </>
+        )}
         <Text style={styles.label}>Nama Kendaraan <Text style={styles.requiredMark}>*</Text></Text><TextInput ref={vehicleNameRef} accessibilityLabel="Nama Kendaraan" placeholder="Contoh: Avanza, Fortuner" placeholderTextColor={colors.muted} value={vehicleName} onChangeText={(value) => { setVehicleName(value); if (fieldError?.field === 'vehicleName') setFieldError(null); }} style={[styles.input, fieldError?.field === 'vehicleName' && styles.inputError]} />
         {fieldError?.field === 'vehicleName' && <Text accessibilityRole="alert" style={styles.fieldError}>{fieldError.message}</Text>}
         <View style={styles.royaltyRow}>
@@ -428,6 +452,12 @@ function buildStyles(colors: Palette) {
   optional: { color: colors.muted, fontWeight: '400' },
   requiredMark: { color: colors.dangerDark, fontWeight: '800' },
   input: { borderWidth: 1, borderColor: colors.inputBorder, borderRadius: 5, height: 46, paddingHorizontal: 12, color: colors.ink, backgroundColor: colors.surface, fontSize: 15 },
+  inputDisabled: { backgroundColor: colors.field, color: colors.muted },
+  plateLabelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  noPlateChip: { borderWidth: 1, borderColor: colors.inputBorder, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: colors.surface },
+  noPlateChipActive: { backgroundColor: colors.brandSoft, borderColor: colors.brand },
+  noPlateChipText: { color: colors.muted, fontSize: 11.5, fontWeight: '700' },
+  noPlateChipTextActive: { color: colors.ink },
   royaltyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderColor: colors.line, paddingTop: 12, marginTop: 2 },
   royaltyCopy: { flex: 1, gap: 2 },
   royaltyLabel: { color: colors.ink, fontSize: 12.5, fontWeight: '800' },
