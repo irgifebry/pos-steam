@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
 import { createTestDatabase } from "@/lib/db/test-db";
 import { setDatabase } from "@/lib/db/provider";
-import { outlets, servicePackages } from "@/lib/db/schema";
+import { banks, outlets, payments, servicePackages } from "@/lib/db/schema";
 import type { AppDatabase } from "@/lib/db/schema";
 import { createAuth } from "@/lib/auth/config";
 import { createTestUser } from "@/lib/auth/test-fixtures";
@@ -24,6 +25,7 @@ describe("/api/orders/[id]", () => {
   let adminId: string;
   let adminCookie: string;
   let orderId: string;
+  let bankId: string;
 
   beforeAll(async () => {
     process.env.DATABASE_URL = "postgresql://user:pass@localhost:5432/postgres";
@@ -62,6 +64,18 @@ describe("/api/orders/[id]", () => {
       })
       .returning();
     pkgId = pkg.id;
+
+    const [bank] = await db
+      .insert(banks)
+      .values({
+        outletId,
+        name: "Bank Uji",
+        accountNumber: "1234567890",
+        accountName: "Outlet Uji",
+        active: true,
+      })
+      .returning({ id: banks.id });
+    bankId = bank.id;
 
     const created = await createOrder(
       db,
@@ -115,6 +129,57 @@ describe("/api/orders/[id]", () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.data.customerName).toBe("Budi Santoso");
+  });
+
+  it("menerima pembayaran transfer tanpa referenceNo jika bank dan bukti tersedia", async () => {
+    state.headers = new Headers({ cookie: adminCookie });
+    const transferOrder = await createOrder(
+      db,
+      outletId,
+      {
+        id: adminId,
+        name: "Admin Order",
+        email: "admin-order@contoh.id",
+        role: "admin",
+        outletId,
+        phone: "",
+        active: true,
+      },
+      {
+        vehicleType: "motor",
+        packageId: pkgId,
+        addons: [],
+        customerName: "Uji Transfer Tanpa Referensi",
+        customerPhone: "",
+        plate: "",
+      },
+    );
+    const proofUrl = "data:image/png;base64,dGVzdA==";
+
+    const response = await payOrder(
+      new Request(`http://localhost/api/orders/${transferOrder.id}/payments`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ method: "transfer", bankId, proofUrl }),
+      }),
+      { params: Promise.resolve({ id: transferOrder.id }) },
+    );
+
+    expect(response.status).toBe(201);
+    const body = await response.json();
+    expect(body.data.payment).toMatchObject({
+      method: "transfer",
+      bank: "Bank Uji - 1234567890",
+      referenceNo: null,
+      proofUrl,
+    });
+    expect(body.data.status).toBe("menunggu");
+
+    const [savedPayment] = await db
+      .select({ referenceNo: payments.referenceNo, proofUrl: payments.proofUrl })
+      .from(payments)
+      .where(eq(payments.orderId, transferOrder.id));
+    expect(savedPayment).toEqual({ referenceNo: null, proofUrl });
   });
 
   it("menolak PATCH dan cancel dengan 409 ALREADY_PAID setelah dibayar serta mendukung startProcess", async () => {
