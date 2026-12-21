@@ -7,15 +7,17 @@ import {
   addons,
   user as userTable,
   banks,
+  customers,
   orderItems,
   orders,
   payments,
+  vehicles,
 } from "@/lib/db/schema";
 import { createOrder, updateOrderStatus, addOrderPayment, cancelOrder, getReceipt, listOrders, updateOrder } from "./orders";
 import { jakartaDate } from "./orders";
 import type { SessionUser } from "@/lib/auth/session";
 import type { OrderCreate } from "@/lib/types";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 const actorId = "actor-kasir";
 const outletId = "outlet-uji";
@@ -288,6 +290,65 @@ describe("order service", () => {
     const againIds = await customerVehicleOf(again.id);
     expect(againIds.vehicleId).toBe(firstIds.vehicleId);
     expect(againIds.customerId).toBe(firstIds.customerId);
+  });
+
+  it("tanpa plat: pelanggan berbeda tidak bentrok, pelanggan sama memakai kendaraan yang sama", async () => {
+    async function customerVehicleOf(orderId: string) {
+      const [row] = await db
+        .select({ vehicleId: orders.vehicleId, customerId: orders.customerId })
+        .from(orders)
+        .where(eq(orders.id, orderId));
+      return row;
+    }
+    const budi1 = await createOrder(db, outletId, actor, orderInput({ plate: "", customerName: "Budi", customerPhone: "0811", vehicleName: "Avanza" }));
+    const budi2 = await createOrder(db, outletId, actor, orderInput({ plate: "", customerName: "Budi", customerPhone: "0811", vehicleName: "Avanza" }));
+    const sinta = await createOrder(db, outletId, actor, orderInput({ plate: "", customerName: "Sinta", customerPhone: "0822", vehicleName: "Avanza" }));
+
+    const budi1Ids = await customerVehicleOf(budi1.id);
+    const budi2Ids = await customerVehicleOf(budi2.id);
+    const sintaIds = await customerVehicleOf(sinta.id);
+
+    expect(budi1Ids.vehicleId).toBeTruthy();
+    expect(budi2Ids.vehicleId).toBe(budi1Ids.vehicleId);
+    expect(budi2Ids.customerId).toBe(budi1Ids.customerId);
+    expect(sintaIds.vehicleId).toBeTruthy();
+    expect(sintaIds.vehicleId).not.toBe(budi1Ids.vehicleId);
+    expect(sintaIds.customerId).not.toBe(budi1Ids.customerId);
+
+    const platless = await db
+      .select({ id: vehicles.id })
+      .from(vehicles)
+      .innerJoin(customers, eq(vehicles.customerId, customers.id))
+      .where(
+        and(
+          eq(vehicles.outletId, outletId),
+          eq(vehicles.plate, ""),
+          inArray(customers.name, ["Budi", "Sinta"]),
+        ),
+      );
+    expect(platless.length).toBe(2);
+  });
+
+  it("tanpa plat: nama kendaraan berbeda membuat record kendaraan terpisah", async () => {
+    async function vehicleOf(orderId: string) {
+      const [row] = await db.select({ vehicleId: orders.vehicleId }).from(orders).where(eq(orders.id, orderId));
+      return row.vehicleId;
+    }
+    const avanza = await createOrder(db, outletId, actor, orderInput({ plate: "", customerName: "Rina", customerPhone: "0833", vehicleName: "Avanza" }));
+    const brio = await createOrder(db, outletId, actor, orderInput({ plate: "", customerName: "Rina", customerPhone: "0833", vehicleName: "Brio" }));
+    expect(await vehicleOf(avanza.id)).toBeTruthy();
+    expect(await vehicleOf(brio.id)).toBeTruthy();
+    expect(await vehicleOf(brio.id)).not.toBe(await vehicleOf(avanza.id));
+  });
+
+  it("tanpa plat dan tanpa nama pelanggan tidak membuat record kendaraan", async () => {
+    const order = await createOrder(db, outletId, actor, orderInput({ plate: "", customerName: "", customerPhone: "", vehicleName: "Avanza" }));
+    const [row] = await db
+      .select({ vehicleId: orders.vehicleId, customerId: orders.customerId })
+      .from(orders)
+      .where(eq(orders.id, order.id));
+    expect(row.vehicleId).toBeNull();
+    expect(row.customerId).toBeNull();
   });
 
   it("mengubah status menunggu → proses → selesai, otomatis paid jika sudah bayar", async () => {

@@ -244,8 +244,10 @@ export function BankSection() {
   async function toggleActive(item: Bank) {
     setTogglingId(item.id);
     try {
-      await api.banks.update(item.id, { active: !item.active });
-      await load();
+      // Update state langsung dari respons agar badge/tombol berubah instan,
+      // tanpa menunggu reload daftar (yang bisa tertunda/menampilkan data lama).
+      const updated = await api.banks.update(item.id, { active: !item.active });
+      setItems((prev) => prev.map((bank) => (bank.id === item.id ? { ...bank, ...updated } : bank)));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Gagal mengubah status rekening.');
     } finally {
@@ -261,10 +263,14 @@ export function BankSection() {
     const body = { name: form.name.trim(), accountNumber: form.accountNumber.trim(), accountName: form.accountName.trim() };
     setSaving(true);
     try {
-      if (editing) await api.banks.update(editing.id, body);
-      else await api.banks.create(body);
+      if (editing) {
+        const updated = await api.banks.update(editing.id, body);
+        setItems((prev) => prev.map((bank) => (bank.id === editing.id ? { ...bank, ...updated } : bank)));
+      } else {
+        const created = await api.banks.create(body);
+        setItems((prev) => [...prev, created]);
+      }
       setModalVisible(false);
-      await load();
     } catch (e) { setFormError(e instanceof Error ? e.message : 'Gagal menyimpan'); }
     finally { setSaving(false); }
   }

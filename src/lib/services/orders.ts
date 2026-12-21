@@ -343,10 +343,78 @@ async function saveCustomerAndVehicle(
         .returning();
       vehicleId = createdVehicle.id;
     }
-  } else if (customerName || customerPhone) {
+  } else if (customerName) {
+    // Tanpa plat: identitas pelanggan dari nama+telepon, lalu kendaraan
+    // dikunci (outlet, customer, plat kosong, nama kendaraan) agar riwayat
+    // kunjungan per kendaraan tetap terlacak tanpa mencampur pelanggan lain.
+    const [existingCustomer] = await tx
+      .select()
+      .from(customers)
+      .where(
+        and(
+          eq(customers.outletId, outletId),
+          eq(customers.name, customerName),
+          customerPhone ? eq(customers.phone, customerPhone) : isNull(customers.phone),
+        ),
+      )
+      .limit(1);
+
+    if (existingCustomer) {
+      customerId = existingCustomer.id;
+      if (customerPhone && !existingCustomer.phone) {
+        await tx
+          .update(customers)
+          .set({ phone: customerPhone })
+          .where(and(eq(customers.id, existingCustomer.id), eq(customers.outletId, outletId)));
+      }
+    } else {
+      const [customer] = await tx
+        .insert(customers)
+        .values({ outletId, name: customerName, phone: customerPhone || null })
+        .returning();
+      customerId = customer.id;
+    }
+
+    const [existingVehicle] = await tx
+      .select()
+      .from(vehicles)
+      .where(
+        and(
+          eq(vehicles.outletId, outletId),
+          eq(vehicles.customerId, customerId),
+          eq(vehicles.plate, ""),
+          vehicleName ? eq(vehicles.brand, vehicleName) : isNull(vehicles.brand),
+        ),
+      )
+      .limit(1);
+
+    if (existingVehicle) {
+      vehicleId = existingVehicle.id;
+      if (existingVehicle.vehicleType !== input.vehicleType) {
+        await tx
+          .update(vehicles)
+          .set({ vehicleType: input.vehicleType })
+          .where(and(eq(vehicles.id, existingVehicle.id), eq(vehicles.outletId, outletId)));
+      }
+    } else {
+      const [createdVehicle] = await tx
+        .insert(vehicles)
+        .values({
+          outletId,
+          customerId,
+          plate: "",
+          vehicleType: input.vehicleType,
+          ...(vehicleName ? { brand: vehicleName } : {}),
+        })
+        .returning();
+      vehicleId = createdVehicle.id;
+    }
+  } else if (customerPhone) {
+    // Tanpa plat dan tanpa nama pelanggan: perilaku lama dipertahankan
+    // (hanya membuat baris pelanggan, tanpa record kendaraan).
     const [customer] = await tx
       .insert(customers)
-      .values({ outletId, name: customerName || "Pelanggan", phone: customerPhone || null })
+      .values({ outletId, name: "Pelanggan", phone: customerPhone })
       .returning();
     customerId = customer.id;
   }

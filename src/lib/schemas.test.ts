@@ -6,6 +6,7 @@ import {
   orderPaymentInputSchema,
   orderUpdateSchema,
   outletInputSchema,
+  PROOF_URL_MAX_LENGTH,
   reportRangeSchema,
   servicePackageInputSchema,
   userInputSchema,
@@ -167,6 +168,34 @@ describe("orderPaymentInputSchema", () => {
   it("menerima startProcess opsional", () => {
     const parsed = orderPaymentInputSchema.parse({ method: "tunai", startProcess: true });
     expect(parsed.startProcess).toBe(true);
+  });
+
+  it("menerima proofUrl data URL gambar valid di bawah batas", () => {
+    const proofUrl = "data:image/jpeg;base64,dGVzdA==";
+    const parsed = orderPaymentInputSchema.parse({ method: "transfer", proofUrl });
+    expect(parsed.proofUrl).toBe(proofUrl);
+  });
+
+  it("menolak proofUrl yang bukan data URL gambar jpeg/png/webp", () => {
+    for (const proofUrl of [
+      "https://contoh.id/bukti.jpg",
+      "data:text/plain;base64,dGVzdA==",
+      "data:image/gif;base64,dGVzdA==",
+      "data:image/jpeg;base64,",
+    ]) {
+      const result = orderPaymentInputSchema.safeParse({ method: "transfer", proofUrl });
+      expect(result.success).toBe(false);
+    }
+  });
+
+  it("menolak proofUrl di atas batas panjang, tepat di batas masih diterima", () => {
+    const prefix = "data:image/jpeg;base64,";
+    const overLimit = `${prefix}${"A".repeat(PROOF_URL_MAX_LENGTH)}`;
+    expect(orderPaymentInputSchema.safeParse({ method: "transfer", proofUrl: overLimit }).success).toBe(false);
+
+    const atLimit = `${prefix}${"A".repeat(PROOF_URL_MAX_LENGTH - prefix.length)}`;
+    expect(atLimit).toHaveLength(PROOF_URL_MAX_LENGTH);
+    expect(orderPaymentInputSchema.safeParse({ method: "transfer", proofUrl: atLimit }).success).toBe(true);
   });
 });
 

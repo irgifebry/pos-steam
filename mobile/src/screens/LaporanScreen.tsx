@@ -56,15 +56,23 @@ const displayDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateSt
 const monthName = (date: Date) => new Intl.DateTimeFormat('id-ID', {
   month: 'long', year: 'numeric', timeZone: 'UTC',
 }).format(date);
-function calendarCells(month: Date): Array<string | null> {
+function calendarCells(month: Date): Array<{ iso: string; inMonth: boolean }> {
   const year = month.getUTCFullYear();
   const index = month.getUTCMonth();
-  const cells: Array<string | null> = Array(new Date(Date.UTC(year, index, 1)).getUTCDay()).fill(null);
+  // Grid selalu penuh 7 kolom seperti kalender standar: sel sebelum tanggal 1 dan
+  // sesudah akhir bulan diisi tanggal bulan sebelahnya (redup, tidak bisa dipilih).
+  const offset = new Date(Date.UTC(year, index, 1)).getUTCDay();
   const total = new Date(Date.UTC(year, index + 1, 0)).getUTCDate();
-  for (let day = 1; day <= total; day += 1) {
-    cells.push(isoDay(new Date(Date.UTC(year, index, day))));
+  const cells: Array<{ iso: string; inMonth: boolean }> = [];
+  for (let i = offset; i > 0; i -= 1) {
+    cells.push({ iso: isoDay(new Date(Date.UTC(year, index, 1 - i))), inMonth: false });
   }
-  while (cells.length % 7 !== 0) cells.push(null);
+  for (let day = 1; day <= total; day += 1) {
+    cells.push({ iso: isoDay(new Date(Date.UTC(year, index, day))), inMonth: true });
+  }
+  for (let extra = 1; cells.length % 7 !== 0; extra += 1) {
+    cells.push({ iso: isoDay(new Date(Date.UTC(year, index, total + extra))), inMonth: false });
+  }
   return cells;
 }
 function shiftMonth(month: Date, delta: number): Date {
@@ -139,7 +147,16 @@ export function LaporanScreen() {
     Animated.timing(calendarSlide, { toValue: 0, duration: 150, useNativeDriver: false }).start();
   }, [viewMonth, slideDirection, calendarSlide]);
 
+  // Bulan dari sebuah tanggal ISO (YYYY-MM-DD) sebagai Date UTC hari pertama.
+  const monthOf = (iso: string) => {
+    const [year, month] = iso.split('-').map(Number);
+    return new Date(Date.UTC(year, month - 1, 1));
+  };
+
   function changeMonth(delta: number) {
+    // Maju dibatasi sampai bulan hari ini (`today` adaptif, bukan hardcode);
+    // mundur bebas ke bulan-bulan sebelumnya.
+    if (delta > 0 && shiftMonth(viewMonth, delta) > monthOf(today)) return;
     setSlideDirection(delta);
     setViewMonth((current) => shiftMonth(current, delta));
   }
@@ -172,9 +189,21 @@ export function LaporanScreen() {
     setPeriodIndex((index) => (index + 1) % 3);
   }
 
+  // Setiap kali modal export dibuka/ditutup, mulai fresh: tanggal kembali ke
+  // hari ini dan kalender kembali ke bulan ini (tidak melanjutkan pilihan lama).
+  function openRangeModal() {
+    setRangeError('');
+    setCustomFrom(today);
+    setCustomTo(today);
+    setCalendarTarget(null);
+    setViewMonth(monthOf(today));
+    setRangeModal(true);
+  }
+
   function closeRangeModal() {
     setRangeModal(false);
     setCalendarTarget(null);
+    setViewMonth(monthOf(today));
   }
 
   async function handleExport(from: string, to: string) {
@@ -197,18 +226,20 @@ export function LaporanScreen() {
     }
   }
 
+  // Kalender selalu dibuka di bulan tanggal yang sedang dipilih, bukan bulan sisa
+  // dari pembukaan kalender sebelumnya (lihat monthOf di atas).
   function pickDate(iso: string) {
     if (calendarTarget === 'from') {
       setCustomFrom(iso);
       setCustomTo(iso);
+      // Kalender tanggal akhir dibuka di bulan hari ini (bukan bulan tanggal
+      // awal yang dipilih) agar pemilihan tanggal akhir selalu mulai dari hari ini.
+      setViewMonth(monthOf(today));
       setCalendarTarget('to');
     } else if (calendarTarget === 'to') {
-      if (iso < customFrom) {
-        setCustomFrom(iso);
-        setCustomTo(iso);
-      } else {
-        setCustomTo(iso);
-      }
+      // Tanggal akhir tidak boleh lebih mundur dari tanggal awal (sel-nya
+      // sudah dikunci di grid); jaga-jaga tetap tidak memindahkan tanggal awal.
+      if (iso >= customFrom) setCustomTo(iso);
       setCalendarTarget(null);
     }
   }
@@ -266,7 +297,7 @@ export function LaporanScreen() {
             accessibilityRole="button"
             accessibilityLabel="Export laporan ke Excel"
             disabled={exporting}
-            onPress={() => setRangeModal(true)}
+            onPress={openRangeModal}
             style={[styles.exportButton, exporting && styles.exportDisabled]}
           >
             {exporting ? (
@@ -450,19 +481,34 @@ export function LaporanScreen() {
                   {WEEKDAYS.map((day) => <Text key={day} style={styles.weekDay}>{day}</Text>)}
                 </View>
                 <View style={styles.dayGrid}>
-                  {cells.map((iso, index) => iso ? (
-                    <Pressable
-                      key={iso}
-                      accessibilityRole="button"
-                      accessibilityLabel={displayDate(iso)}
-                      onPress={() => pickDate(iso)}
-                      style={[styles.dayCell, (iso === customFrom || iso === customTo) && styles.daySelected]}
-                    >
-                      <Text style={[(iso === customFrom || iso === customTo) ? styles.daySelectedText : styles.dayText]}>{Number(iso.slice(8))}</Text>
-                    </Pressable>
-                  ) : (
-                    <View key={`blank-${index}`} style={styles.dayBlank} />
-                  ))}
+                  {cells.map(({ iso, inMonth }) => {
+                    // Maksimal hari ini (adaptif dari `today`, bukan hardcode):
+                    // laporan masa depan tidak punya transaksi. Saat memilih
+                    // tanggal akhir, tanggal sebelum tanggal awal juga dikunci.
+                    const isFuture = iso > today;
+                    const beforeFrom = calendarTarget === 'to' && iso < customFrom;
+                    const disabled = isFuture || beforeFrom;
+                    const selected = iso === customFrom || iso === customTo;
+                    return (
+                      <Pressable
+                        key={iso}
+                        accessibilityRole="button"
+                        accessibilityLabel={displayDate(iso)}
+                        onPress={() => pickDate(iso)}
+                        disabled={disabled}
+                        accessibilityState={{ selected, disabled }}
+                        style={[styles.dayCell, iso === today && styles.dayCellToday, selected && styles.daySelected]}
+                      >
+                        <Text style={[
+                          selected ? styles.daySelectedText
+                            : disabled ? styles.dayDisabledText
+                            : !inMonth ? styles.dayAdjacentText
+                            : iso === today ? styles.dayTodayText
+                            : styles.dayText,
+                        ]}>{Number(iso.slice(8))}</Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
                 <Pressable accessibilityRole="button" onPress={() => setCalendarTarget(null)} style={styles.calendarDone}>
                   <Text style={styles.calendarDoneText}>Selesai</Text>
@@ -474,11 +520,11 @@ export function LaporanScreen() {
                 <Text style={styles.rangeSubtitle}>Tentukan tanggal awal dan akhir laporan.</Text>
                 {!!rangeError && <Text accessibilityRole="alert" style={styles.formError}>{rangeError}</Text>}
                 <View style={styles.modalDivider} />
-                <Pressable accessibilityRole="button" onPress={() => { setRangeError(''); setCalendarTarget('from'); }} style={styles.dateField}>
+                <Pressable accessibilityRole="button" onPress={() => { setRangeError(''); setViewMonth(monthOf(customFrom)); setCalendarTarget('from'); }} style={styles.dateField}>
                   <Text style={styles.dateFieldLabel}>Dari tanggal</Text>
                   <Text style={styles.dateFieldValue}>{displayDate(customFrom)}</Text>
                 </Pressable>
-                <Pressable accessibilityRole="button" onPress={() => { setRangeError(''); setCalendarTarget('to'); }} style={styles.dateField}>
+                <Pressable accessibilityRole="button" onPress={() => { setRangeError(''); setViewMonth(monthOf(today)); setCalendarTarget('to'); }} style={styles.dateField}>
                   <Text style={styles.dateFieldLabel}>Sampai tanggal</Text>
                   <Text style={styles.dateFieldValue}>{displayDate(customTo)}</Text>
                 </Pressable>
@@ -589,10 +635,13 @@ function buildStyles(colors: Palette) {
   weekRow: { flexDirection: 'row' },
   weekDay: { flex: 1, textAlign: 'center', color: colors.muted, fontSize: 11, fontWeight: '800', paddingVertical: 6 },
   dayGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  dayCell: { width: '14.28%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 4, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  dayCell: { width: '14.28%', height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  dayCellToday: { borderWidth: 1, borderColor: colors.brand },
   daySelected: { backgroundColor: colors.brand, borderColor: colors.brandDark },
-  dayBlank: { width: '14.28%', aspectRatio: 1 },
+  dayAdjacentText: { color: colors.lineMuted, fontSize: 13, fontWeight: '600' },
+  dayDisabledText: { color: colors.lineMuted, fontSize: 13, fontWeight: '600', opacity: 0.6 },
   dayText: { color: colors.ink, fontSize: 13, fontWeight: '700' },
+  dayTodayText: { color: colors.brandDark, fontSize: 13, fontWeight: '800' },
   daySelectedText: { color: colors.night, fontSize: 13, fontWeight: '800' },
   pathBox: { backgroundColor: colors.bg, borderRadius: 5, borderWidth: 1, borderColor: colors.line, padding: 12, gap: 4 },
   pathLabel: { color: colors.muted, fontSize: 11, fontWeight: '800' },
