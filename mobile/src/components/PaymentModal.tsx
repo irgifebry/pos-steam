@@ -196,7 +196,7 @@ function PaymentModalBody({ visible, total, banks, onClose, onSubmit }: Props) {
                     <Text style={styles.proofButtonText}>{proofUrl ? 'Ganti foto bukti' : Platform.OS === 'web' ? 'Pilih foto bukti' : 'Ambil foto bukti'}</Text>
                   )}
                 </Pressable>
-                <Text style={styles.hint}>{Platform.OS === 'web' ? 'Pilih foto bukti transfer dari perangkat.' : 'Ambil foto bukti transfer dari aplikasi bank Anda.'}</Text>
+                <Text style={styles.hint}>{Platform.OS === 'web' ? 'Pilih foto bukti transfer dari perangkat.' : 'Ambil foto bukti transfer dari pelanggan yang membayar.'}</Text>
               </>
             )}
 
