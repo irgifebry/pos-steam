@@ -191,7 +191,10 @@ export const vehicles = pgTable(
     ...timestamps(),
   },
   (table) => [
-    unique("vehicles_outlet_plate_unique").on(table.outletId, table.plate),
+    // Banyak kendaraan tanpa plat boleh ada per outlet; plat yang terisi tetap unik.
+    uniqueIndex("vehicles_outlet_plate_unique")
+      .on(table.outletId, table.plate)
+      .where(sql`${table.plate} <> ''`),
     check("vehicles_vehicle_type_valid", sql`${table.vehicleType} in ('motor', 'mobil')`),
   ],
 );

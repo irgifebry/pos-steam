@@ -1,0 +1,2 @@
+ALTER TABLE "vehicles" DROP CONSTRAINT "vehicles_outlet_plate_unique";--> statement-breakpoint
+CREATE UNIQUE INDEX "vehicles_outlet_plate_unique" ON "vehicles" USING btree ("outlet_id","plate") WHERE "vehicles"."plate" <> '';

@@ -92,6 +92,13 @@
       "when": 1797354191021,
       "tag": "0012_foamy_scarlet_witch",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797868359788,
+      "tag": "0013_regular_kang",
+      "breakpoints": true
     }
   ]
 }
