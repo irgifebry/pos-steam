@@ -196,6 +196,20 @@ Tim menyetujui **hanya kompresi** foto bukti transfer untuk menekan pertumbuhan 
 - [x] Validasi format data-URL bukti secara eksplisit (hanya `data:image/jpeg|png|webp;base64,…`), tolak selain itu dengan `400 VALIDATION_ERROR` yang jelas. **Status 20 Des 2026:** regex `^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$` dengan pesan "Bukti harus data URL gambar JPEG/PNG/WebP base64"; pesan batas ukuran "Bukti pembayaran terlalu besar (maksimal ±750 KB)". ZodError dipetakan `jsonError` menjadi `400 VALIDATION_ERROR`.
 - [x] Perbarui `docs/backend/README.md` (kontrak `proofUrl`) + test (terima data URL valid di bawah batas, tolak yang di atas batas/format salah), lalu deploy dan verifikasi satu pembayaran transfer dari aplikasi production. **Status 20 Des 2026:** README bagian schema diperbarui; test baru di `src/lib/schemas.test.ts` (valid diterima, format salah ditolak, di atas batas ditolak & tepat di batas diterima) dengan suite penuh hijau, typecheck/lint/build bersih; deploy Vercel production diverifikasi health `database:"ok"`. **Verifikasi production 20 Des 2026 (via API yang sama dengan aplikasi, akun Izra):** transfer dengan `proofUrl` format salah ditolak `400 VALIDATION_ERROR`, bukti 1 juta+ karakter ditolak `400 VALIDATION_ERROR`, dan transfer dengan data URL PNG valid diterima `201` serta tersimpan utuh di `payments.proof_url`; data uji (order/payment/bank/kendaraan/pelanggan) kemudian dibersihkan lagi sehingga production kembali bersih.
 
+## Style Excel minimalis (22 Des 2026) — tugas untuk Najwan (backend)
+
+Client minta tampilan Excel export dibuat **lebih minimalis dan tidak banyak warna**. Penting: minimalis di sini hanya soal tampilan/layout/style spreadsheet-nya, **bukan** pengurangan data. Seluruh sheet (Ringkasan, Transaksi, Paket, Add-on, Metode Pembayaran, Kas), kolom, baris, formula, dan format angka harus tetap lengkap dan identik nilainya.
+
+Lokasi: `src/lib/services/report-export.ts` (`buildReportWorkbook`) yang dilayani `GET /api/reports/export.xlsx`.
+
+- [ ] Hapus blok warna besar: judul sheet (sekarang navy `#0A3A61` teks putih) jadi teks bold gelap tanpa fill, cukup satu garis bawah tipis.
+- [ ] Baris info (Outlet/Periode/Diekspor) tetap ada, tanpa background biru muda; teks abu-abu netral.
+- [ ] Header tabel: hapus fill biru langit `#0EA5E9` + teks putih; ganti teks bold gelap dengan border bawah tipis sebagai pemisah.
+- [ ] Hapus zebra striping dan semua fill selain putih; border cukup garis tipis netral (`hair`/`thin`) sewajarnya.
+- [ ] Pertahankan: freeze panes, lebar kolom, merged cell header, semua formula (`=SUM`, `=COUNT`, baris TOTAL), number format Rupiah `"Rp" #,##0` dan tanggal `dd-mm-yyyy`, serta seluruh nilai data.
+- [ ] Maksimal satu warna aksen (mis. biru brand hanya untuk judul), sisanya hitam/putih/abu.
+- [ ] Verifikasi: export periode yang sama sebelum/sesudah, bandingkan jumlah baris-kolom dan semua nilai (harus sama persis), lalu pastikan test backend tetap hijau.
+
 ## Riwayat kendaraan tanpa plat (21 Des 2026) — tugas untuk Najwan (backend)
 
 Mobile sekarang mengizinkan transaksi **tanpa plat nomor** (toggle "Tanpa plat"): `plate` dikirim `""`, nama kendaraan tetap wajib, dan kasir bisa mengisi opsional `customerName` + `customerPhone` pada `POST /api/orders` supaya kunjungan tetap bisa dikelompokkan. Masalahnya `resolveCustomerVehicle` di `src/lib/services/orders.ts` melewati pembuatan record kendaraan saat plat kosong, jadi kendaraan tanpa plat tidak punya riwayat per-kendaraan. Frontend tidak bisa memperbaiki ini sendiri.
