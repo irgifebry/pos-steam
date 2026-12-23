@@ -108,6 +108,7 @@ Nomor tidak harus berurutan rapat; gunakan kelompok per modul (mis. `F1-030` unt
 
 Sesuai bimbingan KP tahap 1 (23 Des 2026): testing dikerjakan Irgi, Dimas pindah ke UI/UX Design.
 
-- QA / Testing: `@irgifebry`
+- QA / Testing aplikasi: `@irgifebry`
+- Testing backend (unit/integrasi `src/`): `@Najwan48`
 - UI/UX Design: Dimas (`@dimas22231`)
 - Backend: `@Najwan48`
