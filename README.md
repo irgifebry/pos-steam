@@ -26,9 +26,11 @@ Tidak ada halaman atau komponen UI web di repo ini. `npm run dev` hanya menyalak
 
 | Kontributor | Peran | Fokus utama |
 |---|---|---|
-| `irgifebry` | **Frontend** | Klien Expo/React Native di [`mobile/`](./mobile/) — Kasir, Antrean, Laporan, Pengaturan, navigasi, tema, dan pengalaman pengguna |
+| `irgifebry` | **Semi Fullstack** (fokus frontend) | Klien Expo/React Native di [`mobile/`](./mobile/) — Kasir, Antrean, Laporan, Pengaturan, navigasi, tema; plus testing (user, use case, blackbox) dan dokumentasi QA |
 | `muhamadnajwan23` | Backend | API Route Handlers, service layer, dan skema database |
-| `Dimas` | QA | Pengujian dan dokumentasi test case / checklist regresi |
+| `Dimas` | UI/UX Design | Desain antarmuka dan pengalaman pengguna |
+
+Pembagian peran mengikuti bimbingan KP tahap 1 (23 Des 2026): Dimas pindah ke UI/UX Design, Irgi menjadi semi fullstack karena juga mengerjakan testing, Najwan tetap backend.
 
 Ringkasan endpoint (kontrak lengkap di [`docs/backend/README.md`](./docs/backend/README.md)):
 
