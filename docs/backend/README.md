@@ -483,7 +483,7 @@ Aturan order:
 - Unique plat kendaraan bersifat parsial: `(outlet_id, plate)` unik hanya untuk `plate <> ''`, sehingga banyak kendaraan tanpa plat boleh ada di satu outlet.
 - `payment` tetap opsional. `discount` juga diterima schema (integer >= 0, opsional), tetapi nilai yang tercatat dihitung server dari selisih harga, bukan dari input.
 - `royalty: true` mengaktifkan aturan ROYALTY: paket dengan nama cocok `/reguler/i` harganya `0`; paket lain memakai `pkg.royaltyPrice ?? pkg.price`; add-on tetap harga normal.
-- `ojol: true` mengaktifkan harga OJOL: `pkg.ojolPrice ?? pkg.price` (tanpa aturan Reguler gratis otomatis); add-on tetap harga normal. Jika `royalty` dan `ojol` sama-sama `true`, ROYALTY menang.
+- `ojol: true` mengaktifkan harga OJOL: `pkg.ojolPrice ?? pkg.price` (tanpa aturan Reguler gratis otomatis); add-on tetap harga normal. `royalty` dan `ojol` **saling eksklusif** — mengirim keduanya `true` ditolak `400 VALIDATION_ERROR` (sama di create dan update).
 - Promo yang aktif disimpan sebagai `orders.promo_type` (`royalty` jika royalty aktif — didahulukan dari ojol — `ojol` jika hanya ojol, selain itu `null`) dan diekspos sebagai `promoType` di order/laporan serta kolom Promo di Excel.
 - Selisih `discount = pkg.price - effectivePrice` dicatat pada order sebagai piutang (`orders.discount`). Pajak dihitung dari subtotal setelah diskon tersebut. Saat `PATCH /api/orders/:id`, `discount` dihitung ulang atau dipertahankan bila paket tidak diganti.
 - Order baru selalu status `menunggu`; pembayaran saat pembuatan langsung mengisi `orders.paid_at`.

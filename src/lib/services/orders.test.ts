@@ -186,7 +186,7 @@ describe("order service", () => {
     expect(second.id).toBe(first.id);
   });
 
-  it("menyimpan promoType sesuai flag: royalty menang atas ojol, tanpa flag null", async () => {
+  it("menyimpan promoType sesuai flag: royalty/ojol sendiri-sendiri, tanpa flag null", async () => {
     const normal = await createOrder(db, outletId, actor, orderInput({ customerName: "Promo Normal" }));
     expect(normal.promoType).toBeNull();
 
@@ -196,8 +196,9 @@ describe("order service", () => {
     const royalty = await createOrder(db, outletId, actor, orderInput({ customerName: "Promo Royalty", royalty: true }));
     expect(royalty.promoType).toBe("royalty");
 
-    const both = await createOrder(db, outletId, actor, orderInput({ customerName: "Promo Keduanya", royalty: true, ojol: true }));
-    expect(both.promoType).toBe("royalty");
+    await expect(
+      createOrder(db, outletId, actor, orderInput({ customerName: "Promo Keduanya", royalty: true, ojol: true })),
+    ).rejects.toThrow(/ROYALTY dan OJOL/);
   });
 
   it("clientId yang sama di outlet lain membuat order terpisah", async () => {
@@ -546,7 +547,7 @@ describe("order service", () => {
     expect(order.grandTotal).toBe(27500);
   });
 
-  it("ROYALTY menang atas OJOL saat kedua flag aktif", async () => {
+  it("menolak order dengan ROYALTY dan OJOL aktif bersamaan", async () => {
     const [pkg] = await db
       .insert(servicePackages)
       .values({
@@ -561,26 +562,22 @@ describe("order service", () => {
       })
       .returning({ id: servicePackages.id });
 
-    const order = await createOrder(
-      db,
-      outletId,
-      actor,
-      orderInput({
-        packageId: pkg.id,
-        royalty: true,
-        ojol: true,
-        customerName: "Royalty Ojol",
-      }),
-    );
-
-    // royaltyPrice 20000 dipakai, bukan ojolPrice 15000
-    expect(order.packagePrice).toBe(20000);
-    expect(order.total).toBe(20000);
-    expect(order.discount).toBe(20000);
-    expect(order.grandTotal).toBe(22000);
+    await expect(
+      createOrder(
+        db,
+        outletId,
+        actor,
+        orderInput({
+          packageId: pkg.id,
+          royalty: true,
+          ojol: true,
+          customerName: "Royalty Ojol",
+        }),
+      ),
+    ).rejects.toThrow(/ROYALTY dan OJOL/);
   });
 
-  it("ROYALTY tetap membuat paket Reguler gratis walau flag ojol aktif", async () => {
+  it("ROYALTY membuat paket Reguler gratis", async () => {
     const [pkg] = await db
       .insert(servicePackages)
       .values({
@@ -602,7 +599,6 @@ describe("order service", () => {
       orderInput({
         packageId: pkg.id,
         royalty: true,
-        ojol: true,
         customerName: "Royalty Reguler",
       }),
     );

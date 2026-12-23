@@ -205,4 +205,19 @@ describe("orderUpdateSchema", () => {
     expect(parsed.royalty).toBe(true);
     expect(parsed.ojol).toBe(false);
   });
+
+  it("menolak royalty dan ojol aktif bersamaan di create maupun update", () => {
+    const base = { vehicleType: "motor", packageId: "pkg-1" };
+    const both = orderCreateSchema.safeParse({ ...base, royalty: true, ojol: true });
+    expect(both.success).toBe(false);
+    if (!both.success) {
+      expect(both.error.issues[0]?.message).toBe("ROYALTY dan OJOL tidak bisa aktif bersamaan");
+    }
+    expect(orderCreateSchema.safeParse({ ...base, royalty: true }).success).toBe(true);
+    expect(orderCreateSchema.safeParse({ ...base, ojol: true }).success).toBe(true);
+
+    expect(orderUpdateSchema.safeParse({ royalty: true, ojol: true }).success).toBe(false);
+    expect(orderUpdateSchema.safeParse({ royalty: true }).success).toBe(true);
+    expect(orderUpdateSchema.safeParse({ ojol: true }).success).toBe(true);
+  });
 });

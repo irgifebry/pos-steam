@@ -145,30 +145,40 @@ export const orderPaymentInputSchema = z.object({
   startProcess: z.boolean().optional(),
 });
 
-export const orderCreateSchema = z.object({
-  clientId: z.string().min(1).max(128).optional(),
-  vehicleType: vehicleTypeSchema,
-  packageId: z.string().min(1, "Paket wajib dipilih"),
-  addons: z.array(orderAddonSchema).default([]),
-  customerName: z.string().trim().max(80).default(""),
-  customerPhone: z.string().trim().max(30).default(""),
-  vehicleName: z.string().trim().max(80).optional(),
-  plate: z.string().trim().max(20).default(""),
-  discount: z.number().int().nonnegative().optional(),
-  royalty: z.boolean().optional(),
-  ojol: z.boolean().optional(),
-  payment: orderPaymentInputSchema.optional(),
-});
+export const orderCreateSchema = z
+  .object({
+    clientId: z.string().min(1).max(128).optional(),
+    vehicleType: vehicleTypeSchema,
+    packageId: z.string().min(1, "Paket wajib dipilih"),
+    addons: z.array(orderAddonSchema).default([]),
+    customerName: z.string().trim().max(80).default(""),
+    customerPhone: z.string().trim().max(30).default(""),
+    vehicleName: z.string().trim().max(80).optional(),
+    plate: z.string().trim().max(20).default(""),
+    discount: z.number().int().nonnegative().optional(),
+    royalty: z.boolean().optional(),
+    ojol: z.boolean().optional(),
+    payment: orderPaymentInputSchema.optional(),
+  })
+  .refine((value) => !(value.royalty && value.ojol), {
+    message: "ROYALTY dan OJOL tidak bisa aktif bersamaan",
+    path: ["ojol"],
+  });
 
-export const orderUpdateSchema = z.object({
-  packageId: z.string().min(1).optional(),
-  addons: z.array(orderAddonSchema).optional(),
-  customerName: z.string().trim().max(80).optional(),
-  customerPhone: z.string().trim().max(30).optional(),
-  plate: z.string().trim().max(20).optional(),
-  royalty: z.boolean().optional(),
-  ojol: z.boolean().optional(),
-});
+export const orderUpdateSchema = z
+  .object({
+    packageId: z.string().min(1).optional(),
+    addons: z.array(orderAddonSchema).optional(),
+    customerName: z.string().trim().max(80).optional(),
+    customerPhone: z.string().trim().max(30).optional(),
+    plate: z.string().trim().max(20).optional(),
+    royalty: z.boolean().optional(),
+    ojol: z.boolean().optional(),
+  })
+  .refine((value) => !(value.royalty && value.ojol), {
+    message: "ROYALTY dan OJOL tidak bisa aktif bersamaan",
+    path: ["ojol"],
+  });
 
 export const orderStatusSchema = z.object({
   status: z.enum(["proses", "selesai"]),

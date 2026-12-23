@@ -200,10 +200,10 @@ Tim menyetujui **hanya kompresi** foto bukti transfer untuk menekan pertumbuhan 
 
 Client (Izra) meminta **ROYALTY dan OJOL tidak boleh aktif bersamaan** — hanya salah satu. Mobile sudah diubah: mengaktifkan toggle satu otomatis mematikan yang lain. Server saat ini masih menerima keduanya dan memberi prioritas ROYALTY (`resolvePackagePrice`/`resolvePromoType` di `src/lib/services/orders.ts`), jadi kombinasi tidak sah masih bisa masuk lewat API.
 
-- [ ] `orderCreateSchema` dan `orderUpdateSchema` di `src/lib/schemas.ts`: tolak bila `royalty` dan `ojol` sama-sama `true` → `400 VALIDATION_ERROR` dengan pesan jelas, mis. "ROYALTY dan OJOL tidak bisa aktif bersamaan".
-- [ ] Rapikan prioritas ROYALTY di `resolvePackagePrice`/`resolvePromoType`: pertahankan sebagai pengaman atau hapus bila validasi sudah menjamin, dan jelaskan pilihannya di komentar.
-- [ ] Test backend: create/update dengan keduanya `true` ditolak; masing-masing sendiri tetap sukses dengan harga/promo yang benar.
-- [ ] Perbarui `docs/backend/README.md` untuk kontrak order create/update.
+- [x] `orderCreateSchema` dan `orderUpdateSchema` di `src/lib/schemas.ts`: tolak bila `royalty` dan `ojol` sama-sama `true` → `400 VALIDATION_ERROR` dengan pesan jelas, mis. "ROYALTY dan OJOL tidak bisa aktif bersamaan". **Status 23 Des 2026:** kedua schema memakai `.refine` dengan pesan tersebut (path `ojol`), berlaku di create maupun update.
+- [x] Rapikan prioritas ROYALTY di `resolvePackagePrice`/`resolvePromoType`: pertahankan sebagai pengaman atau hapus bila validasi sudah menjamin, dan jelaskan pilihannya di komentar. **Status 23 Des 2026:** prioritas ROYALTY dipertahankan sebagai pengaman untuk pemanggil internal yang melewati schema, dengan komentar penjelas di kedua fungsi.
+- [x] Test backend: create/update dengan keduanya `true` ditolak; masing-masing sendiri tetap sukses dengan harga/promo yang benar. **Status 23 Des 2026:** test schema (create & update) dan service diperbarui/ditambah; test lama "royalty menang atas ojol" diganti penolakan, dan test ROYALTY Reguler gratis sekarang tanpa flag ojol. Semua lulus.
+- [x] Perbarui `docs/backend/README.md` untuk kontrak order create/update. **Status 23 Des 2026:** aturan order di README menyebut `royalty`/`ojol` saling eksklusif dan ditolak `400 VALIDATION_ERROR`.
 
 ## Style Excel minimalis (22 Des 2026) — tugas untuk Najwan (backend)
 

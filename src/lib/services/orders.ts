@@ -165,6 +165,9 @@ function resolvePackagePrice(
   },
   opts: { royalty?: boolean; ojol?: boolean },
 ): number {
+  // Schema order menolak royalty + ojol aktif bersamaan (saling eksklusif).
+  // Prioritas ROYALTY tetap dipertahankan sebagai pengaman untuk pemanggil
+  // internal yang melewati validasi schema.
   const isReguler = /reguler/i.test(pkg.name);
   if (opts.royalty) {
     return isReguler ? 0 : (pkg.royaltyPrice ?? pkg.price);
@@ -176,6 +179,8 @@ function resolvePackagePrice(
 }
 
 function resolvePromoType(opts: { royalty?: boolean; ojol?: boolean }): PromoType | null {
+  // Sama seperti resolvePackagePrice: ROYALTY didahulukan sebagai pengaman,
+  // walau kombinasi keduanya sudah ditolak di schema.
   if (opts.royalty) return "royalty";
   if (opts.ojol) return "ojol";
   return null;
