@@ -250,11 +250,11 @@ Jalankan jika ada perubahan di `mobile/` atau pada kontrak API yang dipakai mobi
 
 | Fase | Tanggal | QA | Hasil | Catatan |
 |---|---|---|---|---|
-| Backend API |  | Dimas |  |  |
-| F1 |  | Dimas |  |  |
-| F2 |  | Dimas |  |  |
-| F3 |  | Dimas |  |  |
-| F4 |  | Dimas |  |  |
-| F6 |  | Dimas |  |  |
-| F7 |  | Dimas |  |  |
-| Mobile (Expo) |  | Dimas |  |  |
+| Backend API |  | Najwan |  |  |
+| F1 |  | Irgi |  |  |
+| F2 |  | Irgi |  |  |
+| F3 |  | Irgi |  |  |
+| F4 |  | Irgi |  |  |
+| F6 |  | Irgi |  |  |
+| F7 |  | Irgi |  |  |
+| Mobile (Expo) |  | Irgi |  |  |

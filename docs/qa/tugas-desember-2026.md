@@ -1,6 +1,6 @@
 # Tugas QA — Desember 2026
 
-Dokumen ini adalah daftar pengujian untuk batch frontend Desember 2026 di `mobile/`, ditujukan untuk QA (Dimas) dan agent AI QA. Perubahan frontend sudah selesai dan terdokumentasi di [`../frontend/perbaikan-desember-2026.md`](../frontend/perbaikan-desember-2026.md); backend **tidak** diubah pada batch ini. Bagian B menunggu perbaikan backend di [`../backend/tugas-desember-2026.md`](../backend/tugas-desember-2026.md).
+Dokumen ini adalah daftar pengujian untuk batch frontend Desember 2026 di `mobile/`, ditujukan untuk Irgi (testing aplikasi) dan agent AI QA. (Sejak bimbingan KP tahap 1, Dimas pindah ke UI/UX Design; tugas desain ada di [`../design/tugas-desember-2026.md`](../design/tugas-desember-2026.md).) Perubahan frontend sudah selesai dan terdokumentasi di [`../frontend/perbaikan-desember-2026.md`](../frontend/perbaikan-desember-2026.md); backend **tidak** diubah pada batch ini. Bagian B menunggu perbaikan backend di [`../backend/tugas-desember-2026.md`](../backend/tugas-desember-2026.md).
 
 Lingkungan uji minimum: Expo Web, Expo Go, build native Android (APK rilis di `Downloads/kyane-pos-release.apk` dari build lokal) dan bila tersedia build iOS. Flow Maestro ada di [`mobile/.maestro/`](../../mobile/.maestro/) (butuh build native + emulator/device).
 
