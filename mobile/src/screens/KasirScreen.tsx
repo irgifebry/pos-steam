@@ -164,13 +164,16 @@ export function KasirScreen() {
   const total = taxableSubtotal + tax;
   const canSubmit = !loading && !submitting;
 
-  // Keduanya boleh aktif bersamaan. Aturan harga ada di server: ROYALTY menang.
+  // ROYALTY dan OJOL saling eksklusif (permintaan client): mengaktifkan satu
+  // otomatis mematikan yang lain. Server tetap memvalidasi keduanya.
   function handleRoyaltyChange(value: boolean) {
     setRoyalty(value);
+    if (value) setOjol(false);
   }
 
   function handleOjolChange(value: boolean) {
     setOjol(value);
+    if (value) setRoyalty(false);
   }
 
   function handleVehicleTypeChange(value: VehicleType) {

@@ -196,6 +196,15 @@ Tim menyetujui **hanya kompresi** foto bukti transfer untuk menekan pertumbuhan 
 - [x] Validasi format data-URL bukti secara eksplisit (hanya `data:image/jpeg|png|webp;base64,…`), tolak selain itu dengan `400 VALIDATION_ERROR` yang jelas. **Status 20 Des 2026:** regex `^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$` dengan pesan "Bukti harus data URL gambar JPEG/PNG/WebP base64"; pesan batas ukuran "Bukti pembayaran terlalu besar (maksimal ±750 KB)". ZodError dipetakan `jsonError` menjadi `400 VALIDATION_ERROR`.
 - [x] Perbarui `docs/backend/README.md` (kontrak `proofUrl`) + test (terima data URL valid di bawah batas, tolak yang di atas batas/format salah), lalu deploy dan verifikasi satu pembayaran transfer dari aplikasi production. **Status 20 Des 2026:** README bagian schema diperbarui; test baru di `src/lib/schemas.test.ts` (valid diterima, format salah ditolak, di atas batas ditolak & tepat di batas diterima) dengan suite penuh hijau, typecheck/lint/build bersih; deploy Vercel production diverifikasi health `database:"ok"`. **Verifikasi production 20 Des 2026 (via API yang sama dengan aplikasi, akun Izra):** transfer dengan `proofUrl` format salah ditolak `400 VALIDATION_ERROR`, bukti 1 juta+ karakter ditolak `400 VALIDATION_ERROR`, dan transfer dengan data URL PNG valid diterima `201` serta tersimpan utuh di `payments.proof_url`; data uji (order/payment/bank/kendaraan/pelanggan) kemudian dibersihkan lagi sehingga production kembali bersih.
 
+## ROYALTY dan OJOL saling eksklusif (23 Des 2026) — tugas untuk Najwan (backend)
+
+Client (Izra) meminta **ROYALTY dan OJOL tidak boleh aktif bersamaan** — hanya salah satu. Mobile sudah diubah: mengaktifkan toggle satu otomatis mematikan yang lain. Server saat ini masih menerima keduanya dan memberi prioritas ROYALTY (`resolvePackagePrice`/`resolvePromoType` di `src/lib/services/orders.ts`), jadi kombinasi tidak sah masih bisa masuk lewat API.
+
+- [ ] `orderCreateSchema` dan `orderUpdateSchema` di `src/lib/schemas.ts`: tolak bila `royalty` dan `ojol` sama-sama `true` → `400 VALIDATION_ERROR` dengan pesan jelas, mis. "ROYALTY dan OJOL tidak bisa aktif bersamaan".
+- [ ] Rapikan prioritas ROYALTY di `resolvePackagePrice`/`resolvePromoType`: pertahankan sebagai pengaman atau hapus bila validasi sudah menjamin, dan jelaskan pilihannya di komentar.
+- [ ] Test backend: create/update dengan keduanya `true` ditolak; masing-masing sendiri tetap sukses dengan harga/promo yang benar.
+- [ ] Perbarui `docs/backend/README.md` untuk kontrak order create/update.
+
 ## Style Excel minimalis (22 Des 2026) — tugas untuk Najwan (backend)
 
 Client minta tampilan Excel export dibuat **lebih minimalis dan tidak banyak warna**. Penting: minimalis di sini hanya soal tampilan/layout/style spreadsheet-nya, **bukan** pengurangan data. Seluruh sheet (Ringkasan, Transaksi, Paket, Add-on, Metode Pembayaran, Kas), kolom, baris, formula, dan format angka harus tetap lengkap dan identik nilainya.
