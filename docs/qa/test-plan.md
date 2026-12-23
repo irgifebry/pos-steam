@@ -5,7 +5,7 @@
 | Versi | 1.4 |
 | Tanggal | 28/10/2026 |
 | Diperbarui | 21/12/2026 |
-| Pemilik | Dimas (`@dimas22231`) - QA |
+| Pemilik | Irgi (`@irgifebry`) - testing aplikasi (semi fullstack); UI/UX: Dimas (`@dimas22231`) |
 | Status | Aktif - F1 historis, F2 tersedia; P0 API 25/25 PASS, mobile 9/42 PASS, typecheck dan Expo Doctor PASS; F3 sampai F7 pending |
 | Referensi utama | [`prd.md`](../../prd.md), [`Rencana 01`](../superpowers/plans/2026-10-20-01-fondasi.md), [`CONTRIBUTING.md`](../../CONTRIBUTING.md) |
 
