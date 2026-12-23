@@ -32,16 +32,12 @@ type Column = {
 };
 
 const FONT = "Arial";
+// Palet minimalis: hitam/abu/putih, satu aksen biru brand hanya untuk judul.
 const COLOR = {
-  navy: "FF0A3A61",
-  brand: "FF0EA5E9",
-  soft: "FFF0F9FF",
-  stripe: "FFF8FCFF",
   ink: "FF0F172A",
   muted: "FF64748B",
-  line: "FFBAE6FD",
-  white: "FFFFFFFF",
-  green: "FF16A34A",
+  line: "FFD4D4D8",
+  brand: "FF0A3A61",
 };
 const MONEY = '"Rp" #,##0;[Red]("Rp" #,##0);"Rp 0"';
 const INTEGER = "#,##0";
@@ -103,15 +99,14 @@ function cover(ws: ExcelJS.Worksheet, columns: Column[], input: ReportExportInpu
       size: kind === "title" ? 16 : 10,
       bold: kind === "title",
       italic: kind === "meta",
-      color: { argb: kind === "title" ? COLOR.white : COLOR.muted },
+      color: { argb: kind === "title" ? COLOR.brand : COLOR.muted },
     };
-    cell.alignment = { vertical: "middle", horizontal: kind === "title" ? "left" : "left", indent: 1 };
+    cell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
     if (kind === "title") {
-      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLOR.navy } };
-      ws.getRow(row).height = 36;
+      cell.border = { bottom: { style: "thin", color: { argb: COLOR.line } } };
+      ws.getRow(row).height = 32;
     } else {
-      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLOR.soft } };
-      ws.getRow(row).height = 20;
+      ws.getRow(row).height = 18;
     }
   });
 
@@ -135,17 +130,13 @@ function addTable(
   columns.forEach((column, index) => {
     const cell = ws.getCell(headerRow, index + 1);
     cell.value = column.header;
-    cell.font = { name: FONT, size: 10, bold: true, color: { argb: COLOR.white } };
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLOR.brand } };
+    cell.font = { name: FONT, size: 10, bold: true, color: { argb: COLOR.ink } };
     cell.alignment = {
       vertical: "middle",
       horizontal: column.align ?? (column.money || column.total ? "right" : "left"),
     };
     cell.border = {
-      top: { style: "thin", color: { argb: COLOR.line } },
-      bottom: { style: "medium", color: { argb: COLOR.navy } },
-      left: { style: "thin", color: { argb: COLOR.white } },
-      right: { style: "thin", color: { argb: COLOR.white } },
+      bottom: { style: "thin", color: { argb: COLOR.line } },
     };
   });
   ws.getRow(headerRow).height = 28;
@@ -165,9 +156,6 @@ function addTable(
       cell.border = {
         bottom: { style: "hair", color: { argb: COLOR.line } },
       };
-      if (rowIndex % 2 === 1) {
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLOR.stripe } };
-      }
       if (column.money) cell.numFmt = MONEY;
       else if (column.date) cell.numFmt = "dd-mm-yyyy";
       else if (typeof value === "number") cell.numFmt = INTEGER;
@@ -178,7 +166,7 @@ function addTable(
   const totalRow = lastDataRow + 1;
 
   ws.getCell(totalRow, 1).value = "TOTAL";
-  ws.getCell(totalRow, 1).font = { name: FONT, size: 10, bold: true, color: { argb: COLOR.navy } };
+  ws.getCell(totalRow, 1).font = { name: FONT, size: 10, bold: true, color: { argb: COLOR.ink } };
   ws.getCell(totalRow, 1).alignment = { vertical: "middle", horizontal: "left", indent: 1 };
 
   columns.forEach((column, index) => {
@@ -193,11 +181,10 @@ function addTable(
         cell.note = "Tidak ada data pada rentang ini, sehingga total bernilai 0.";
       }
     }
-    cell.font = { name: FONT, size: 10, bold: true, color: { argb: COLOR.navy } };
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLOR.soft } };
+    cell.font = { name: FONT, size: 10, bold: true, color: { argb: COLOR.ink } };
     cell.alignment = { vertical: "middle", horizontal: "right" };
     cell.numFmt = column.money ? MONEY : INTEGER;
-    cell.border = { top: { style: "medium", color: { argb: COLOR.navy } } };
+    cell.border = { top: { style: "thin", color: { argb: COLOR.line } } };
   });
   ws.getRow(totalRow).height = 24;
 
@@ -277,9 +264,7 @@ export async function buildReportWorkbook(input: ReportExportInput): Promise<Exc
   workbook.company = "KYANE POS";
   workbook.title = `Laporan ${metropolitan(input.from)} - ${metropolitan(input.to)}`;
 
-  const summary = workbook.addWorksheet("Ringkasan", {
-    properties: { tabColor: { argb: COLOR.navy } },
-  });
+  const summary = workbook.addWorksheet("Ringkasan");
   cover(summary, [
     { header: "Metrik", key: "metric", width: 30 },
     { header: "Nilai", key: "value", width: 24 },
@@ -292,18 +277,16 @@ export async function buildReportWorkbook(input: ReportExportInput): Promise<Exc
     values.forEach((value, index) => {
       const cell = summary.getCell(headerRow, index + 1);
       cell.value = value;
-      cell.font = { name: FONT, size: 10, bold: true, color: { argb: COLOR.white } };
-      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLOR.brand } };
+      cell.font = { name: FONT, size: 10, bold: true, color: { argb: COLOR.ink } };
       cell.alignment = { vertical: "middle", horizontal: index === 0 ? "left" : "right" };
+      cell.border = { bottom: { style: "thin", color: { argb: COLOR.line } } };
     });
   });
-  summary.getRow(headerRow).height = 28;
+  summary.getRow(headerRow).height = 24;
 
   const sheets: Array<{ name: string; active: boolean }> = [];
 
-  const transactionsSheet = workbook.addWorksheet("Transaksi", {
-    properties: { tabColor: { argb: COLOR.brand } },
-  });
+  const transactionsSheet = workbook.addWorksheet("Transaksi");
   const txColumns: Column[] = [
     { header: "Invoice", key: "invoiceNo", width: 22 },
     { header: "Tanggal", key: "date", width: 14, date: true },
@@ -375,7 +358,7 @@ export async function buildReportWorkbook(input: ReportExportInput): Promise<Exc
     }
     if (/^https?:\/\//i.test(tx.proofUrl)) {
       cell.value = { text: "Lihat bukti", hyperlink: tx.proofUrl };
-      cell.font = { name: FONT, size: 10, color: { argb: COLOR.brand }, underline: true };
+      cell.font = { name: FONT, size: 10, color: { argb: COLOR.ink }, underline: true };
       return;
     }
     cell.value = "Ada bukti";
@@ -387,7 +370,7 @@ export async function buildReportWorkbook(input: ReportExportInput): Promise<Exc
     (tx) => tx.packageName,
     (tx) => tx.packageSubtotal,
   );
-  const paketSheet = workbook.addWorksheet("Paket", { properties: { tabColor: { argb: COLOR.brand } } });
+  const paketSheet = workbook.addWorksheet("Paket");
   addTable(
     paketSheet,
     [
@@ -411,7 +394,7 @@ export async function buildReportWorkbook(input: ReportExportInput): Promise<Exc
       addonMap.set(addon.name, current);
     }
   }
-  const addonSheet = workbook.addWorksheet("Add-on", { properties: { tabColor: { argb: COLOR.brand } } });
+  const addonSheet = workbook.addWorksheet("Add-on");
   addTable(
     addonSheet,
     [
@@ -428,9 +411,7 @@ export async function buildReportWorkbook(input: ReportExportInput): Promise<Exc
   );
   sheets.push({ name: "Add-on", active: input.type === "addon" });
 
-  const paymentSheet = workbook.addWorksheet("Metode Pembayaran", {
-    properties: { tabColor: { argb: COLOR.brand } },
-  });
+  const paymentSheet = workbook.addWorksheet("Metode Pembayaran");
   addTable(
     paymentSheet,
     [
@@ -444,7 +425,7 @@ export async function buildReportWorkbook(input: ReportExportInput): Promise<Exc
   );
   sheets.push({ name: "Metode Pembayaran", active: input.type === "payment-method" });
 
-  const cashSheet = workbook.addWorksheet("Kas", { properties: { tabColor: { argb: COLOR.brand } } });
+  const cashSheet = workbook.addWorksheet("Kas");
   const cashRows = input.cash
     .filter((shift) => shift.date >= input.from && shift.date <= input.to)
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -528,18 +509,18 @@ export async function buildReportWorkbook(input: ReportExportInput): Promise<Exc
     const row = headerRow + 1 + index;
     const label = summary.getCell(row, 1);
     label.value = metric.label;
-    label.font = { name: FONT, size: 10, bold: true, color: { argb: COLOR.navy } };
-    label.fill = { type: "pattern", pattern: "solid", fgColor: { argb: index % 2 ? COLOR.stripe : COLOR.soft } };
+    label.font = { name: FONT, size: 10, bold: true, color: { argb: COLOR.ink } };
     label.alignment = { vertical: "middle", indent: 1 };
+    label.border = { bottom: { style: "hair", color: { argb: COLOR.line } } };
 
     const value = summary.getCell(row, 2);
     value.value = metric.value as unknown as ExcelJS.CellValue;
-    value.font = { name: FONT, size: 11, bold: true, color: { argb: COLOR.navy } };
-    value.fill = { type: "pattern", pattern: "solid", fgColor: { argb: index % 2 ? COLOR.stripe : COLOR.soft } };
+    value.font = { name: FONT, size: 11, bold: true, color: { argb: COLOR.ink } };
     value.alignment = { vertical: "middle", horizontal: "right" };
+    value.border = { bottom: { style: "hair", color: { argb: COLOR.line } } };
     value.numFmt = metric.money ? MONEY : INTEGER;
     if (metric.note) value.note = metric.note;
-    summary.getRow(row).height = 24;
+    summary.getRow(row).height = 22;
   });
 
   const summaryNoteRow = headerRow + metrics.length + 2;

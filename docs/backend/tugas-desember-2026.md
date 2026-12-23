@@ -211,13 +211,13 @@ Client minta tampilan Excel export dibuat **lebih minimalis dan tidak banyak war
 
 Lokasi: `src/lib/services/report-export.ts` (`buildReportWorkbook`) yang dilayani `GET /api/reports/export.xlsx`.
 
-- [ ] Hapus blok warna besar: judul sheet (sekarang navy `#0A3A61` teks putih) jadi teks bold gelap tanpa fill, cukup satu garis bawah tipis.
-- [ ] Baris info (Outlet/Periode/Diekspor) tetap ada, tanpa background biru muda; teks abu-abu netral.
-- [ ] Header tabel: hapus fill biru langit `#0EA5E9` + teks putih; ganti teks bold gelap dengan border bawah tipis sebagai pemisah.
-- [ ] Hapus zebra striping dan semua fill selain putih; border cukup garis tipis netral (`hair`/`thin`) sewajarnya.
-- [ ] Pertahankan: freeze panes, lebar kolom, merged cell header, semua formula (`=SUM`, `=COUNT`, baris TOTAL), number format Rupiah `"Rp" #,##0` dan tanggal `dd-mm-yyyy`, serta seluruh nilai data.
-- [ ] Maksimal satu warna aksen (mis. biru brand hanya untuk judul), sisanya hitam/putih/abu.
-- [ ] Verifikasi: export periode yang sama sebelum/sesudah, bandingkan jumlah baris-kolom dan semua nilai (harus sama persis), lalu pastikan test backend tetap hijau.
+- [x] Hapus blok warna besar: judul sheet (sekarang navy `#0A3A61` teks putih) jadi teks bold gelap tanpa fill, cukup satu garis bawah tipis. **Status 23 Des 2026:** judul kini bold 16 biru brand (satu-satunya aksen) tanpa fill, dengan border bawah tipis.
+- [x] Baris info (Outlet/Periode/Diekspor) tetap ada, tanpa background biru muda; teks abu-abu netral. **Status 23 Des 2026:** ketiga baris info dipertahankan dengan teks italic abu-abu tanpa fill.
+- [x] Header tabel: hapus fill biru langit `#0EA5E9` + teks putih; ganti teks bold gelap dengan border bawah tipis sebagai pemisah. **Status 23 Des 2026:** header tabel (semua sheet + Ringkasan) kini bold gelap tanpa fill dengan border bawah tipis.
+- [x] Hapus zebra striping dan semua fill selain putih; border cukup garis tipis netral (`hair`/`thin`) sewajarnya. **Status 23 Des 2026:** tidak ada lagi `fill` di generator export; border data `hair` dan header/total `thin` abu-neutral.
+- [x] Pertahankan: freeze panes, lebar kolom, merged cell header, semua formula (`=SUM`, `=COUNT`, baris TOTAL), number format Rupiah `"Rp" #,##0` dan tanggal `dd-mm-yyyy`, serta seluruh nilai data. **Status 23 Des 2026:** semua dipertahankan; dibuktikan lewat dump nilai sel sebelum/sesudah pada dataset yang sama — 6 sheet, dimensi dan seluruh nilai identik (0 perbedaan).
+- [x] Maksimal satu warna aksen (mis. biru brand hanya untuk judul), sisanya hitam/putih/abu. **Status 23 Des 2026:** palet tinggal 4 warna: aksen brand hanya di judul, sisanya tinta gelap/abu/putih; tab color berwarna juga dihapus.
+- [x] Verifikasi: export periode yang sama sebelum/sesudah, bandingkan jumlah baris-kolom dan semua nilai (harus sama persis), lalu pastikan test backend tetap hijau. **Status 23 Des 2026:** dump JSON seluruh sel sebelum/sesudah identik (0 perbedaan, dimensi sama per sheet) dan suite backend penuh lulus.
 
 ## Riwayat kendaraan tanpa plat (21 Des 2026) — tugas untuk Najwan (backend)
 
